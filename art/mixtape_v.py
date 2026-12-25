@@ -171,28 +171,29 @@ def mv_coupe():
     blue, deep = "#2f57c8", "#22357f"
     r, ax = 0.86, 2.38
     zb = 0.56
-    lower = [(-3.72, zb + 0.10)] + arch(-ax, r, 1.10, zb) + arch(ax, r, 1.10, zb) + [(3.80, zb + 0.06), (4.16, 0.92), (4.10, 1.30), (3.55, 1.62), (1.75, 1.98), (-2.05, 2.06), (-3.70, 2.10), (-4.02, 1.72), (-3.94, 1.02)]
+    lower = [(-3.72, zb + 0.10)] + arch(-ax, r, 1.02, zb) + arch(ax, r, 1.02, zb) + [(3.80, zb + 0.06), (4.14, 0.92), (4.16, 1.30), (3.92, 1.68), (3.50, 1.98), (2.95, 2.17), (2.35, 2.22), (1.80, 2.13),
+              (0.9, 2.06), (-1.2, 2.06), (-1.85, 2.14), (-2.40, 2.27), (-3.00, 2.27), (-3.55, 2.13), (-3.92, 1.84), (-4.04, 1.50), (-3.94, 1.02)]
     deck = rrect(2.86, 0.92, 0.42, -0.02, 0.86, n=5)
     floor_(p, -3.5, 3.7, 0.52, 0.34, 2.1, y=0.45)
-    pillow(p, lower, blue, 2.7, 0.30, 4, PLASTIC, holes=[deck], crown=0.10, hole_deep=0.30)
+    pillow(p, lower, blue, 2.7, 0.15, 3, PLASTIC, holes=[deck], hole_deep=0.30)
     # the deck in the door: tape between two reels, a lit slot behind them
     inside(p, offset(deck, 0.05), "#e9b45a", 0.52)
     for x, rr in ((-0.72, 0.50), (0.72, 0.36)):
         p.sheet([(max(-1.36, min(1.36, q[0])), max(0.90, min(1.74, q[1]))) for q in circle(rr, 20, x, 1.32)], shade(TAPE_, 1.15), t=0, mat=PLASTIC).move(0, 0.40, 0)
     p.band([(-1.30, 1.02), (-0.72, 0.935), (0.72, 0.935), (1.30, 1.02)], 0.06, TAPE_, 0.38, False, PLASTIC)
-    p.band(rrect(2.86, 0.92, 0.42, -0.02, 0.86, n=5), 0.07, MILK, -0.115)
+    p.band(rrect(2.86, 0.92, 0.42, -0.02, 0.86, n=5), 0.07, MILK, -0.02)
     p.printed("vu_meter", 0.0, 1.34, 0.36, 0.36, 0, INK)
     # cream sill, pinstripe, door
     pillow(p, [(-1.18, 0.40), (1.18, 0.40), (1.22, 0.80), (-1.22, 0.80)], MILK, 0.30, 0.08, 2, PLASTIC).move(0, -0.20, 0)
     p.wire([(-1.15, -0.24, 0.62), (1.15, -0.24, 0.62)], 0.05, CHROME, TIN)
-    p.band([(-3.62, 1.90), (-1.9, 1.86), (1.7, 1.80), (3.62, 1.44)], 0.07, MAG, -0.135, False)
-    p.band([(-3.58, 1.79), (-1.9, 1.75), (1.7, 1.69), (3.50, 1.36)], 0.035, MILK, -0.135, False)
+    p.band([(-3.62, 1.90), (-1.9, 1.86), (1.7, 1.80), (3.62, 1.44)], 0.07, MAG, -0.022, False)
+    p.band([(-3.58, 1.79), (-1.9, 1.75), (1.7, 1.69), (3.50, 1.36)], 0.035, MILK, -0.022, False)
     for x in (-1.62, 1.62):
-        groove(p, [(x, 0.62), (x * 1.02, 1.86)], -0.135, 0.05)
-    p.box(0.34, 0.10, 0.09, CHROME, mat=TIN, bottom=True).move(-1.36, -0.16, 1.62)
+        groove(p, [(x, 0.62), (x * 1.02, 1.98)], -0.02, 0.05)
+    p.box(0.34, 0.10, 0.09, CHROME, mat=TIN, bottom=True).move(-1.36, -0.06, 1.70)
     # play, wind, stop: the gills on the bonnet
-    for i, c in enumerate((MILK, MILK, MAG, MILK)):
-        p.box(0.34, 1.7, 0.15, c, mat=PLASTIC).turn(12, "Y").move(2.02 + i * 0.42, 1.35, 1.90 - i * 0.085)
+    for c, x, z, t in ((MILK, 1.92, 2.11, -9), (MILK, 2.36, 2.17, 0), (MAG, 2.80, 2.13, 9), (MILK, 3.22, 2.01, 19)):
+        p.box(0.34, 1.7, 0.15, c, mat=PLASTIC).turn(t, "Y").move(x, 1.35, z)
     # the cabin: a dark shell with real openings
     cab = [(-2.02, 1.98), (1.62, 1.90), (0.74, 2.98), (0.40, 3.10), (-1.05, 3.12), (-1.45, 3.0)]
     w1 = [(-0.36, 2.10), (1.16, 2.06), (0.58, 2.82), (-0.36, 2.86)]
@@ -222,14 +223,14 @@ def mv_coupe():
     pillow(p, [(-4.10, 2.32), (-3.05, 2.42), (-3.05, 2.54), (-4.16, 2.50)], MAG, 2.3, 0.05, 2, PLASTIC).move(0, 0.2, 0)
     for x in (-3.75, -3.30):
         p.box(0.10, 0.12, 0.30, CHROME, mat=TIN).move(x, 0.45, 2.10)
-    fender(p, -ax, r, 1.06, 6, 176, 0.62, deep, 0.10, -0.22)
-    fender(p, ax, r, 1.06, 4, 172, 0.62, deep, 0.10, -0.22)
+    fender(p, -ax, r, 1.02, 4, 176, 0.62, deep, 0.09, -0.20)
+    fender(p, ax, r, 1.02, 4, 174, 0.62, deep, 0.09, -0.20)
     headlamp(p, 4.02, 1.14, 0.25, 1, -0.02, long=9.5)
     p.neon([(3.60, 0.74), (4.10, 0.98)], CYAN, r=0.045, y=-0.02, glow=6)
-    taillamp(p, -3.86, 1.36, 0.14, 0.42, -0.08)
+    taillamp(p, -3.90, 1.34, 0.14, 0.42, -0.03)
     bumper(p, 4.18, 0.66, 2.2, 0.13, y=0.2)
-    p.printed("disc_b", 3.55, 1.16, 0.40, -0.14, 12, blue)
-    p.text("A", 0.55, MILK, 0.03, "Shrikhand-Regular", -3.66, -0.15, 1.22, res=2)
+    p.printed("disc_b", 3.55, 1.16, 0.40, -0.03, 12, blue)
+    p.text("A", 0.55, MILK, 0.03, "Shrikhand-Regular", -3.66, -0.045, 1.22, res=2)
     underglow(p, -3.2, 3.4, BLU)
     return p
 
@@ -717,35 +718,36 @@ def mv_taxi():
     r, ax = 0.86, 2.05
     zb = 0.58
     floor_(p, -3.1, 3.1, 0.54, 0.34, 2.1, y=0.42)
-    body = [(-3.42, 0.98), (-3.30, zb)] + arch(-ax, r, 1.08, zb) + arch(ax, r, 1.08, zb) + [(3.24, zb), (3.38, 0.90), (3.34, 1.72), (3.02, 1.98), (1.62, 2.02), (1.34, 3.28), (1.06, 3.46), (-1.12, 3.46), (-1.42, 3.30), (-1.92, 2.04), (-3.16, 1.90), (-3.46, 1.62)]
+    body = [(-3.44, 0.98), (-3.30, zb)] + arch(-ax, r, 1.02, zb) + arch(ax, r, 1.02, zb) + [(3.24, zb), (3.38, 0.90), (3.38, 1.55), (3.20, 1.88), (2.85, 2.10), (2.40, 2.21), (1.62, 2.22), (1.34, 3.28), (1.06, 3.46),
+             (-1.12, 3.46), (-1.42, 3.30), (-1.84, 2.22), (-2.45, 2.20), (-2.95, 2.07), (-3.30, 1.84), (-3.48, 1.52)]
     w1 = rrect(1.02, 0.92, 0.42, -0.70, 2.20, n=5)
     w2 = rrect(1.02, 0.92, 0.42, 0.56, 2.20, n=5)
-    pillow(p, _tidy(body), yel, 2.6, 0.24, 4, PLASTIC, holes=[w1, w2], crown=0.06, hole_deep=0.24)
+    pillow(p, _tidy(body), yel, 2.6, 0.14, 3, PLASTIC, holes=[w1, w2], hole_deep=0.24)
     inside(p, [(-1.7, 2.05), (1.4, 2.05), (1.1, 3.3), (-1.2, 3.3)], "#2a2148", 1.7)
     for w in (w1, w2):
-        p.band(w, 0.09, blk, -0.075)
+        p.band(w, 0.09, blk, -0.02)
         p.sheet(offset(w, -0.12), "#6a4fa0", t=0, mat=PAPER).move(-0.05, 1.66, 0.02)
     steering(p, -1.10, 2.36, -1, 0.95)
     p.box(0.5, 0.7, 0.75, "#a81f66", mat=KNIT).move(1.02, 1.05, 2.0)
     # the check stripe, title sticker, screws in the corners
-    for i in range(22):
+    for i in range(14):
         for j in range(2):
             if (i + j) % 2 == 0:
-                x = -2.86 + i * 0.262
-                p.decal(rect(0.262, 0.13, x + 0.131, 1.70 + j * 0.13), blk, PAPER, y=-0.075)
-    p.sheet(rrect(1.86, 0.62, 0.06, 0.0, 0.92, n=2), MILK, t=0, mat=PAPER).move(0, -0.072, 0)
-    p.decal(rect(1.86, 0.09, 0.0, 1.00), MAG, PAPER, y=-0.082)
-    p.text("NIGHT FARE", 0.30, INK, 0.02, "BarlowCondensed-Bold", 0.0, -0.095, 1.17, res=1)
+                x = -1.834 + i * 0.262
+                p.decal(rect(0.262, 0.13, x + 0.131, 1.78 + j * 0.13), blk, PAPER, y=-0.02)
+    p.sheet(rrect(1.86, 0.62, 0.06, 0.0, 0.92, n=2), MILK, t=0, mat=PAPER).move(0, -0.02, 0)
+    p.decal(rect(1.86, 0.09, 0.0, 1.00), MAG, PAPER, y=-0.035)
+    p.text("NIGHT FARE", 0.30, INK, 0.02, "BarlowCondensed-Bold", 0.0, -0.045, 1.17, res=1)
     for x, z in ((-3.12, 1.42), (3.10, 1.42)):
-        M.screw(p, x, z, 0.075, -0.07)
-    groove(p, [(-0.06, 1.62), (-0.06, 3.28)], -0.075, 0.05)
-    groove(p, [(1.24, 0.74), (1.24, 2.10)], -0.075, 0.05)
-    p.box(0.26, 0.10, 0.08, CHROME, mat=TIN, bottom=True).move(0.18, -0.10, 1.98)
+        M.screw(p, x, z, 0.075, -0.02)
+    groove(p, [(-0.06, 1.62), (-0.06, 3.28)], -0.02, 0.05)
+    groove(p, [(1.24, 0.74), (1.24, 2.10)], -0.02, 0.05)
+    p.box(0.26, 0.10, 0.08, CHROME, mat=TIN, bottom=True).move(0.18, -0.06, 2.08)
     # the lamp on the roof
     pillow(p, rrect(1.30, 0.50, 0.12, -0.05, 3.52, n=3), blk, 0.7, 0.08, 2, PLASTIC).move(0, 0.8, 0)
     p.neon_text("TAXI", 0.42, WARM, -0.05, 0.74, 3.62, r=0.10, glow=2.2)
-    fender(p, -ax, r, 1.05, 4, 178, 0.62, blk, 0.10, -0.24)
-    fender(p, ax, r, 1.05, 2, 176, 0.62, blk, 0.10, -0.24)
+    fender(p, -ax, r, 1.02, 4, 178, 0.62, blk, 0.09, -0.20)
+    fender(p, ax, r, 1.02, 2, 176, 0.62, blk, 0.09, -0.20)
     headlamp(p, -3.40, 1.40, 0.26, -1, -0.04, long=9.0)
     taillamp(p, 3.30, 1.24, 0.14, 0.40, -0.03)
     bumper(p, -3.56, 0.74, 2.3, 0.14, y=0.1, s=-1)
