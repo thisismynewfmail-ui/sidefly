@@ -5,6 +5,7 @@ extends RefCounted
 ##        [phase, NAME, most seconds]  [seed, n]  [four, id, id, id, id]  [corner, 0-3]  [flap, 0-3]  [over_flap, 0-3]  [fold_by_hand, how far]      (Madame Crease)
 ##        [snapper, metres before it, open or shut (1, 0), coins at stake]      puts the flying letter in front of the next one
 ##        [journey, skill, seconds between pictures, throws]    a pilot plays the real game: throw, land, map, shop, throw ...
+##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -17,6 +18,7 @@ var t := 0.0
 var shots := 0
 var fingers := {}
 var return_to := 0.0
+var cards := false
 
 
 func send(e: InputEvent) -> void:
@@ -177,8 +179,19 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				var end := t + (float(q[2]) if q.size() > 2 else 30.0)
 				var is_now := func() -> bool:
 					return (main.Now.keys()[main.now] if q[0] == "until" else Play.Mode.keys()[main.play.mode]) == q[1]
-				while not is_now.call() and t < end: await frame()
+				while not is_now.call() and t < end:
+					await frame()
+					if main.help.on and cards:                       # read it, take a picture, go on
+						for i in 45: await frame()
+						await frame(true)
+						await RenderingServer.frame_post_draw
+						tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+						print("shot %d t %.1f CARD %s" % [shots, t, main.describe()])
+						shots += 1
+						await click(middle(find_btn(main, "Got it")))
+						for i in 20: await frame()
 				if not is_now.call(): print("NOT REACHED ", q[1], " ", main.describe())
+			"cards": cards = bool(q[1])                              # close help cards by itself while it waits
 			"shot":
 				await frame(true)
 				await RenderingServer.frame_post_draw
@@ -203,6 +216,22 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				await frame()
 				button(mouse, true)
 			"let": button(mouse, false)
+			"swing":                                             # a real throw with the mouse: seconds of the forward swing, degrees, how far (shares of the height)
+				var win := Vector2(DisplayServer.window_get_size())
+				var from: Vector2 = tree.root.get_final_transform() * (main.play.on_screen(main.play.held) as Vector2)
+				var way := Vector2.from_angle(-deg_to_rad(float(q[2]))) * win.y
+				var far := float(q[3]) if q.size() > 3 else 0.42
+				mouse_to(from / win)
+				await frame()
+				await frame()
+				button(mouse, true)
+				for leg: Array in [[from, from - way * 0.16, 0.28], [from - way * 0.16, from + way * far, float(q[1])]]:
+					var f := 0.0
+					while f < 1.0:
+						f = minf(f + DT / float(leg[2]), 1.0)
+						mouse_to((leg[0] as Vector2).lerp(leg[1], f) / win)
+						await frame()
+				button(mouse, false)
 			"move":
 				var a := mouse
 				var f := 0.0

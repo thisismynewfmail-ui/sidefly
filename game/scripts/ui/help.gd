@@ -69,7 +69,8 @@ static func for_power(id: String) -> Dictionary:
 		var p: Dictionary = Powers.PLACES[id]
 		return {"title": p.name, "text": p.text, "pic": {"thermal": "pw_gust", "vent": "pw_gust", "jet": "pw_gust", "devil": "pw_gust", "well": "moon", "sink": "g_down", "rain": "g_down"}[id], "ink": p.ink, "kicker": "In the air"}
 	var q: Dictionary = Powers.LIST[id]
-	return {"title": q.name, "text": q.text, "pic": "pw_" + id, "ink": q.ink, "tip": q.get("tip", ""), "kicker": "You found"}
+	var tip: String = q.get("early", "") if q.has("early") and Game.level("steer") == 0 else q.get("tip", "")   # no advice nobody can follow yet
+	return {"title": q.name, "text": q.text, "pic": "pw_" + id, "ink": q.ink, "tip": tip, "kicker": "You found"}
 
 
 const THROW := {"title": "Throwing", "kicker": "The basics", "ink": "red", "pic": "hand_grab",

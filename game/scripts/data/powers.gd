@@ -6,7 +6,8 @@ extends RefCounted
 const LIST: Dictionary = {
 	"gust": {"name": "Gust", "ink": "mint", "low": true, "r": 2.3,
 		"text": "A wave of wind rolls down the street. Stay on its shoulder and surf it.",
-		"tip": "Too fast? Ease up. Falling behind? Dip the nose."},
+		"tip": "Too fast? Ease up. Falling behind? Dip the nose.",
+		"early": "With Flight Controls from the workshop you can ride it much further."},
 	"puff": {"name": "Cotton Puff", "ink": "mint", "low": false, "r": 2.0,
 		"text": "A burst of rising fluff lifts you straight up."},
 	"pinwheel": {"name": "Pinwheel", "ink": "red", "low": false, "r": 2.1,

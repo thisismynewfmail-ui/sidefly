@@ -71,7 +71,10 @@ SMALL = ("compress/mode=1", "mipmaps/generate=true")        # what Godot does by
 
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.glb"))):
     put(p, SCENE % os.path.basename(p), ("meshes/generate_lods=false",))
-for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.webp")) + glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
+LIGHT = TEX.replace("lossy_quality=0.92", "lossy_quality=0.8")                 # baked light is soft: a third smaller, nothing to see
+for p in sorted(glob.glob(os.path.join(ROOT, "props", "*_key.webp")) + glob.glob(os.path.join(ROOT, "props", "*_neon.webp"))):
+    put(p, LIGHT % os.path.relpath(p, ROOT), SMALL + ("lossy_quality=0.8\n",))
+for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
     put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
 # pictures that are drawn at many sizes: smaller copies keep them calm

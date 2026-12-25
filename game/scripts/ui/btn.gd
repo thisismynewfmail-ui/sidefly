@@ -15,6 +15,9 @@ var ink := Pal.PAPER
 var font: Font = Ui.BIG
 var font_size := 40
 var round_ := false
+var gauge := -1.0                  ## 0..1: a ring that shows what is left; below 0: no ring
+var parts := 1                     ## the ring in so many pieces
+var eager := false                 ## acts when it is touched, not when it is let go
 var enabled := true: set = set_enabled
 var k := 0.75                      ## how fine the board is
 var sound := "click"
@@ -98,9 +101,11 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			_held = true
+			if eager:
+				push()
 		elif _held:
 			_held = false
-			if Rect2(Vector2(-12, -12), size + Vector2(24, 50)).has_point(e.position):
+			if not eager and Rect2(Vector2(-12, -12), size + Vector2(24, 50)).has_point(e.position):
 				push()
 		accept_event()
 	elif e.is_action_pressed("ui_accept") and not e.is_echo():
@@ -119,7 +124,8 @@ func push() -> void:
 		_flash = -1.0
 		return
 	_flash = 1.0
-	Audio.sfx(sound, 0.8)
+	if sound != "":
+		Audio.sfx(sound, 0.8)
 	pressed.emit()
 
 
@@ -174,6 +180,19 @@ func _draw() -> void:
 		if icon != "":
 			Ui.pic(self, "g_" + icon, Vector2(3, y + 4), minf(w, h) * 0.62, dark)
 			Ui.pic(self, "g_" + icon, Vector2(0, y), minf(w, h) * 0.62, ink)
+		elif pic != "":
+			Ui.pic(self, pic, Vector2(3, y + 6), minf(w, h) * 0.66, dark)
+			Ui.pic(self, pic, Vector2(0, y), minf(w, h) * 0.66, Color.WHITE if enabled else Color(0.75, 0.75, 0.8))
+		if gauge >= 0.0:                                         # what is left of it, around the rim
+			var rim := w * 0.5 - 13.0
+			draw_arc(Vector2(0, y), rim, 0.0, TAU, 48, Color(0, 0, 0, 0.24), 9.0, true)
+			for i in parts:
+				var gap := 0.10 if parts > 1 else 0.0
+				var from := TAU * (float(i) / parts - 0.25) + gap
+				var to := TAU * (float(i + 1) / parts - 0.25) - gap
+				var share := clampf(gauge * parts - i, 0.0, 1.0)
+				if share > 0.01:
+					draw_arc(Vector2(0, y), rim, from, lerpf(from, to, share), maxi(4, int(40.0 * share / parts)), Color("fff1c9"), 9.0, true)
 	else:
 		var tw := Ui.width(font, text, font_size)
 		var iw := font_size * 1.25 if icon != "" or pic != "" else 0.0

@@ -47,11 +47,16 @@ func _init() -> void:
 	pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
 	add_child(pause_btn)
 	kick_btn = Btn.make_round("", 150.0, Pal.RED)
-	kick_btn.pic = ""
+	kick_btn.pic = "up_band"
+	kick_btn.sound = ""
+	kick_btn.eager = true
 	kick_btn.focus_mode = Control.FOCUS_NONE
 	kick_btn.pressed.connect(func() -> void: play.kick())
 	add_child(kick_btn)
 	burn_btn = Btn.make_round("", 150.0, Color("e8702e"))
+	burn_btn.pic = "up_rocket"
+	burn_btn.sound = ""
+	burn_btn.eager = true
 	burn_btn.focus_mode = Control.FOCUS_NONE
 	add_child(burn_btn)
 	kick_btn.visible = false
@@ -163,6 +168,15 @@ func _buttons(s: FlightSession) -> void:
 	kick_btn.position = size - Vector2(210, 230)
 	burn_btn.position = size - Vector2(210 + (180 if kick_btn.visible else 0), 230)
 	play.touch_burn = burn_btn.visible and burn_btn._held
+	if kick_btn.visible:
+		kick_btn.parts = s.stats.kicks
+		kick_btn.gauge = float(s.kicks) / float(s.stats.kicks)
+		if kick_btn.enabled != (s.kicks > 0):
+			kick_btn.set_enabled(s.kicks > 0)
+	if burn_btn.visible:
+		burn_btn.gauge = clampf(s.fuel / maxf(s.stats.fuel * s.stats.burn_life, 0.01), 0.0, 1.0)
+		if burn_btn.enabled != (s.fuel > 0.0):
+			burn_btn.set_enabled(s.fuel > 0.0)
 
 
 const TIMED := [["t_double", "pw_headline"], ["t_magnet", "pw_magnet"], ["t_cranes", "pw_cranes"], ["t_lantern", "pw_lantern"], ["t_bolt", "pw_bolt"], ["t_comet", "pw_comet"], ["t_cracker", "pw_cracker"], ["t_kite", "pw_kite"], ["t_tail", "up_comet"]]

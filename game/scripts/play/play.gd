@@ -164,6 +164,20 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 	var pts := FlightSession.preview(gen, st, x, _anchor.y, st.throw_max * 0.96, deg_to_rad(sweet), 1.6, float(gen.world.swoop.gap) * 1.2)
 	for i in range(3, mini(pts.size(), 9)):
 		gen.items.append(LevelGen.Item.new(&"coin", pts[i].x, pts[i].y, 0.0))
+	# nothing lies on top of the letter: a power-up that would hangs where the throw goes past, a wave waits a little behind
+	for it in gen.items:
+		var q: Dictionary = Powers.LIST.get(String(it.kind), {})
+		if q.is_empty() or absf(it.x - x) > 5.5 or absf(it.y - _anchor.y) > 6.0:
+			continue
+		if q.low:
+			it.y += gen.ground(x - 9.0) - gen.ground(it.x)
+			it.x = x - 9.0
+		else:
+			var to: Vector2 = pts[mini(10, pts.size() - 1)]
+			it.x = to.x
+			it.y = to.y
+		it.gx = it.x
+		it.gy = it.y
 	gen.items.sort_custom(LevelGen._before)
 
 
