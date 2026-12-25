@@ -5,15 +5,8 @@ by the game and moved by the road (`game/scripts/world/rig.gd`, `fleet.gd`, `tra
 sits on springs between them, wheels turn exactly as far as they travel, and whatever is loose (heads, aerials, loads,
 lanterns) feels every hill, every braking and every gust.
 
-The finished example is Mixtape Mile: `art/mixtape_v.py`. Read it together with `art/wheels.py`, the garage kit
+All six districts have a fleet, `art/<id>_v.py`. Read one of them together with `art/wheels.py`, the garage kit
 (lathe, pressed bodies, tyres, lamps with beams, springs, drivers).
-
-## What the client said
-
-> CARS LOOK VERY BAD, MAKE THEM MUCH BETTER!!! EXPAND THE CARS GREATLY AND REMAIN IN-THEME!!! THEY MUST ALL BE PERFECTLY
-> TEXTURED AND ANIMATED AND DYNAMICALLY ANIMATED AND CORRECT COLLISION AND ETC TO NOT BE GENERIC AND BORING, THEY MUST BE
-> STUNNING!!!! FIX ANY OTHER ISSUES LIKE THIS FURTHER INTO THE GAME AS WELL, ANY OTHER RELATED THINGS THAT SHOULD HAVE
-> PHYSICS IN THE GAME WORLD!
 
 ## What a good one looks like
 
@@ -96,7 +89,14 @@ python3 tools/imports.py && tools/heavy.sh godot --headless --path game --import
 SCRIPT=tests/road_shot.gd SIZE=1600x900 LIMIT=100 FRONT=1 LANE=0 CAR=1 tools/heavy.sh tools/shot.sh /abs/out <world> 640,6,28 3 2 0.8
 # physics: wheels on the road, floors off it, distances
 tools/test.sh rig
+# is anything inside out or open, so that one looks through it? (20 s; windows may stay open on both sides)
+blender -b --factory-startup -P tools/open_faces.py -- <id>_v
+# what sinks into the street, stands in a lane or hides the letter, for a whole district
+godot --headless --path game -s tests/clip.gd -- <world>
 ```
 
 `LANE` follows a vehicle of that lane, `CAR` says which one; without LANE the camera stands still. `FRONT=1` leaves out trees and
-lamps. The final light is baked with `2048 12`.
+lamps, and there are no set pieces in these pictures. The final light is baked with `2048 12`.
+
+Learned on the way: flyers need a weight below their axles (`cg` below 0), or they lean the wrong way. `track` belongs to the whole
+rig, not to an axle. The usual `wind` of `hang` suits cloth; a bell or a crate wants about 0.03.

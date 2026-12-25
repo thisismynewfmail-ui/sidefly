@@ -497,8 +497,8 @@ def mv_wag_tail():
     door = rrect(0.78, 1.52, 0.10, -0.32, z0 + 0.06, n=2)
     w1 = rrect(0.86, 0.74, 0.10, 0.92, z0 + 0.86, n=2)
     pillow(p, rrect(2.72, h, 0.14, 0.52, z0, n=3), "#d1452f", 2.36, 0.12, 3, WOOD, holes=[door, w1], hole_deep=0.2)
-    inside(p, offset(door, 0.06), "#3a2350", 1.5)
-    inside(p, offset(w1, 0.06), "#f0bd6a", 1.0)
+    inside(p, offset(door, 0.10), "#3a2350", 0.34)          # close behind the opening, or one looks past it and out at the side
+    inside(p, offset(w1, 0.12), "#f0bd6a", 0.42)
     p.band(rrect(0.98, 0.86, 0.14, 0.92, z0 + 0.80, n=2), 0.07, MILK, -0.02)
     p.band(rrect(0.90, 1.62, 0.14, -0.32, z0 + 0.02, n=2), 0.06, MILK, -0.02)
     p.wire([(0.92, 0.0, z0 + 0.88), (0.92, 0.0, z0 + 1.58)], 0.03, MILK, WOOD)
