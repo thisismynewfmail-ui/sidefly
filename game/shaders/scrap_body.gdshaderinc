@@ -11,7 +11,9 @@ uniform vec4 road = vec4(0.0);       // a1, k1, a2, k2
 uniform vec4 road2 = vec4(0.0);      // p1, p2, length, -
 uniform float watch = 1.0;
 uniform float haze = 1.0;
+uniform float lift = 0.0;            // things to pick up carry a little extra light
 uniform vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
+uniform vec4 dye = vec4(1.0, 1.0, 1.0, 0.0);      // recolour a whole piece, keeping its light and dark
 
 varying vec3 v_w;
 varying vec3 v_n;
@@ -30,7 +32,16 @@ void vertex() {
 	float ix = m[3].x;
 	vec3 p = VERTEX;
 	float drop = 0.0;
-	if (grow > 0.5) {
+	vec3 nrm = NORMAL;
+	if (grow > 2.5) {
+		// coins: a wave of turning runs along the row; custom.y shrinks one that is being taken
+		float a = g_time * 2.6 - ix * 0.34 + custom.x * 0.5;
+		float k = 1.0 - custom.y;
+		p.xz = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a))) * p.xz;
+		nrm.xz = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a))) * nrm.xz;
+		p *= k;
+		p.y += 0.10 * sin(g_time * 2.6 - ix * 0.34);
+	} else if (grow > 0.5) {
 		float r = (g_fog_k.w - ix) / 34.0 - custom.y * 0.85;
 		float k = clamp(r * 1.9, 0.0, 1.0);
 		if (grow < 1.5) {
@@ -54,7 +65,7 @@ void vertex() {
 		w.y += road_height(w.x) * bend;
 	}
 	v_w = w.xyz;
-	v_n = normalize(mat3(m) * NORMAL);
+	v_n = normalize(mat3(m) * nrm);
 	v_local = VERTEX.xy;
 	v_inst = vec4(custom.x, custom.y, ix, length(m[0].xyz));
 	v_eye = (m * vec4(UV2.x, 1.0 - UV2.y, 0.0, 1.0)).xy + vec2(0.0, drop);
@@ -273,6 +284,7 @@ void fragment() {
 			base = mix(base * linear(a.rgb), vec3(0.84, 0.79, 0.68), a.a);
 		}
 		base = mix(base, tint.rgb, tint.a);
+		if (dye.a > 0.5) { base = mix(base, linear(dye.rgb) * (0.35 + 0.9 * dot(base, vec3(0.333))) * 1.5, 0.92); }
 		vec2 dn = d.rg * 2.0 - 1.0;
 		float gloss = d.b;
 		vec3 up_ = abs(n.y) > 0.9 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
@@ -308,7 +320,7 @@ void fragment() {
 		vec3 ls = g_spark.xyz - v_w;
 		float ld = dot(ls, ls) / (g_spark.w * g_spark.w + 0.001);
 		light += g_spark_col.rgb * max(dot(nn, normalize(ls)) * 0.7 + 0.3, 0.0) / (1.0 + 5.0 * ld * ld + 2.0 * ld) * step(ld, 9.0);
-		c = base * light * d.a;
+		c = base * (light + lift * 0.42) * d.a;
 		// --- shine
 		float metal = (m == M_TIN || m == M_FOIL) ? 1.0 : 0.0;
 		vec3 r = reflect(-v, nn);

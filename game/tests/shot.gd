@@ -13,7 +13,7 @@ func _initialize() -> void:
 	for s in shots:
 		var p := s.split_floats(",")
 		stage.plane_at = Vector2(p[0] - p[2] * 0.12, p[1])
-		for i in 3:
+		for i in int(OS.get_environment("FRAMES")) if OS.has_environment("FRAMES") else 3:
 			stage.show_view(p[0], p[1], p[2], 0.05, p[3] if p.size() > 3 else 0.0)
 			stage.front = 1e6
 			stage.apply_zone(clampf(p[0] / stage.length, 0.0, 1.0))

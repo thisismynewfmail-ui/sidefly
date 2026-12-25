@@ -1,0 +1,681 @@
+class_name Play
+extends Node3D
+## The world you throw in: the stage, one letter, the hand, the camera. It runs a throw from the grab to the standstill
+## and tells the screens about it. No menus in here.
+
+signal grabbed
+signal thrown(info: Dictionary)
+signal happened(e: Dictionary)           ## everything the flight session reports, as it happens
+signal rested(gate: bool, info: Dictionary)
+signal fumbled(why: String)              ## let go without throwing
+
+enum Mode {OFF, READY, HELD, FLIGHT, STILL}
+
+const HAND := 2.3                        ## height the letter is thrown from
+const REACH := 4.5                       ## metres the hand can wander from the anchor
+const FULL := 3.1                        ## screen heights per second of a full-power throw
+const WINDOW := 0.09                     ## seconds of movement that count at the release
+
+var mode := Mode.OFF
+var stage: Stage
+var gen: LevelGen
+var session: FlightSession
+var plane: PlaneView
+var trail: Trail
+var items: ItemsView
+var fx: Fx
+var marks: Landmarks
+var shadow: MeshInstance3D
+var guide: ThrowGuide
+
+var world := -1
+var sweet := 10.0                        ## best release angle right now, degrees
+var input_on := true
+var auto: Autopilot = null               ## a pilot for the title screen, tests and pictures
+var speed := 1.0                         ## slow motion
+var held := Vector2.ZERO                 ## where the letter is, in the hand
+var held_v := Vector2.ZERO
+var held_a := 0.12
+var touch := false                       ## last pointer was a finger
+var steer_touch := 0.0
+var focus: Variant = null                ## Vector4 x, y, dist, tilt: the camera goes there instead
+var focus_rate := 3.0
+
+var _anchor := Vector2.ZERO
+var _samples: Array[Vector3] = []        ## px x, px y, seconds
+var _off := Vector2.ZERO                 ## drawn position minus simulated one, fading after the release
+var _cam := Vector4(0, 9, 52, 0)         ## x, y, dist, tilt
+var _cam_v := Vector4.ZERO
+var _snap := true
+var _slow := 1.0
+var _slow_t := 0.0
+var _wind := 0.0
+var _still_t := 0.0
+var _rest: Dictionary = {}
+var _grab_t := 0.0
+var _lie := 0.0
+var _last_puff := 0.0
+var _gate_t := -1.0
+
+
+func _init() -> void:
+	plane = PlaneView.new()
+	trail = Trail.new()
+	fx = Fx.new()
+	items = ItemsView.new()
+	items.fx = fx
+	guide = ThrowGuide.new()
+	shadow = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.2, 2.2)
+	q.orientation = PlaneMesh.FACE_Y
+	shadow.mesh = q
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/blob.gdshader")
+	sm.render_priority = 5
+	shadow.material_override = sm
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Go to a place in a world. Builds the stage if it is another one.
+func open(w: int, x: float) -> void:
+	if w != world or stage == null:
+		if stage:
+			for n: Node in [plane, trail, fx, items, shadow, guide]:
+				if n.get_parent():
+					n.get_parent().remove_child(n)
+			remove_child(stage)
+			stage.queue_free()
+		world = w
+		stage = Stage.new()
+		add_child(stage)
+		gen = LevelGen.new(w)
+		stage.setup(w, gen.length)
+		marks = Landmarks.new()
+		stage.add_child(marks)
+		marks.setup(stage, gen, fx)
+		for n: Node in [items, plane, trail, fx, shadow, guide]:
+			stage.add_child(n)
+	else:
+		gen = LevelGen.new(w)                      # fresh coins every throw
+		marks.gen = gen
+	place(x)
+	_snap = true
+
+
+## Lay the letter down at x and get ready for a throw.
+func place(x: float) -> void:
+	var st := Game.stats()
+	session = FlightSession.new(gen, st)
+	session.clock = Stage.now
+	session.ready_at(x)
+	_anchor = Vector2(x, gen.ground(x) + HAND)
+	sweet = FlightSession.sweet_angle(gen, st, x, _anchor.y)
+	_lay_coins(st, x)
+	items.setup(gen, session)
+	marks.session = session
+	plane.set_paper(Game.d.paper)
+	plane.set_levels(Game.d.levels)
+	plane.set_glow(0.0)
+	plane.set_flame(false)
+	guide.setup(sweet, session.stats)
+	held = Vector2(x, gen.ground(x) + 0.30)
+	held_v = Vector2.ZERO
+	held_a = 0.10
+	_off = Vector2.ZERO
+	_rest = {}
+	_gate_t = -1.0
+	_lie = 1.0
+	trail.stop()
+	mode = Mode.READY
+	focus = null
+
+
+## A rainbow of coins where a good throw goes.
+func _lay_coins(st: PlaneStats, x: float) -> void:
+	var pts := FlightSession.preview(gen, st, x, _anchor.y, st.throw_max * 0.96, deg_to_rad(sweet), 1.6, float(gen.world.swoop.gap) * 1.2)
+	for i in range(3, mini(pts.size(), 9)):
+		gen.items.append(LevelGen.Item.new(&"coin", pts[i].x, pts[i].y, 0.0))
+	gen.items.sort_custom(LevelGen._before)
+
+
+# --- hand --------------------------------------------------------------------------------------------------------------
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not input_on:
+		return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		touch = true
+	elif e is InputEventMouseMotion and (e as InputEventMouseMotion).device >= 0 and e.relative.length_squared() > 0.0:
+		if e.device != InputEvent.DEVICE_ID_EMULATION:
+			touch = false
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			if mode == Mode.READY and _over_plane(e.position):
+				grab(e.position)
+				get_viewport().set_input_as_handled()
+			elif mode == Mode.FLIGHT and touch:
+				_touch_from = e.position
+				_touching = true
+		else:
+			_touching = false
+			steer_touch = 0.0
+			if mode == Mode.HELD:
+				_sample(e.position)
+				release()
+				get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion:
+		if mode == Mode.HELD:
+			_sample(e.position)
+		elif mode == Mode.FLIGHT and _touching:
+			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
+	elif e.is_action_pressed("kick") and mode == Mode.FLIGHT and not e.is_echo():
+		kick()
+
+var _touch_from := Vector2.ZERO
+var _touching := false
+
+
+func kick() -> void:
+	if mode == Mode.FLIGHT:
+		session.kick()
+
+
+## World position on the play plane under a point of the screen.
+func at(px: Vector2) -> Vector2:
+	var o := stage.cam.project_ray_origin(px)
+	var n := stage.cam.project_ray_normal(px)
+	var t := -o.z / n.z
+	return Vector2(o.x + n.x * t, o.y + n.y * t)
+
+
+func on_screen(p: Vector2) -> Vector2:
+	return stage.cam.unproject_position(Vector3(p.x, p.y, 0.0))
+
+
+func _over_plane(px: Vector2) -> bool:
+	var h := get_viewport().get_visible_rect().size.y
+	return on_screen(held).distance_to(px) < maxf(h * (0.16 if touch else 0.13), 60.0)
+
+
+func hovering() -> bool:
+	return mode == Mode.READY and _over_plane(get_viewport().get_mouse_position())
+
+
+func grab(px: Vector2) -> void:
+	if mode != Mode.READY:
+		return
+	mode = Mode.HELD
+	_samples.clear()
+	_sample(px)
+	_grab_t = 0.0
+	Audio.sfx("grab", 0.8, randf_range(0.95, 1.08))
+	fx.puff(Vector3(held.x, held.y - 0.2, 0.3), 4, 2.5, Color("c9a26a"), 0.5)
+	grabbed.emit()
+
+
+func _sample(px: Vector2) -> void:
+	_samples.append(Vector3(px.x, px.y, Time.get_ticks_usec() * 1e-6))
+	if _samples.size() > 60:
+		_samples.pop_front()
+
+
+## How the hand was moving just now, in screen heights per second, y up.
+func _hand_speed() -> Vector2:
+	var now := Time.get_ticks_usec() * 1e-6
+	var pts := _samples.filter(func(s: Vector3) -> bool: return now - s.z <= WINDOW)
+	if pts.size() < 2:
+		# very low frame rates: fall back to the last two
+		if _samples.size() >= 2 and now - _samples[-2].z < 0.25 and _samples[-1].z - _samples[-2].z > 0.001:
+			pts = _samples.slice(-2)
+		else:
+			return Vector2.ZERO
+	var mt := 0.0
+	var mp := Vector2.ZERO
+	for s: Vector3 in pts:
+		mt += s.z
+		mp += Vector2(s.x, s.y)
+	mt /= pts.size()
+	mp /= pts.size()
+	var num := Vector2.ZERO
+	var den := 0.0
+	for s: Vector3 in pts:
+		num += (Vector2(s.x, s.y) - mp) * (s.z - mt)
+		den += (s.z - mt) * (s.z - mt)
+	if den < 1e-9:
+		return Vector2.ZERO
+	var v := num / den / get_viewport().get_visible_rect().size.y
+	return Vector2(v.x, -v.y)
+
+
+func release() -> void:
+	var v := _hand_speed()
+	var pull := held - _anchor
+	var power := 0.0
+	var ang := 0.0
+	if v.length() > 0.42:
+		power = pow(clampf(v.length() / FULL, 0.0, 1.0), 0.8)
+		ang = v.angle()
+	elif pull.length() > 1.1 and pull.x < 0.4:
+		# let go while pulled back: fly like from a catapult, a bit weaker than a real throw
+		power = clampf(pull.length() / REACH, 0.0, 1.0) * 0.76
+		ang = (-pull).angle()
+	else:
+		mode = Mode.READY
+		_lie = 0.0
+		fumbled.emit("still" if _grab_t > 0.12 else "click")
+		return
+	throw(power, ang)
+
+
+## power 0..1, angle in radians; beyond 90 degrees it goes left.
+func throw(power: float, ang: float) -> void:
+	var left := absf(ang) > PI * 0.5
+	var a := ang if not left else (PI - ang if ang > 0.0 else -PI - ang)
+	a = clampf(a, deg_to_rad(-35.0), deg_to_rad(80.0))
+	var best := deg_to_rad(sweet)
+	# hands are not protractors: lean a little towards what was probably meant
+	a = lerpf(a, best, 0.30 * exp(-pow((a - best) / deg_to_rad(16.0), 2.0)))
+	var crisp := power > 0.88 and absf(a - best) < deg_to_rad(4.0)
+	var st := session.stats
+	var spd := lerpf(st.throw_min, st.throw_max, power) * (1.08 if crisp else 1.0)
+	session.launch(_anchor.y, spd, a if not left else PI - a, crisp)
+	_off = held - _anchor
+	mode = Mode.FLIGHT
+	trail.life = 1.2 + 0.4 * power
+	trail.start()
+	guide.hide_now()
+	_wind = 0.0
+	stage.shake(0.35 + 0.35 * power)
+	Audio.sfx("throw", 0.6 + 0.4 * power, 0.85 + 0.3 * power)
+	var p := Vector3(held.x, held.y, 0.2)
+	fx.scraps(p, Vector3(-cos(a) * 3.0, 1.0, 0), 6, [Pal.PAPER, Color("dfe7f5")], 0.14)
+	for i in 5:
+		fx.put(Fx.STREAK, p + Vector3(fx.r(-1.5, 0.5), fx.r(-0.8, 0.8), 0), Vector3(cos(a), sin(a), 0) * spd * fx.r(0.6, 1.3) * session.dir, 0.12, 0.35, Color("cfeaff"), 0.8, 0.0, 1.0, 0.0, 0.12)
+	if crisp:
+		_slow_t = 0.10
+		_slow = 0.12
+		stage.shake(0.8)
+		fx.burst(p, Pal.GOLD, 16, 15.0)
+		Audio.sfx("crisp")
+	thrown.emit({"power": power, "angle": rad_to_deg(a), "crisp": crisp, "left": left, "speed": spd})
+
+
+# --- every frame -----------------------------------------------------------------------------------------------------------
+
+func _process(real_dt: float) -> void:
+	if stage == null or mode == Mode.OFF and not visible:
+		return
+	real_dt = minf(real_dt, 0.1)
+	if _slow_t > 0.0:
+		_slow_t -= real_dt
+	else:
+		_slow = move_toward(_slow, 1.0, real_dt * 5.0)
+	var dt := real_dt * _slow * speed
+	stage.beat = Audio.beat
+	match mode:
+		Mode.READY, Mode.HELD:
+			_hold(dt)
+		Mode.FLIGHT:
+			_fly(dt)
+		Mode.STILL:
+			session.clock += dt
+			_still_t += dt
+			plane.still(session.m.theta, session.dir < 0.0)
+			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 0.9):
+				var info := _rest
+				_rest = {}
+				rested.emit(info.gate, info)
+	if session:
+		var p := Vector2(session.view_x(), session.view_y()) + _off if mode == Mode.FLIGHT or mode == Mode.STILL else held
+		plane.position = Vector3(p.x, p.y, 0.0)
+		stage.plane_at = p
+		var tail := p - Vector2(cos(plane.body.rotation.z), sin(plane.body.rotation.z)) * 0.9 * (1.0 if session.dir > 0.0 else -1.0)
+		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT, dt)
+		_shade(p)
+		guide.show_at(_anchor, held, mode, dt)
+	_camera(dt, real_dt)
+	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
+	items.show_view(_cam.x - stage.half_width_at(0.0) - 4.0, _cam.x + stage.half_width_at(0.0) + 4.0, dt)
+
+
+func _hold(dt: float) -> void:
+	session.clock += dt
+	var g := gen.ground(_anchor.x)
+	if mode == Mode.HELD:
+		_grab_t += dt
+		var want := at(get_viewport().get_mouse_position())
+		var d := want - _anchor
+		if d.length() > REACH:
+			d = d.normalized() * (REACH + (1.0 - exp(-(d.length() - REACH) * 0.12)) * 1.3)
+		want = _anchor + d
+		want.y = maxf(want.y, g + 0.45)
+		# a light, quick spring: the paper trails the fingers a little
+		var acc := (want - held) * 900.0 - held_v * 52.0
+		held_v += acc * dt
+		held += held_v * dt
+		if held.distance_to(want) > REACH * 2.0:
+			held = want
+		var v := held_v
+		var a := deg_to_rad(sweet) * 0.8
+		if v.length() > 7.0:
+			var va := v.angle()
+			if absf(va) > PI * 0.5:                      # pulling back: the nose stays forward
+				va = clampf((-v).angle(), -0.6, 0.9)
+			a = clampf(va, -0.7, 1.3)
+		held_a = lerp_angle(held_a, a, 1.0 - exp(-dt * 13.0))
+	else:
+		# lies on the ground, then the breeze holds it up, ready
+		_lie = move_toward(_lie, 0.0, dt * 1.6)
+		var up := smoothstep(0.0, 1.0, 1.0 - _lie)
+		var t := Stage.now
+		var want := Vector2(_anchor.x, lerpf(g + 0.30, _anchor.y - 0.55 + 0.16 * sin(t * 2.1), up))
+		var hov := 1.0 if input_on and hovering() else 0.0
+		want.y += 0.22 * hov
+		held_v = held_v * exp(-dt * 9.0) + (want - held) * 60.0 * dt
+		held += held_v * dt * 3.0
+		held_a = lerp_angle(held_a, lerpf(0.02, 0.16 + 0.05 * sin(t * 2.1 + 0.8) + 0.05 * hov, up), 1.0 - exp(-dt * 6.0))
+	plane.still(held_a)
+
+
+func _fly(dt: float) -> void:
+	var s := session
+	if auto:
+		auto.fly(s, dt)
+	elif input_on:
+		var st := Input.get_axis("nose_down", "nose_up")
+		if Game.setting("invert"):
+			st = -st
+		s.stick = clampf(st + steer_touch, -1.0, 1.0)
+		s.slow = Input.get_action_strength("brake")
+		s.fast = Input.get_action_strength("dive")
+		s.burn = Input.is_action_pressed("burn") or touch_burn
+	s.advance(dt)
+	_off *= exp(-dt * 11.0)
+	var m := s.m
+	plane.fly(s.view_theta(), m.elevator if s.stats.steer else 0.0, m.pinch, m.flare, m.load_factor, dt, s.dir < 0.0)
+	plane.set_flame(s.burning or s.t_cracker > 0.0, 1.0)
+	plane.set_glow(clampf(s.t_bolt, 0.0, 0.5) + clampf(s.t_comet, 0.0, 0.4) + clampf(s.t_tail, 0.0, 0.25), Color("8fe0ff") if s.t_bolt > 0.0 else Color("ffc04d"))
+	var list := s.events
+	s.events = []
+	for e in list:
+		_react(e)
+		happened.emit(e)
+	_effects(dt)
+	stage.wonder = clampf(maxf((m.speed() - 14.0) / 24.0, (m.height - 14.0) / 40.0), 0.0, 1.0)
+	if s.phase == FlightSession.Phase.DONE:
+		mode = Mode.STILL
+		_still_t = 0.0
+		plane.set_flame(false)
+		plane.set_glow(0.0)
+		trail.stop()
+		Audio.loop("wind", 0.0)
+		Audio.loop("fire", 0.0)
+		Audio.loop("surf", 0.0)
+
+var touch_burn := false
+
+
+func _effects(dt: float) -> void:
+	var s := session
+	var m := s.m
+	var p := Vector3(s.view_x(), s.view_y(), 0.0)
+	var v := Vector3(m.vx * s.dir, m.vy, 0.0)
+	var sp := m.speed()
+	_wind = lerpf(_wind, clampf((sp - 6.0) / 30.0, 0.0, 1.0), 1.0 - exp(-dt * 5.0))
+	Audio.loop("wind", _wind * _wind * 0.55, 0.75 + 0.75 * _wind)
+	Audio.loop("fire", 0.55 if s.burning or s.t_cracker > 0.0 or s.t_comet > 0.0 else 0.0)
+	Audio.loop("surf", 0.5 if s.in_wave else 0.0)
+	var back := p - Vector3(cos(m.theta) * s.dir, sin(m.theta), 0) * 1.1
+	if s.burning or s.t_cracker > 0.0:
+		for i in 2:
+			fx.put(Fx.SPARK, back, v * 0.4 + fx.dir() * fx.r(1, 6) - v.normalized() * 6.0, fx.r(0.15, 0.45), fx.r(0.2, 0.5), Color("ffb030") if i else Color("ff5a2a"), 1.0, 6.0, 1.5)
+		if fx.r(0, 1) < dt * 26.0:
+			fx.put(Fx.PUFF, back, v * 0.15 + Vector3(0, 1.0, -1.0), fx.r(0.5, 0.9), fx.r(0.5, 0.9), Color("8a86a0"), 0.0, -2.0, 1.5)
+	if s.t_comet > 0.0 or s.t_tail > 0.0:
+		for i in 2 if s.t_comet > 0.0 else 1:
+			fx.put(Fx.STAR, back + fx.dir() * fx.r(0, 0.8), v * 0.25 + fx.dir() * 1.5, fx.r(0.15, 0.42), fx.r(0.4, 0.9), Color("ffe08a"), 1.0, 2.0, 1.0, fx.r(-4, 4))
+	if s.t_bolt > 0.0 and fx.r(0, 1) < dt * 40.0:
+		fx.put(Fx.STREAK, p + fx.dir() * 0.8, fx.dir() * fx.r(8, 20) + v * 0.6, 0.14, 0.16, Color("9fe8ff"), 1.0, 0.0, 2.0, 0.0, 0.10)
+	if s.t_magnet > 0.0 and fx.r(0, 1) < dt * 7.0:
+		fx.put(Fx.RING, p, v * 0.9, 9.0, 0.5, Color("ffb648"), 0.5)
+	if s.t_lantern > 0.0 and fx.r(0, 1) < dt * 14.0:
+		fx.put(Fx.SPARK, p + Vector3(fx.r(-1, 1), 3.0, 0), Vector3(v.x * 0.6, -1.5, 0), 0.3, 0.9, Color("ffc46a"), 1.0, -1.0, 0.5)
+	if s.t_soak > 0.0 and fx.r(0, 1) < dt * 20.0:
+		fx.put(Fx.SEED, p + Vector3(fx.r(-1, 1), -0.2, 0), Vector3(v.x * 0.5, -5, 0), 0.16, 0.6, Color("8fc9ff"), 0.3, 9.0, 0.3, 0.0)
+	if sp > 19.0 and fx.r(0, 1) < dt * (sp - 17.0) * 1.8:
+		var off := Vector3(fx.r(4, 16) * s.dir, fx.r(-7, 7), fx.r(-6, 2))
+		fx.put(Fx.STREAK, p + off, -v * 0.15, 0.05, 0.35, Color("dff4ff"), 0.55, 0.0, 0.2, 0.0, 1.1)
+	if m.is_stalled() and fx.r(0, 1) < dt * 16.0:
+		fx.put(Fx.CURL, p + fx.dir() * 0.9, v * 0.5 + fx.dir() * 2.0, fx.r(0.4, 0.8), 0.6, Color("ffd9c0"), 0.3, 0.0, 1.0, 0.0, fx.r(-3, 3))
+	if m.height < 1.4 and sp > 7.0 and s.phase == FlightSession.Phase.AIR and Stage.now - _last_puff > 0.07:
+		_last_puff = Stage.now
+		fx.puff(Vector3(p.x - 1.2 * s.dir, p.y - m.height + 0.1, 0.4), 1, 2.0, _dust(), 0.7)
+	if s.phase == FlightSession.Phase.GROUND and m.touching and sp > 2.5 and Stage.now - _last_puff > 0.045:
+		_last_puff = Stage.now
+		fx.puff(Vector3(p.x - 0.7 * s.dir, p.y - 0.2, 0.4), 1, 2.0 + sp * 0.15, _dust(), 0.6)
+		Audio.sfx("slide", clampf(sp / 26.0, 0.05, 0.4), 0.9 + sp * 0.02, 0.10)
+
+
+func _dust() -> Color:
+	return (["d2a86c", "b99bd0", "d8a890", "bfeaff", "c8a06a", "dfe6ff", "d2a86c"] as Array).map(func(c: String) -> Color: return Color(c))[mini(world, 6)]
+
+
+## What the world does when something happens to the letter.
+func _react(e: Dictionary) -> void:
+	var s := session
+	var p := Vector3(s.view_x(), s.view_y(), 0.2)
+	match e.kind:
+		&"coin":
+			items.take_coin(e)
+			fx.coin(Vector3(e.x, e.y, 0.3), Color("fff0a0") if e.ink else (Color("ffcf4a") if s.stats.coin_value > 10 else Color("f0b878")), e.ink)
+			Audio.note("coin", int(e.streak) - 1, 0.55 if not e.ink else 0.8, world)
+			if e.ink:
+				Audio.sfx("ink", 0.5)
+		&"power":
+			_power(e, p)
+		&"kick":
+			fx.burst(p, Pal.RED, 14, 13.0)
+			stage.shake(0.5)
+			Audio.sfx("kick")
+		&"wave":
+			fx.curls(p + Vector3(-1, -0.5, 0), Vector3(14, 5, 0), 8, 1.4)
+			fx.scraps(p, Vector3(10, 8, 0), 10, [Pal.MINT, Pal.PAPER, Color("d9b98a")])
+			stage.shake(0.6 if not e.big else 1.0)
+			Audio.sfx("gust", 1.0, 1.0 if not e.big else 0.8)
+		&"bounce":
+			fx.puff(p - Vector3(0, 0.3, 0), 9, 6.0, _dust())
+			fx.burst(p, Color("ff9ec0"), 8, 9.0)
+			stage.shake(0.55)
+			Audio.sfx("bounce")
+		&"rescue":
+			fx.scraps(p, Vector3(4, 9, 0), 16, [Pal.PAPER, Color("cfe0ff"), Pal.MINT])
+			stage.shake(0.4)
+			Audio.sfx("cranes")
+		&"skip":
+			for i in 10:
+				fx.put(Fx.SEED, p, Vector3(fx.r(-3, 9), fx.r(4, 11), 0), fx.r(0.2, 0.4), 0.8, Color("c8f4ff"), 0.4, 14.0, 0.4)
+			Audio.sfx("skip")
+		&"touchdown":
+			var hit: float = clampf(float(e.hit) / 9.0, 0.15, 1.0)
+			fx.puff(p - Vector3(0, 0.3, 0), 5 + int(hit * 8), 3.0 + hit * 4.0, _dust())
+			fx.scraps(p, Vector3(float(e.speed) * 0.3, 4.0 * hit, 0), int(3 + hit * 6), [Color("c9a26a"), Pal.PAPER], 0.14)
+			stage.shake(hit * 0.7)
+			Audio.sfx("land", 0.4 + 0.6 * hit, 1.1 - 0.25 * hit)
+		&"stall":
+			Audio.sfx("stall", 0.7)
+		&"recover":
+			fx.curls(p, Vector3(m_vx(), 0, 0), 4)
+			Audio.sfx("recover", 0.6)
+		&"loop":
+			fx.burst(p, Pal.GOLD, 16, 12.0)
+			Audio.sfx("loop")
+		&"golden_crane", &"letter", &"charm":
+			fx.burst(Vector3(e.x, e.y, 0.3), Pal.GOLD if e.kind == &"golden_crane" else Color("b987ff"), 26, 18.0)
+			fx.confetti(Vector3(e.x, e.y, 0.3), 30, 12.0)
+			_slow_t = 0.22
+			_slow = 0.25
+			Audio.sfx("secret")
+			Audio.duck(0.5)
+		&"parcel":
+			fx.confetti(Vector3(e.x, e.y, 0.3), 26, 12.0, [Pal.GOLD, Color("ffe79a"), Color("d9b98a"), Pal.PAPER])
+			Audio.sfx("parcel")
+		&"punch":
+			fx.burst(Vector3(e.x, e.y, 0.3), Pal.VIOLET, 20, 18.0)
+			_snap_after_punch(float(e.to_x) - float(e.x))
+			fx.burst(Vector3(e.to_x, e.to_y, 0.3), Pal.VIOLET, 20, 18.0)
+			trail.start()
+			Audio.sfx("punch")
+		&"planet":
+			fx.puff(p, 3, 4.0, Color("dfe6ff"))
+			Audio.sfx("skip", 0.5, 0.7)
+		&"special":
+			fx.confetti(Vector3(e.x, e.y, 0.4), 40, 14.0)
+			_slow_t = 0.25
+			_slow = 0.3
+			stage.shake(0.5)
+			Audio.sfx("secret")
+			Audio.duck(0.5)
+		&"star":
+			fx.burst(Vector3(e.x, e.y, 0.3), Color("ffe79a"), 12, 10.0)
+			Audio.note("coin", 5 + int(e.n) * 2, 0.8, world)
+		&"torii":
+			Audio.note("coin", int(e.n) * 2, 0.8, world)
+		&"rest", &"gate":
+			_rest = e.duplicate()
+			_rest.gate = e.kind == &"gate"
+			if e.kind == &"gate":
+				fx.confetti(p, 90, 20.0)
+				stage.shake(0.8)
+				_slow_t = 0.35
+				_slow = 0.2
+				Audio.sfx("gate")
+				_gate_t = 0.0
+			else:
+				Audio.sfx("rest", 0.5)
+	marks.react(e)
+
+
+func m_vx() -> float:
+	return session.m.vx * session.dir
+
+
+func _power(e: Dictionary, p: Vector3) -> void:
+	var def: Dictionary = Powers.LIST[String(e.what)]
+	var col: Color = ItemsView.INKS[def.ink]
+	fx.burst(Vector3(e.x, e.y, 0.3), col, 16, 15.0)
+	_slow_t = 0.045
+	_slow = 0.15
+	stage.shake(0.5)
+	match String(e.what):
+		"puff":
+			fx.seeds(Vector3(e.x, e.y, 0.3), 22)
+			Audio.sfx("puff")
+		"pinwheel":
+			fx.scraps(p, Vector3(m_vx() * 0.8, 3, 0), 12, [Pal.RED, Pal.GOLD, Pal.MINT, Pal.BLUE])
+			Audio.sfx("pinwheel")
+		"cracker":
+			fx.scraps(p, Vector3(m_vx(), 2, 0), 14, [Pal.RED, Pal.GOLD, Color("ff8a5c")])
+			Audio.sfx("cracker")
+		"kite": Audio.sfx("kite")
+		"headline":
+			fx.scraps(p, Vector3(m_vx() * 0.6, 7, 0), 18, [Color("ece6d2"), Color("d8d0b8")], 0.34)
+			Audio.sfx("headline")
+		"magnet": Audio.sfx("magnet")
+		"cranes": Audio.sfx("cranes")
+		"lantern": Audio.sfx("lantern")
+		"bolt":
+			fx.splat(p, Color("66d9ff"), 14)
+			Audio.sfx("bolt")
+		"gear": Audio.sfx("gear")
+		"comet":
+			stage.shake(1.0)
+			Audio.sfx("comet")
+	if e.what != &"gust" and e.what != &"wave":
+		Audio.sfx("power", 0.5)
+
+
+func _snap_after_punch(dx: float) -> void:
+	_cam.x += dx
+	stage.front = maxf(stage.front, _cam.x + 200.0)
+
+
+# --- eyes --------------------------------------------------------------------------------------------------------------------
+
+func _shade(p: Vector2) -> void:
+	var g := gen.terrain.height(p.x, session.clock)
+	var h := maxf(p.y - g, 0.0)
+	shadow.position = Vector3(p.x + h * 0.10, g + 0.06, -h * 0.10)
+	shadow.rotation.z = atan(gen.terrain.slope(p.x, session.clock))
+	shadow.scale = Vector3.ONE * (1.0 + h * 0.03)
+	(shadow.material_override as ShaderMaterial).set_shader_parameter("dark", 0.62 * exp(-h / 14.0))
+	shadow.visible = h < 60.0 and stage.world != 3
+
+
+func _aspect_dist(base: float, need_w: float) -> float:
+	return maxf(base, need_w / (2.0 * Stage.HALF * stage.aspect))
+
+
+## Where the camera would like to be.
+func _wish() -> Vector4:
+	if focus != null:
+		return focus
+	var vh := 2.0 * Stage.HALF
+	if mode == Mode.FLIGHT or mode == Mode.STILL:
+		var s := session
+		var p := Vector2(s.view_x(), s.view_y())
+		var g := gen.terrain.height(p.x, s.clock)
+		var h := maxf(p.y - g, 0.0)
+		var sp := s.m.speed() if mode == Mode.FLIGHT else 0.0
+		var d := 50.0 + clampf(h - 7.0, 0.0, 60.0) * 0.95 + clampf(sp - 13.0, 0.0, 30.0) * 0.75
+		if mode == Mode.STILL:
+			d = 42.0
+		d = _aspect_dist(minf(d, 132.0), 34.0)
+		var H := d * vh
+		var W := H * stage.aspect
+		var ahead := W * (0.17 + 0.05 * clampf((sp - 12.0) / 20.0, 0.0, 1.0)) * s.dir
+		if mode == Mode.STILL:
+			ahead = W * 0.10 * s.dir
+		var y := g + H * 0.37
+		y = maxf(y, p.y - H * 0.16)                     # never lose it off the top
+		var tilt := lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0))
+		return Vector4(p.x + ahead, y, d, tilt)
+	var d := _aspect_dist(48.0, 32.0)
+	var H := d * vh
+	var W := H * stage.aspect
+	var g := gen.ground(_anchor.x)
+	var lean := (held - _anchor) * 0.10 if mode == Mode.HELD else Vector2.ZERO
+	return Vector4(_anchor.x + W * 0.22 + lean.x, g + H * 0.355 + lean.y, d, 0.02)
+
+
+func _camera(dt: float, real_dt: float) -> void:
+	var w := _wish()
+	if _snap:
+		_snap = false
+		_cam = w
+		stage.front = minf(stage.front, w.x + 20.0) if stage.front > -1e5 else w.x - 40.0
+	else:
+		var fast := mode == Mode.FLIGHT
+		var rate := focus_rate if focus != null else (6.5 if fast else 4.2)
+		var kx := 1.0 - exp(-real_dt * rate)
+		var ky := 1.0 - exp(-real_dt * (3.4 if fast else 4.0) * (1.0 if focus == null else focus_rate / 4.0))
+		var kd := 1.0 - exp(-real_dt * (1.5 if fast else 2.6) * (1.0 if focus == null else focus_rate / 2.6))
+		if fast:
+			# carry the plane's own speed along, so the view leads instead of lagging
+			_cam.x += session.m.vx * session.dir * dt
+			w.x += 0.0
+		_cam.x = lerpf(_cam.x, w.x, kx)
+		_cam.y = lerpf(_cam.y, w.y, ky)
+		_cam.z = lerpf(_cam.z, w.z, kd)
+		_cam.w = lerpf(_cam.w, w.w, 1.0 - exp(-real_dt * 1.6))
+	stage.show_view(_cam.x, _cam.y, _cam.z, dt, _cam.w)
+
+
+## Start the camera somewhere else and let it glide home.
+func camera_from(v: Vector4) -> void:
+	_cam = v
+	_snap = false
+
+
+func camera_now() -> Vector4:
+	return _cam

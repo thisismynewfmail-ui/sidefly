@@ -50,7 +50,7 @@ static func node(id: String, tint := Color.WHITE) -> Node3D:
 		var mt: ShaderMaterial = pair[1]
 		if tint != Color.WHITE:
 			mt = mt.duplicate()
-			mt.set_shader_parameter("ink", tint)
+			mt.set_shader_parameter("dye", tint)
 		n.material_override = mt
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(n)
