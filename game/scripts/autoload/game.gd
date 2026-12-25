@@ -27,6 +27,7 @@ const DEFAULTS := {
 	"album": [], "letters": [], "cranes": [], "seen": {}, "news": [],
 	"crisp_run": 0, "intro": false, "finished": false, "reply": false,
 	"flock": 0, "flock_total": 0,                           # wild cranes: what Madame Crease eats
+	"sitting": 0,                                           # fortunes she sold since the letter last flew
 	"fortunes": {},                                         # what she foretold, and for how many more throws
 	"offer": 0, "gratis": 0,                                # per cent off the next stamp; stamps for nothing
 	"beacons": [],                                          # hidden things a little bird has told us about
@@ -332,8 +333,13 @@ func house_treat() -> bool:
 	return d.unlocked > d.on_house
 
 
+## What she eats for the next one. The first after a flight costs three, every further one twice as many.
+func birds_needed() -> int:
+	return Fortunes.cost(d.sitting)
+
+
 func can_fold() -> bool:
-	return house_treat() or d.flock >= Fortunes.COST
+	return house_treat() or d.flock >= birds_needed()
 
 
 func fold_luck() -> float:
@@ -345,21 +351,24 @@ func fold_base() -> int:
 	return maxi(Upgrades.friendly(d.pay * 0.15), 10)
 
 
-## Three cranes for four flaps. Returns the four fortunes that lie there, or nothing.
+## Cranes for four flaps. Returns the four fortunes that lie there, or nothing.
 func deal() -> Array[String]:
 	if not can_fold():
 		return []
+	var paid := 0
 	if house_treat():
 		d.on_house = d.unlocked
 	else:
-		add_birds(-Fortunes.COST)
+		paid = birds_needed()
+		add_birds(-paid)
+		d.sitting += 1
 	var without: Array[String] = []
 	if hidden_spots().is_empty():
 		without.append("secret")
 	if on_sale().all(func(u: Dictionary) -> bool: return maxed(u.id)):
 		without.append("offer")
 	var four := Fortunes.draw_four(dice, without)
-	d.table = {"four": four}
+	d.table = {"four": four, "paid": paid}
 	touch()
 	save()
 	return four
@@ -440,9 +449,15 @@ func settle() -> void:
 		return
 	if d.table.has("id"):
 		settled = keep()
+		return
+	var paid := int(d.table.get("paid", 0))
+	d.table = {}
+	if paid > 0:
+		add_birds(paid)
+		d.flock_total -= paid                             # they only came back
+		d.sitting = maxi(d.sitting - 1, 0)
 	else:
-		d.table = {}
-		add_birds(Fortunes.COST)
+		d.on_house = d.unlocked - 1
 
 
 ## Things nobody has found yet and no beacon stands over, nearest district first: [key, world, x].
@@ -532,6 +547,7 @@ func finish_throw(s: FlightSession, gate: bool, upside_down: bool, nose_down: bo
 	d.world_best[w] = maxf(float(d.world_best[w]), dist)
 	d.throws[w] += 1
 	d.throws_total += 1
+	d.sitting = 0
 	d.distance_total += dist
 	d.coins_picked += s.coin_count
 	d.round += 1
@@ -568,8 +584,8 @@ func finish_throw(s: FlightSession, gate: bool, upside_down: bool, nose_down: bo
 		find_charm("stamp")
 		if w == 0 and s.x0 < 20.0 and s.world_x() > -14.0 and s.world_x() < -2.0:
 			award("home")
-	if s.flock >= 9:
-		award("nine")
+	if s.flock >= 5:
+		award("vee")
 		find_charm("whistle")
 	if s.snaps >= 3:
 		award("snap3")

@@ -10,6 +10,7 @@ class Actor:
 	var reach := 120.0                   ## metres either side of the view where it exists
 	var node: Node3D
 	var data: Dictionary
+	var first: Dictionary                ## the data as it was before anything happened
 	var make: Callable
 	var play: Callable
 
@@ -80,6 +81,7 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 	a.x = x
 	a.reach = reach
 	a.data = data
+	a.first = data.duplicate()
 	if cast.has_method("make_" + kind):
 		a.make = Callable(cast, "make_" + kind)
 		a.play = Callable(cast, "play_" + kind)
@@ -93,6 +95,17 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 
 func _special(sp: Dictionary, _i: int) -> void:
 	_add(String(sp.kind), float(sp.x), 130.0, sp)
+
+
+## A new throw brings a new level: whoever ran away, flew off or fell asleep is back in their place.
+func renew(g: LevelGen) -> void:
+	gen = g
+	for a in actors:
+		if a.node:
+			a.node.queue_free()
+			a.node = null
+		a.data = a.first.duplicate()
+		a.data = now(a)
 
 
 ## A special by kind, as the flight session knows it right now.

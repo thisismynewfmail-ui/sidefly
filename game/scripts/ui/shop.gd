@@ -445,9 +445,9 @@ class Caller extends Control:
 		if Game.house_treat():
 			line = "a fortune, on the house"
 		elif can:
-			line = "a fortune for 3 cranes"
+			line = ("a fortune for %d cranes" if Game.d.sitting == 0 else "another for %d cranes") % Game.birds_needed()
 		else:
-			line = "%d of 3 cranes" % Game.d.flock
+			line = "%d of %d cranes" % [Game.d.flock, Game.birds_needed()] if Game.d.sitting == 0 else "sleeping it off"
 		var ls := 30
 		while Ui.width(Ui.TEXT, line, ls) > room - 40.0 and ls > 18:
 			ls -= 1

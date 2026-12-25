@@ -736,7 +736,11 @@ func _ring_up(golden: int) -> void:
 
 
 ## Three of them take off, loop, and are gone. from the hat: when it is on the house she brings her own.
-func feed(free: bool) -> void:
+func on_roof() -> int:
+	return birds.list.filter(func(b: Birds.Bird) -> bool: return b.data.get("job", "") == "roof").size()
+
+
+func feed(free: bool, many := 3) -> void:
 	watch = 1.0
 	_gape = Vector2(0.95, 0.0)
 	var eat: Array[Birds.Bird] = []
@@ -748,14 +752,15 @@ func feed(free: bool) -> void:
 	else:
 		var here := birds.list.filter(func(b: Birds.Bird) -> bool: return b.data.get("job", "") == "roof")
 		here.sort_custom(func(a: Birds.Bird, b: Birds.Bird) -> bool: return int(a.data.spot) < int(b.data.spot))
-		for i in mini(3, here.size()):
+		for i in mini(many, here.size()):
 			eat.append(here[i])
+	var beat := 0.24 if eat.size() <= 3 else 0.24 * pow(3.0 / eat.size(), 0.75)      # a big meal goes down faster
 	await wait(0.16)
 	for i in eat.size():
 		var b := eat[i]
 		b.data = {"job": "feed", "t": 0.0, "time": 0.66 if not free else 0.9, "from": b.p, "way": 1.0 if i % 2 else -1.0}
 		Audio.note("chirp", i, 0.7)
-		await wait(0.24)
+		await wait(beat)
 	await wait(0.50 if not free else 0.72)
 	_gape = Vector2.ZERO
 	for i in 3:

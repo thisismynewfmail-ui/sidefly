@@ -66,7 +66,7 @@ func _init() -> void:
 	_rungs = Ladder.new()
 	_rungs.of = self
 	ladder.add_child(_rungs)
-	main_ = Btn.make("Feed her three", Vector2(330, 100), Pal.VIOLET, "", 40)
+	main_ = Btn.make("Feed her", Vector2(330, 100), Pal.VIOLET, "", 40)
 	main_.pressed.connect(_on_main)
 	add_child(main_)
 	back = Btn.make("Back", Vector2(250, 92), Pal.BLUE, "back", 44)
@@ -217,7 +217,7 @@ func _buttons() -> void:
 				main_.text = "On the house"
 				main_.sub = "this one is free"
 			else:
-				main_.text = "Feed her three"
+				main_.text = "Feed her " + Fortunes.count(Game.birds_needed())
 				main_.sub = "you have %d" % flock if flock != 1 else "you have one"
 		_:
 			main_.visible = false
@@ -255,7 +255,9 @@ func _feed() -> void:
 	hush()
 	_buttons()
 	_free_meal = free
-	await p.feed(free)
+	_eaten = 0
+	_plates = clampi(int(Game.d.table.paid), 1, p.on_roof())
+	await p.feed(free, _plates)
 	say("fed")
 	await p.wait(0.75)
 	say("corner")
@@ -264,12 +266,16 @@ func _feed() -> void:
 	p.corners = true
 
 var _free_meal := false
+var _plates := 3               ## birds one sees being eaten: at most the ones that fit on the roof
+var _eaten := 0
 
 
 func _on_ate() -> void:
-	if not _free_meal:
-		flock = maxi(flock - 1, 0)
-		_bump = 1.0
+	if _free_meal:
+		return
+	_eaten += 1
+	flock = maxi(int(Game.d.flock) + int(Game.d.table.get("paid", 0)) * (_plates - _eaten) / _plates, 0)
+	_bump = 1.0
 
 
 func _pick_corner(i: int) -> void:
@@ -390,7 +396,7 @@ func _fold(by_hand: bool) -> void:
 			ladder.leave()
 			p.clear()
 			await p.wait(0.5)
-			_ask("")
+			_ask("more" if Game.can_fold() else "full")
 
 
 func _keep() -> void:
@@ -459,7 +465,8 @@ func _fountain(won: int, at: Vector2) -> void:
 # --- what she says ----------------------------------------------------------------------------------------------------------------------
 
 func say(what: String) -> void:
-	speak(Fortunes.talk(what))
+	var line := Fortunes.talk(what)
+	speak(line % Fortunes.count(Game.birds_needed()) if line.contains("%s") else line)
 
 
 func speak(line: String, slip := false) -> void:
@@ -1034,6 +1041,8 @@ class Front extends Control:
 		var c := o._column()
 		var left_ := 40.0
 		var right_ := c.position.x - 40.0 if o.wide() else o.size.x - 40.0
+		if o.wide() and o.main_.visible:                        # in a small window the button reaches further left than the board
+			right_ = minf(right_, o.main_.position.x - 26.0)
 		var cx := clampf(o._spot(Parlour.AT + Vector3(0, 0, 18)).x, left_ + 200.0, right_ - 200.0)
 		var fs := 42 if o.size.y > 760.0 else 34
 		var room := minf(right_ - left_ - 100.0, 980.0)

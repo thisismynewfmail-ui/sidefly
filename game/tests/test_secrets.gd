@@ -143,6 +143,22 @@ func _init() -> void:
 	all.forget([6, 7], [4], [])
 	check(all.items.size() == before - 3, "what has been found does not hang there again")
 
+	print("\n[feats in the air are written down]")
+	var book: Node = load("res://scripts/autoload/game.gd").new()
+	book.can_save = false
+	book.reset_to_defaults()
+	var feats := [{"kind": &"loop", "n": 1}, {"kind": &"loop", "n": 3}, {"kind": &"recover"}, {"kind": &"surf", "time": 4.2}, {"kind": &"wave", "n": 2}, {"kind": &"skim"},
+		{"kind": &"sun"}, {"kind": &"edge"}, {"kind": &"kite_end"}, {"kind": &"stars"}, {"kind": &"train"}, {"kind": &"golden_crane", "n": 4}, {"kind": &"letter", "n": 2}, {"kind": &"charm", "id": "whistle"}]
+	for who: String in ["scarecrow", "ufo", "cat", "window", "ape", "rose", "whale", "torii", "clock"]:
+		feats.append({"kind": &"special", "what": who})
+	for e: Dictionary in feats:
+		var first: bool = Feats.book(book, e)
+		var again: bool = Feats.book(book, e)
+		check(first and not again, "%s %s counts, once" % [e.kind, e.get("what", e.get("n", ""))])
+	check(not Feats.book(book, {"kind": &"surf", "time": 1.0}) and not Feats.book(book, {"kind": &"bounce"}), "and a hop is no feat")
+	var in_the_air: Array = (book.d.album as Array) + (book.d.charms as Array)
+	book.free()
+
 	print("\n[the logbook can be filled]")
 	var src := ""
 	for dir: String in ["res://scripts", "res://scripts/autoload", "res://scripts/ui", "res://scripts/play"]:
@@ -150,12 +166,12 @@ func _init() -> void:
 			if f.ends_with(".gd"): src += FileAccess.get_file_as_string(dir + "/" + f)
 	for a in Album.LIST:
 		var id := String(a.id)
-		var ok := src.contains("award(\"%s\")" % id) or (id.begins_with("m") and id.trim_prefix("m").is_valid_int() and src.contains("award(\"m%d\"")) or (id.begins_with("world") and src.contains("award(\"world%d\""))
+		var ok := in_the_air.has(id) or src.contains("award(\"%s\")" % id) or (id.begins_with("m") and id.trim_prefix("m").is_valid_int() and src.contains("award(\"m%d\"")) or (id.begins_with("world") and src.contains("award(\"world%d\""))
 		if not ok: check(false, "stamp %s is never given" % id)
 		else: passed += 1
 	for a in Charms.LIST:
 		var id := String(a.id)
-		if src.contains("find_charm(\"%s\")" % id) or id == "compass": passed += 1
+		if in_the_air.has(id) or src.contains("find_charm(\"%s\")" % id) or id == "compass": passed += 1
 		else: check(false, "item %s is never found" % id)
 	for a in Papers.LIST:
 		var id := String(a.id)

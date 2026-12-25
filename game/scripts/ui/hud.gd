@@ -214,10 +214,17 @@ func _draw() -> void:
 
 # --- the way to the next district ------------------------------------------------------------------------------------------------------
 
+func _narrow() -> bool:
+	return size.x < 1300.0
+
+
 func _rail(w: float, up: float) -> void:
 	var len_ := clampf(w * 0.34, 360.0, 700.0)
-	var x0 := w * 0.5 - len_ * 0.5
 	var y := EDGE + 26.0 + up
+	if _narrow():                                          # held upright: a row of its own, from edge to edge
+		len_ = w - 2.0 * EDGE - 48.0
+		y += lerpf(114.0, 160.0, Ui.ease_io(_fly))
+	var x0 := w * 0.5 - len_ * 0.5
 	var wi := play.world
 	var def := Worlds.get_def(wi)
 	var x := play.session.world_x()
@@ -323,8 +330,8 @@ func _cranes(purse_r: Rect2, w: float, s: FlightSession) -> void:
 		return
 	var air := s.flock if play.mode == Play.Mode.FLIGHT else 0
 	var corner := Vector2(purse_r.position.x - 18.0, purse_r.position.y)
-	if w < 1150.0:                                         # no room beside the purse: under it
-		corner = Vector2(purse_r.end.x, purse_r.end.y + 16.0)
+	if _narrow():                                          # no room beside the purse: under it, and under the rail
+		corner = Vector2(purse_r.end.x, purse_r.end.y + lerpf(136.0, 182.0, Ui.ease_io(_fly)))
 	flock_at = crane_plate(self, corner, maxi(Game.d.flock - flock_owed, 0), air, _bird_t, a)
 
 
@@ -366,7 +373,7 @@ func _slips(up: float) -> void:
 	var a := (1.0 - Ui.ease_io(_fly)) * (1.0 - _modest)
 	if a <= 0.01:
 		return
-	var y := EDGE + 104.0 + up
+	var y := EDGE + (104.0 if not _narrow() else 222.0) + up
 	for id: String in Game.d.fortunes:
 		slip(self, id, "%d throw%s" % [int(Game.d.fortunes[id]), "" if int(Game.d.fortunes[id]) == 1 else "s"], Vector2(EDGE - 420.0 * (1.0 - a), y), 1.0)
 		y += 72.0

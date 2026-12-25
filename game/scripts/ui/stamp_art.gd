@@ -16,7 +16,7 @@ const ART := {
 	"whale": ["14586a", "pic", "ch_spout"], "torii": ["e8543f", "pic", "res_torii"], "clock": ["5c4324", "pic", "res_clock"], "edge": ["123c5c", "pic", "res_edge"],
 	"stars": ["1b1c4c", "dots", 0], "tune": ["eeb033", "pic", "g_music"], "code": ["2c7a5a", "txt", "B A"], "nap": ["2c2f63", "txt", "z z z"],
 	"cranes1": ["8b4fe0", "pic", "crane_gold"], "cranes18": ["5d2fa8", "pic", "plane_foil"], "letter": ["3f7fd8", "pic", "letter"],
-	"fortune": ["8b4fe0", "pic", "mad_shut"], "nine": ["3f7fd8", "vee", 9], "seven": ["d99a1c", "folds", 7], "house": ["c23a2a", "torn", 0], "snap3": ["c93a68", "pic", "snapper"],
+	"fortune": ["8b4fe0", "pic", "mad_shut"], "vee": ["3f7fd8", "vee", 5], "seven": ["d99a1c", "folds", 7], "house": ["c23a2a", "torn", 0], "snap3": ["c93a68", "pic", "snapper"],
 }
 
 

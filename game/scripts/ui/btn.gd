@@ -129,8 +129,10 @@ func _process(dt: float) -> void:
 	_t += dt
 	_hover = move_toward(_hover, 1.0 if _over and enabled else 0.0, dt * 7.0)
 	var want := 1.0 if _held or hold else 0.0
-	_v += (want - _down) * 900.0 * dt - _v * 26.0 * dt
-	_down = clampf(_down + _v * dt, -0.35, 1.15)
+	var h := minf(dt, 0.034) * 0.5
+	for i in 2:
+		_v += (want - _down) * 900.0 * h - _v * 26.0 * h
+		_down = clampf(_down + _v * h, -0.35, 1.15)
 	_flash = move_toward(_flash, 0.0, dt * 3.0)
 	queue_redraw()
 

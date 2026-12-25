@@ -110,7 +110,7 @@ func _tall() -> bool:
 
 
 func _moon() -> Vector3:
-	return Vector3(0.63, 0.30, 0.47) if not _tall() else Vector3(0.36, 0.20, 0.24)
+	return Vector3(0.63, 0.30, 0.47) if not _tall() else Vector3(0.34, -0.03, 0.27)
 
 
 func _focus() -> Vector4:
@@ -119,7 +119,7 @@ func _focus() -> Vector4:
 	var H := 2.0 * Stage.HALF * d
 	var x := play.held.x if play.mode == Play.Mode.OFF else play._anchor.x
 	var g := play.gen.ground(x)
-	return Vector4(x + H * a * (0.23 if not _tall() else 0.16), g + H * 0.375, d, 0.02)
+	return Vector4(x + H * a * (0.23 if not _tall() else 0.16), g + H * (0.375 if not _tall() else 0.225), d, 0.02)
 
 
 func _layout() -> void:
@@ -144,12 +144,19 @@ func _layout() -> void:
 			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 170.0)
 	else:
 		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 78.0)
-		for i in n:
-			small[i].position = Vector2(go.position.x - 40.0 - (n - i) * 122.0, go.position.y + 28.0)
 	small[2].visible = Game.d.unlocked > 0
-	if not small[2].visible:
-		for i in 2:
-			small[i].position.x += 122.0 if not _tall() else 0.0
+	if not _tall():
+		var shown := small.filter(func(b: Btn) -> bool: return b.visible)
+		n = shown.size()
+		# in a narrow window they move closer together rather than over the letter's nose
+		var nose := s.x * 0.27 + 0.075 * s.y
+		var gap := clampf((go.position.x - 28.0 - nose) / n, 100.0, 122.0)
+		for i in n:
+			(shown[i] as Btn).position = Vector2(go.position.x - 28.0 - (n - i) * gap, go.position.y + 28.0)
+	elif not small[2].visible:
+		var gap := minf(136.0, (s.x - 80.0) / n)
+		for i in n:
+			small[i].position.x += gap * (0.5 if i < 2 else -0.5)
 
 
 func _wall(px: Vector2) -> Vector2:
@@ -215,6 +222,7 @@ func _process(dt: float) -> void:
 		_layout()
 		play.focus = _focus()
 		play.stage.moon_view = _moon()
+		play.stage.moon_near = _focus().z + 13.0          # always behind the letters, whatever the window does
 	var show_ := Ui.ease_out(clampf((_t - 0.9) * 1.6, 0.0, 1.0)) * _dim
 	go.modulate.a = show_
 	go.pull = 1.0 if _t > 3.0 else 0.0
@@ -274,6 +282,8 @@ func _draw() -> void:
 		var w := Ui.width(Ui.HAND, t, 44)
 		var c := here + Vector2(-70.0 - w, 128.0)
 		var back := 1.0
+		if _tall():                                   # above the letter, the button is right below it
+			c = here + Vector2(-60.0, -150.0)
 		if c.x < 24.0:
 			c.x = 24.0
 		Ui.say(self, Ui.HAND, t, c, 44, Color(1.0, 0.97, 0.88, a), 0.0, 11, Color(0.07, 0.05, 0.16, 0.85 * a))
@@ -281,9 +291,12 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for i in 13:
 			var u := i / 12.0
-			pts.append(c + Vector2(w + 14.0, 4.0) + Vector2(54.0 * u, -52.0 * u * u) * back)
+			if _tall():
+				pts.append(c + Vector2(40.0, 30.0) + Vector2(-26.0 * sin(u * PI * 0.8), 66.0 * u))
+			else:
+				pts.append(c + Vector2(w + 14.0, 4.0) + Vector2(54.0 * u, -52.0 * u * u) * back)
 		draw_polyline(pts, Color(0.07, 0.05, 0.16, 0.8 * a), 11.0, true)
 		draw_polyline(pts, Color(1.0, 0.97, 0.88, a), 5.0, true)
 		var e := pts[-1]
-		for q: Vector2 in [Vector2(-22, 6), Vector2(2, 24)]:
+		for q: Vector2 in ([Vector2(-22, 6), Vector2(2, 24)] if not _tall() else [Vector2(-23, -8), Vector2(9, -24)]):
 			draw_line(e, e + q, Color(1.0, 0.97, 0.88, a), 5.0, true)

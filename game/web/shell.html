@@ -74,11 +74,11 @@ async function bring(name) {
 		try {
 			got[name] = 0;
 			const r = await fetch0(name);
-			if (!r.ok) throw new Error(name + ' ' + r.status);
+			if (!r.ok) throw Object.assign(new Error(name + ' ' + r.status), {kept: [401, 403, 404, 415].includes(r.status)});
 			const count = new TransformStream({transform(c, t) { got[name] += c.byteLength; t.enqueue(c); }});
 			return r.body.pipeThrough(count);
 		} catch (e) {
-			if (go > 5) throw e;
+			if (go > 5 || e.kept) throw e;                    // some hosts keep a game's files from visitors: asking again will not help
 			await pause(600 * (go + 1));
 		}
 	}
@@ -88,7 +88,7 @@ async function bytes(name) {
 		try {
 			return new Uint8Array(await new Response(await bring(name)).arrayBuffer());
 		} catch (e) {
-			if (go > 5) throw e;
+			if (go > 5 || e.kept) throw e;
 			await pause(900 * (go + 1));
 		}
 	}
@@ -248,7 +248,7 @@ script.onload = async () => {
 		await engine.start({args: ['--main-pack', 'index.pck']});
 	} catch (e) {
 		console.error(e);
-		trouble('something got lost in the post. Please reload the page');
+		trouble(e.kept ? 'this address does not hand the game out to visitors. Please ask whoever sent you here' : 'something got lost in the post. Please reload the page');
 	}
 };
 script.onerror = () => trouble('something got lost in the post. Please reload the page');

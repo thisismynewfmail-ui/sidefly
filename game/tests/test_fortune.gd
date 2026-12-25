@@ -30,6 +30,7 @@ func _run() -> void:
 	G.dice.seed = 7
 	_odds()
 	_table()
+	_price()
 	_payouts()
 	_offers()
 	_secrets()
@@ -103,8 +104,9 @@ func _table() -> void:
 	var four: Array[String] = G.deal()
 	check(four.size() == 4 and G.d.flock == 2, "three cranes buy four flaps", str(four))
 	# the window closes before a flap is lifted
+	var ever: int = G.d.flock_total
 	G.settle()
-	check(G.d.flock == 5 and G.d.table.is_empty(), "closing the game before choosing gives the cranes back")
+	check(G.d.flock == 5 and G.d.table.is_empty() and G.birds_needed() == 3 and G.d.flock_total == ever, "closing the game before choosing gives the cranes back")
 	G.deal()
 	G.pick_fortune("coins")
 	var base: int = G.d.table.base
@@ -130,6 +132,37 @@ func _table() -> void:
 	check(G.house_treat() and G.can_fold(), "a new district: the first one is on the house")
 	G.deal()
 	check(not G.house_treat() and G.d.flock == 0, "but only the first")
+	G.settle()
+	check(G.house_treat() and G.d.flock == 0, "unless the window closed before a flap was lifted")
+
+
+## With her, everything doubles: the price as well.
+func _price() -> void:
+	print("\n[the price]")
+	fresh({"flock": 90, "unlocked": 2, "on_house": 1, "pay": 400.0})
+	var paid := []
+	for i in 5:
+		var had: int = G.d.flock
+		G.deal()
+		G.pick_fortune("coins")
+		G.keep()
+		paid.append(had - int(G.d.flock))
+	check(paid == [0, 3, 6, 12, 24], "every further fortune on one visit costs twice as many cranes", str(paid))
+	check(not G.can_fold() and G.d.flock == 45, "45 cranes are not enough for the sixth", "%d needed" % G.birds_needed())
+	G.d.flock = 30
+	G.deal()
+	check(G.d.flock == 30 and G.d.table.is_empty(), "she takes all of them or none")
+	G.d.sitting = 2
+	G.deal()
+	G.settle()
+	check(G.d.flock == 30 and G.birds_needed() == 12, "an unfinished big meal is paid back in full")
+	var f := FlightSession.new(LevelGen.new(0), G.stats())
+	f.ready_at(20.0)
+	f.launch(3.0, 14.0, 0.15)
+	while f.phase != FlightSession.Phase.DONE: f._tick()
+	G.finish_throw(f, false, false, false)
+	check(G.birds_needed() == 3, "one throw later she is hungry for three again")
+	check(Fortunes.count(3) == "three" and Fortunes.count(12) == "twelve" and Fortunes.count(48) == "48", "and she can count")
 
 
 func _payouts() -> void:
@@ -290,7 +323,10 @@ func _birds() -> void:
 			if it.kind == &"bird":
 				n += 1
 				if it.y < g.ground(it.x) + 1.4 or it.x < 20.0 or it.x > g.length: bad += 1
-		check(n >= 15 and bad == 0, "world %d has cranes, all of them in the air" % (w + 1), "%d" % n)
+		# two to five along a typical flight: enough for her to be hungry again after three throws, not enough to live there
+		var flight: float = [150.0, 520.0, 850.0, 1100.0, 1700.0, 3600.0, 2400.0][w]
+		var along := n * flight / minf(g.length, 9000.0)
+		check(along > 1.2 and along < 6.0 and bad == 0, "world %d has cranes, all of them in the air" % (w + 1), "%d, %.1f along a typical flight" % [n, along])
 	var got := 0
 	for i in 10:
 		got += fly(0, 0.0 + i * 47.0, PlaneStats.build({}), 12.0 + i * 0.4).flock

@@ -245,6 +245,7 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 	var floors := r.randi_range(l.d.floors[0], l.d.floors[1])
 	if r.randf() < float(l.d.get("tall", 0.2)):
 		floors += r.randi_range(2, 5)
+	var low := l.z <= -40.0 and l.z > -120.0 and _behind(cx, w * 0.3)
 	var last := ""
 	var lean := r.randf_range(-1.0, 1.0) * float(l.d.get("lean", 0.35))
 	var sd := r.randf()
@@ -255,15 +256,26 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 				nm = _pick(l.d.crown if i == floors + 1 else l.d.mid, r)
 				if nm != last:
 					break
-		var p: Prop = props[nm]
+		var p: Prop = props.get(nm)
+		if p == null:
+			push_error("the set has no storey " + nm)
+			continue
 		var off := r.randf_range(-1.0, 1.0) * float(l.d.get("jitter", 2.2)) * s if i > 0 else 0.0
 		var b := Basis.from_scale(Vector3.ONE * s).rotated(Vector3.FORWARD, r.randf_range(-0.012, 0.012) * (1.0 if i > 0 else 0.0))
 		b = b.rotated(Vector3.UP, r.randf_range(-0.07, 0.07))
 		var pos := Vector3(cx + off + lean * i, y, l.z + r.randf_range(-0.5, 0.5))
+		if low and i > 0 and i <= floors:             # all dice are thrown, so nothing else in the city moves
+			last = nm
+			continue
 		out.append([nm, Transform3D(b, pos), Color(fmod(sd + i * 0.137, 1.0), minf(i / 9.0, 1.0), 0, 0)])
 		y += p.h * s - 0.05
 		last = nm
 	return x + w
+
+
+## Second row, right behind something big: there the roofs stay low, so that it stands against the haze.
+func _behind(cx: float, half_: float) -> bool:
+	return clear.any(func(c: Vector2) -> bool: return cx + half_ > c.x - 4.0 and cx - half_ < c.y + 4.0)
 
 
 static func _pick(d: Dictionary, r: RandomNumberGenerator) -> String:

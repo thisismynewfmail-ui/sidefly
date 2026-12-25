@@ -38,7 +38,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "upside", "name": "Paper Beetle", "text": "Come to rest upside down.", "hint": "Legs in the air.", "coins": 200, "secret": true},
 	{"id": "short", "name": "It Slipped", "text": "Throw it less than 5 m.", "hint": "We all have off days.", "coins": 50, "secret": true},
 	{"id": "fortune", "name": "Second Opinion", "text": "Have Madame Crease tell your fortune.", "coins": 100},
-	{"id": "nine", "name": "The V", "text": "Bring nine cranes home from one flight.", "coins": 1500},
+	{"id": "vee", "name": "The V", "text": "Bring five cranes home from one flight.", "coins": 1500},
 	{"id": "sun", "name": "Good Night", "text": "Hand the Moon its nightcap.", "hint": "It is chilly up there without one.", "coins": 300, "secret": true},
 	{"id": "ufo", "name": "Close Encounter", "text": "Borrow a beam of light.", "hint": "Two paper plates, one hovering.", "coins": 300, "secret": true},
 	{"id": "train", "name": "Fare Dodger", "text": "Ride the 4:15 tape train.", "hint": "All aboard.", "coins": 700, "secret": true},

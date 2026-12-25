@@ -385,7 +385,6 @@ func _on_thrown(info: Dictionary) -> void:
 	_fumbles = 0
 	gesture.on = false
 	hud.flight_started()
-	rules.begin()
 	if info.crisp:
 		hud.shout("Crisp!", play.held + Vector2(3, 3), Color("ffd76a"), 84)
 

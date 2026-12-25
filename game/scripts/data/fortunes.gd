@@ -3,7 +3,7 @@ extends RefCounted
 ## What Madame Crease can see in a folded paper, and how likely the paper is to survive another fold.
 ## Every fold doubles it. Nobody folds seven.
 
-const COST := 3                            ## cranes for one fortune
+const COST := 3                            ## cranes for the first fortune of a visit; with her, everything doubles
 const FOLDS := 7
 const HOLD: Array[float] = [0.95, 0.88, 0.78, 0.67, 0.55, 0.43, 0.32]      ## the chance that this fold holds
 const CORNERS: Array[String] = ["red", "blue", "gold", "mint"]            ## she spells the one you pick
@@ -29,6 +29,16 @@ const LIST: Array[Dictionary] = [
 ]
 
 const OFFER: Array[int] = [10, 20, 40, 80, 100, 200, 300, 500]             ## per cent off; every full hundred is a free stamp
+
+
+## Cranes for the next fortune, after so many on the same visit: 3, 6, 12 ...
+static func cost(told_here: int) -> int:
+	return COST << clampi(told_here, 0, 6)
+
+
+## "three", "six", and digits once the word gets too long for a button.
+static func count(cranes: int) -> String:
+	return {3: "three", 6: "six", 12: "twelve"}.get(cranes, str(cranes))
 
 
 static func get_def(id: String) -> Dictionary:
@@ -97,6 +107,8 @@ const TALK := {
 	"hello": ["Back again? The paper missed you.", "Sit. I was just unfolding.", "I knew you would come. I fold these things."],
 	"free": ["A new face in a new town. This one is on the house."],
 	"sleep": ["Zzz... three cranes... zzz...", "Mm? Come back with three."],
+	"more": ["Once more? Then it is %s. With me, everything doubles.", "Again, for %s this time. Everything doubles, darling."],
+	"full": ["That will do. Go and fly. I will be hungry again.", "I need a nap now. Three, after your next throws."],
 	"fed": ["Mmm. Washi.", "Crunchy.", "Delicious. A little dry."],
 	"corner": ["Now pick a corner.", "Any corner. The right one."],
 	"flap": ["Four flaps. One of them is yours.", "Lift one. Do not peek."],
@@ -140,7 +152,7 @@ const SLIPS: Array[Array] = [
 	["code", "Up, up, down, down. The rest will come back to you."],
 	["nap", "You will be rewarded for doing nothing at all."],
 	["snap3", "My cousin in the street bites. It respects persistence."],
-	["nine", "Nine birds make a V. Bring all of them home."],
+	["vee", "Five birds make a V. Bring all of them home."],
 	["loop", "What goes around comes around. Dive first. Then pull, and keep pulling."],
 	["surf2", "After the first wave comes a second. Stay up for it."],
 	["dart", "Pride goes before a fall. Go nose first and enjoy it."],

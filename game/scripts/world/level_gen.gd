@@ -287,7 +287,7 @@ func _zone(kind: StringName, x: float, w := 0.0, h := 0.0, r: RandomNumberGenera
 
 # --- Cranes and other wildlife -----------------------------------------------------------------------------
 
-const BIRD_GAP: Array[float] = [74.0, 125.0, 185.0, 260.0, 340.0, 420.0, 420.0]
+const BIRD_GAP: Array[float] = [78.0, 240.0, 380.0, 600.0, 780.0, 1250.0, 620.0]
 const FIRST_BIRDS := [[52.0, 2.4], [108.0, 4.2], [172.0, 2.0], [236.0, 6.0]]      ## the first throws come by here
 var _birds := RandomNumberGenerator.new()
 var _next_bird := 0.0

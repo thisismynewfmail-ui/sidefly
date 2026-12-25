@@ -106,7 +106,7 @@ func arrange(box: Rect2, two: bool, top: float) -> void:
 		y -= (HIGH + 1.6) * s
 	# the line under it, at the right end of the last row
 	var foot := all[7].home.y - 9.6 * s
-	_plate_at = Vector2(all[7].home.x + 5.4 * s - 12.0 * s * 0.86, foot - 0.9 * s)
+	_plate_at = Vector2(minf(all[7].home.x + 5.4 * s - 12.0 * s * 0.86, box.end.x - 13.2 * s * 0.86), foot - 0.9 * s)
 	plate.scale = Vector3.ONE * s * 0.86
 
 

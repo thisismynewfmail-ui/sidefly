@@ -118,7 +118,7 @@ func open(w: int, x: float) -> void:
 			stage.add_child(n)
 	else:
 		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
-		marks.gen = gen
+		marks.renew(gen)
 	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
 	place(x)
 	_snap = true
@@ -429,12 +429,15 @@ func _hold(dt: float) -> void:
 			d = d.normalized() * (REACH + (1.0 - exp(-(d.length() - REACH) * 0.12)) * 1.3)
 		want = _anchor + d
 		want.y = maxf(want.y, g + 0.45)
-		# a light, quick spring: the paper trails the fingers a little
-		var acc := (want - held) * 900.0 - held_v * 52.0
-		held_v += acc * dt
-		held += held_v * dt
+		# a light, quick spring: the paper trails the fingers a little. Small steps, or it flies to pieces on a slow machine
+		var n := maxi(1, ceili(dt / 0.006))
+		var h := dt / n
+		for i in n:
+			held_v += ((want - held) * 900.0 - held_v * 52.0) * h
+			held += held_v * h
 		if held.distance_to(want) > REACH * 2.0:
 			held = want
+			held_v = Vector2.ZERO
 		var v := held_v
 		var a := deg_to_rad(sweet) * 0.8
 		if v.length() > 7.0:
@@ -451,8 +454,12 @@ func _hold(dt: float) -> void:
 		var want := Vector2(_anchor.x, lerpf(g + 0.30, _anchor.y - 0.55 + 0.16 * sin(t * 2.1), up))
 		var hov := 1.0 if input_on and hovering() else 0.0
 		want.y += 0.22 * hov
-		held_v = held_v * exp(-dt * 9.0) + (want - held) * 60.0 * dt
-		held += held_v * dt * 3.0
+		var n := maxi(1, ceili(dt / 0.012))
+		var h := dt / n
+		held_v = held_v.limit_length(60.0)
+		for i in n:
+			held_v = held_v * exp(-h * 9.0) + (want - held) * 60.0 * h
+			held += held_v * h * 3.0
 		held_a = lerp_angle(held_a, lerpf(0.02, 0.16 + 0.05 * sin(t * 2.1 + 0.8) + 0.05 * hov, up), 1.0 - exp(-dt * 6.0))
 	plane.still(held_a)
 

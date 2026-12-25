@@ -86,7 +86,7 @@ const BIRD := {"title": "A wild crane", "kicker": "You caught", "ink": "violet",
 	"text": "It follows you now, and it comes home with you wherever you land. Cranes never cost you a thing in the air.",
 	"tip": "Keep them. Somebody at the workshop is very fond of cranes."}
 const MADAME := {"title": "Madame Crease", "kicker": "Fortunes, freshly folded", "ink": "violet", "pic": "mad_open",
-	"text": "Three cranes buy one fortune. Every fold doubles it, and every fold may tear it. Keep it whenever you like.",
+	"text": "Three cranes buy a fortune; a second one on the same visit costs six. Every fold doubles it, and every fold may tear it. Keep it whenever you like.",
 	"tip": "The crystal ball shows how often the next fold holds. It never lies."}
 const SNAPPER := {"title": "The Snapper", "kicker": "In the air", "ink": "violet", "pic": "snapper",
 	"text": "Fly through while its mouth is open, and everything you picked up since the last one counts twice. If it shuts on you, it keeps half.",
