@@ -1,1 +1,108 @@
-# sidefly
+# PAR AVION
+
+*A letter to the Moon, folded into a paper plane. You are the letter.*
+
+![The title: eight letters on chains above a neon street of cardboard, and the Moon](docs/pictures/title.webp)
+
+A side-view game about one paper plane in a gigantic city of cardboard, scrap and neon. Grab the letter, swing, let go.
+It flies on real aerodynamics, lands, and the next throw starts where it came to rest. Six districts, 48.7 kilometres, lie
+between the window with the yellow curtains and the Moon.
+
+| | |
+|---|---|
+| ![Flying through Mixtape Mile](docs/pictures/mixtape.webp) | ![Cellophane Harbour](docs/pictures/harbour.webp) |
+| ![The workshop with the letter in the wind tunnel](docs/pictures/workshop.webp) | ![Madame Crease folds a fortune](docs/pictures/madame.webp) |
+
+## How it plays
+
+* **Throw** with the mouse or a finger: grab the plane, swing, let go while the hand is moving. The dotted line shows the
+  best angle; a full swing along it is a *crisp throw*.
+* **Land.** A sign counts the distance, the letter hops along the map, and you throw again from that spot.
+* **Every third throw the workshop opens.** 18 upgrades, glued on like stamps and shown on your own plane in the wind tunnel
+  before you buy. *Flight Controls* let you steer: pull up too hard or too long and the plane stalls.
+* **Fly into things**: gusts to surf, pinwheels, firecrackers, kites, steam vents, great waves, comets. Each district brings
+  its own, and its own upgrades.
+* **Cranes** that follow you home can be fed to Madame Crease, who folds fortunes. Every fold doubles it, every fold may tear
+  it, and nobody folds seven.
+* And there are secrets. 55 stamps, 28 of them only a hint; 15 planes; 15 special items; 18 golden cranes; the second page of
+  the letter, in twelve pieces. The logbook on the title screen keeps count.
+
+| | Mouse and keys | Touch | Gamepad |
+|---|---|---|---|
+| Throw | drag and let go | swipe | |
+| Nose up, nose down | W, S or arrows | slide a finger up, down | left stick |
+| Brake, dive | A, D or arrows | | left stick |
+| Rubber band | Space | red button | A |
+| Rocket | hold Shift | hold the orange button | X |
+| Pause | Esc or P | button | Start |
+
+Progress is saved by itself. The settings have both volumes, camera shake, a calm mode with fewer sparks, "pull to climb" for
+pilots, and full screen.
+
+## Run it
+
+You need [Godot 4.8](https://godotengine.org) and nothing else. The first start imports the pictures and models, which takes a
+minute or two.
+
+```bash
+godot --headless --path game --import
+godot --path game
+```
+
+### The browser version
+
+```bash
+tools/build_web.sh
+```
+
+writes a folder `build/web` (67 MB; needs the Godot export templates, `python3` with Pillow, fonttools and numpy, and `ffmpeg`).
+Put that folder on any static web host as it is: itch.io, Netlify, GitHub Pages, your own server. It needs no special headers and
+no threads. A visitor starts playing after about 32 MB; the other districts arrive in the background.
+
+To try it at home:
+
+```bash
+python3 -m http.server --directory build/web 8000
+```
+
+### Linux and Windows
+
+```bash
+mkdir -p build/linux && godot --headless --path game --export-release Linux ../build/linux/par_avion.x86_64
+```
+
+```bash
+mkdir -p build/windows && godot --headless --path game --export-release Windows ../build/windows/par_avion.exe
+```
+
+## What is where
+
+| Folder | |
+|---|---|
+| `game/` | the Godot project. `scripts/flight` physics and rules of a flight, `scripts/play` the throw, camera and particles, `scripts/world` the city and its residents, `scripts/ui` every screen, `scripts/data` prices, odds, texts; `tests/` |
+| `art/` | the models, written as Python for Blender: `kit.py` cuts, bends and bolts scrap, one file per district, `bake.py` and `finish_light.py` make the light |
+| `audio/` | the orchestra: eight songs in three layers each and 88 effects, synthesised from nothing |
+| `tools/` | builds, tests, checks, texture makers |
+| `docs/` | [design](docs/DESIGN.md), [building a district](docs/DISTRICTS.md), [Madame Crease](docs/FORTUNES.md) |
+
+```bash
+tools/test.sh
+```
+
+runs the tests without a window: flight physics, rules, prices, secrets, the city, simulated players, the hand that throws.
+
+## Making changes to the art
+
+Everything on the screen is made by a script in this repository. After a change to a district, for example:
+
+```bash
+blender -b --factory-startup -P art/bake.py -- mixtape 1024 6 && python3 art/finish_light.py mixtape
+python3 tools/imports.py && godot --headless --path game --import
+```
+
+Larger numbers give finer light (the game uses 2048 and 14 or so) and take longer. `docs/DISTRICTS.md` explains the rest.
+
+## Credits
+
+Fonts under the SIL Open Font License, listed in `game/assets/fonts/LICENSES.txt` and `art/fonts/LICENSES.txt`.
+Models, textures, light, music, sounds and code were made for this game.

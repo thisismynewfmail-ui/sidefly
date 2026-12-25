@@ -73,14 +73,16 @@ func open(data: Dictionary, best: bool) -> void:
 	Audio.sfx("rest", 0.4)
 
 
+## The receipt hangs beside the sign, or below it if the window is too narrow for both; then everything shrinks until it fits.
 func _layout() -> void:
-	var s := size
-	var narrow := s.x < 1500.0
+	var beside := size.x >= 1370.0
+	scale = Vector2.ONE * (1.0 if beside else clampf(size.y / (800.0 + 46.0 * _lines.size()), 0.55, 1.0))
+	var s := size / scale
 	var w := minf(820.0, s.x - 80.0)
 	sign_.size = Vector2(w, 330)
 	(sign_.get_child(0) as Control).size = sign_.size
-	sign_.home = Vector2((s.x - w) * 0.5 if narrow else s.x * 0.44 - w * 0.5, 132.0)
-	slot.home = Vector2(s.x - 500.0, 170.0) if not narrow else Vector2((s.x - slot.size.x) * 0.5, 540.0)
+	sign_.home = Vector2(minf(s.x * 0.44 - w * 0.5, s.x - 516.0 - w) if beside else (s.x - w) * 0.5, 132.0)
+	slot.home = Vector2(s.x - 500.0, 170.0) if beside else Vector2((s.x - slot.size.x) * 0.5, 540.0)
 
 
 func hurry() -> void:
@@ -199,13 +201,13 @@ func _draw() -> void:
 		if c.t < 0.0:
 			continue
 		var a: Vector2 = c.from
-		var b := hud.purse_at
+		var b := hud.purse_at / scale
 		var m := (a + b) * 0.5 + Vector2(c.side, -120)
 		var u := Ui.ease_io(c.t)
 		var p := a.lerp(m, u).lerp(m.lerp(b, u), u)
 		Ui.pic(self, "coin_foil" if Game.level("foil") > 0 else "coin", p, 52.0 - 10.0 * u, Color.WHITE, c.spin * c.t)
 	if on and t > _end + 0.5:
-		Ui.strip(self, "tap to go on" if hud.play.touch else "click to go on", Vector2(size.x * 0.5, size.y - 62.0 - 4.0 * sin(t * 4.0)), minf((t - _end - 0.5) * 3.0, 1.0))
+		Ui.strip(self, "tap to go on" if hud.play.touch else "click to go on", Vector2(size.x * 0.5, size.y - 50.0 - 4.0 * sin(t * 4.0)) / scale, minf((t - _end - 0.5) * 3.0, 1.0))
 
 
 func _receipt() -> void:

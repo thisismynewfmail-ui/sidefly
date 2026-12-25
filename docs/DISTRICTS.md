@@ -75,6 +75,11 @@ each part modelled with the joint at the origin. `PROPS`, `AIRBORNE`, `NEON_POWE
 `traffic`, `zones` (light at the start, the middle and the end of the district: an evening that moves on).
 `clear()` keeps towers away from set pieces. Then `make_<kind>` and `play_<kind>` for each resident.
 
+Names to avoid: Godot's importer silently swallows meshes whose names end in `_wheel`, `_col`, `_rigid`, `_vehicle`, `_occ`,
+`_navmesh`, `_loop` and the like. `tools/check_props.py` does not notice, the piece is simply missing in the game.
+`"airy": [names]` in `look()` lists storeys one can see the sky through: the far towers do without them. Speeds of traffic must
+be above zero.
+
 Depth: flight path z = 0, street props z about -5.6, road z -8 to -14, first towers z = -24, then -78, then -190.
 Game (x, y, z) = Blender (x, z, -y). The plane usually flies between y = 0 and 60 m, sometimes up to 160 m.
 `Stage.now` is the clock for movement. `stage.beat` = (kick, snare, hats, position in the bar) follows the music.

@@ -1,125 +1,130 @@
-# PAR AVION: design bible
+# PAR AVION: design
 
-*A child folds a letter to the Moon into a paper plane and throws it out of the window.
-You are the letter.*
+*A child folds a letter to the Moon into a paper plane and throws it out of the window. You are the letter.*
 
-This file is the single source of truth for decisions. Code comments refer back to it.
-
----
+This file holds the decisions. Code comments refer back to it. How to build a district is in `DISTRICTS.md`, the game of luck
+is in `FORTUNES.md`.
 
 ## 1. The idea in one breath
 
-You throw a paper plane with a real flick of the mouse. It flies on honest aerodynamics, lands,
-gets postmarked with its distance, and the next throw starts where it came to rest. Three throws
-make a **round**; after each round you spend what you earned. Six worlds, each folded from a
-different kind of paper, stand between the window with the yellow curtain and the Moon. The Moon
-is always visible in the sky, and it gets bigger.
+You throw a paper plane with a real flick of the mouse. It flies on honest aerodynamics, lands, gets its distance on a lit
+sign, hops along the map, and the next throw starts where it came to rest. Every third throw the workshop opens. Six
+districts of a gigantic neon city made of cardboard and scrap stand between the window with the yellow curtains and the Moon.
+The Moon hangs on a chain in every sky, and it gets bigger.
 
-## 2. Look: "pop-up airmail"
+## 2. Look: a city of scraps
 
 | Rule | Why |
 |---|---|
-| Every world is a **different paper**: ruled notebook, corrugated card, newsprint, washi, blueprint, star chart | Novelty per world without a new visual language each time |
-| The world is a **pop-up book**: props hinge up off the page as you approach, with a paper spring | Anticipation at the leading edge of the screen, where the eye already is |
-| Torn hills show a **white paper core** along the tear | Signature silhouette, separates layers without outlines |
-| **White cut-out rim = you can interact with it** (plane, coins, powerups). Scenery never has a rim | Visual hierarchy: the eye finds what matters at any speed |
-| The plane's trail is the **airmail border** (red / white / blue parallelograms) | The brand mark is drawn by the player, live |
-| Help text is in the **child's handwriting**; system text is in postal condensed caps | Two voices, never confused |
+| Everything is **made of rubbish by somebody with scissors, tape and love**: corrugated board, wood, denim, tin, cellophane, buttons | One idea that never needs explaining, and a new material for every district |
+| **Massive against tiny**: towers of 60 to 250 m, a letter of 2.2 m | The way is long, so every metre counts |
+| Storeys are **things that became architecture**: a cassette, a sardine tin, a washing machine, a gear train | Read in half a second, smiled at for longer |
+| **One strong lamp from the upper left, neon in every seam** | Theatre: the light says where the front is and what is hollow |
+| The city **builds itself ahead of the letter**: storeys drop, trees pop up, tubes stutter on | Anticipation at the edge of the screen, where the eye already is |
+| **Residents look at you.** Eyes follow the letter, giants do their job and look up | Somebody lives here, and they care |
+| **White cut-out rim = you can fly into it.** Scenery never has one | The eye finds what matters at any speed |
+| The trail is the **airmail border** (red, white, blue) | The player draws the brand mark, live |
+| The sky is a painted cloth | And one can find out what it hangs from |
 
 ### Colour is function
+
 | Colour | Hex | Means | Never used for |
 |---|---|---|---|
-| Vermilion | `#E8392E` | the main action (throw, buy, go) | decoration in UI |
-| Cobalt | `#1F5FBF` | information, navigation, progress | actions |
+| Vermilion | `#E8392E` | the main action: throw, buy, go | decoration in the interface |
+| Cobalt | `#1F5FBF` | information, navigation, progress, "not now" | actions |
 | Foil gold | `#F6B71E` | money, only money | anything else |
 | Mint | `#1FC7A6` | wind and lift: "this carries you" | anything else |
-| Violet | `#8B4FE0` | secrets and rare finds | anything else |
-| Paper / Ink | `#FBFAF5` / `#1B2A49` | surface / text | |
+| Violet | `#8B4FE0` | secrets, rarity and chance | anything else |
+| Paper, ink | `#FBFAF5`, `#1B2A49` | surface, text | |
 
 ### Type
-Shrikhand (display and numbers), Barlow Condensed (labels, buttons), Gochi Hand (help, letter).
 
-## 3. Core loop and timing
+Shrikhand for names and numbers, Barlow Condensed for labels, Gochi Hand for everything the child wrote and for hints.
 
-`AIM -> FLIGHT -> LANDED (postmark) -> MAP -> AIM`, and after every third throw `MAP -> SHOP -> AIM`.
+### The interface is stage scenery
 
-* Landing to next possible throw: under 5 s untouched, about 1 s if the player clicks through.
-* Every celebration can be skipped with a click or key after its first beat has landed.
-* First upgrade is affordable at the first shop visit, even after weak throws.
+Signs and boards come down on chains and swing out. Standees rise from below on sticks. Flaps of a box shut between scenes.
+Buttons are layers of corrugated board that are pressed flat. Nothing fades in from nowhere. In flight there are only the
+distance, the progress rail, the purse and what is running at the moment.
 
-### Throw
-Grab the plane, drag, let go while moving. Release velocity over the last 90 ms sets power and
-angle. Hand speed is measured in *screen heights per second* so every monitor plays the same.
-If you let go while holding still after pulling back, it works as a slingshot at reduced power,
-so nobody ever gets a dud. A printed **protractor** shows angle and the sweet spot; releasing inside it
-at 90 %+ power is a **Crisp throw** (bonus speed and coins).
+## 3. The loop and its timing
 
-## 4. Flight physics (scripts/flight/flight_model.gd)
+`READY -> FLIGHT -> LANDED (sign, receipt) -> MAP -> READY`, and after every third throw `MAP -> WORKSHOP -> READY`.
 
-Longitudinal rigid-body model, fixed 240 Hz step, render-interpolated.
+* From landing to the next possible throw: a few seconds untouched, about one for somebody who clicks.
+* Every celebration can be hurried with a click or a key once its first beat has landed.
+* The first upgrade is affordable at the first visit to the workshop, even after weak throws.
+* A gate gives a district its ending: slow motion, a loop by itself, a postmark across the whole screen, a medal for few
+  throws (Standard, First Class, Express), then the next page of the map lights up.
 
-* Lift slope with stall: attached flow up to the critical angle, then separated flat-plate flow,
-  blended by a separation state with lag and hysteresis (you must lower the nose to re-attach).
-* Drag polar `CD0 + K CL^2` plus separation drag. Ground effect reduces `K` near the surface.
-* Pitch: static stability about a trim angle, pitch damping, elevator, nose-down break in the stall.
-  Trim relaxes with speed (paper flexes), which keeps hard throws from looping themselves.
-* Everything that helps or hurts you is **wind or thrust**, never a teleport: gusts, thermals, vents,
-  jet streams and waves are velocity fields the wing actually feels.
-* W/S pitch, A flare (air brake), D tuck (fast and low lift). Pull too hard for too long and it stalls.
+### The throw
 
-## 5. Worlds
+Grab the letter, swing, let go while the hand is moving. The speed of the hand just before letting go sets power and angle. It
+is measured in *screen heights per second*, so every monitor plays the same. Pulling back and letting go without a swing works
+like a slingshot with less power, so nobody ever throws a dud. A dotted line shows the best angle for the plane as it is now;
+letting go close to it with a full swing is a **crisp throw**: faster, and worth extra coins.
 
-| # | World | Paper | Time | Length | New air | Set pieces |
-|---|---|---|---|---|---|---|
-| 1 | Ruled Meadow | notebook, construction paper | morning | 1.2 km | gusts, dandelions, pinwheels | windmills, kites, scarecrow, balloon |
-| 2 | Cardboard Canyon | corrugated card, kraft, tape | late sun | 2.4 km | thermals, dust devils, firecrackers | matchbox train, arches, mesas |
-| 3 | Newsprint City | newspaper, cellophane | night | 4 km | steam vents, headlines, magnets | live headlines about you, blimp, tram |
-| 4 | Washi Sea | patterned washi | dawn | 6 km | great waves, lanterns, cranes | whale, torii, lighthouse |
-| 5 | Blueprint Heights | cyanotype | storm | 8 km | jet streams, lightning ink | machines that draw themselves, real-time clock tower |
-| 6 | Midnight Atlas | black card, foil | space | 10 km | low gravity, comets, hole punches | constellations, planets, the Moon |
+## 4. Flight physics (`scripts/flight/flight_model.gd`)
 
-Then **Beyond the Map**: endless, shuffled paper.
+A rigid body in the side view, 240 steps a second, drawn in between.
 
-Each world is split into zones that shift palette, props and light, so the scenery keeps changing.
-Finishing a world in few throws earns a postal class (Standard, First Class, Express). Any finished
-world can be replayed from the map.
+* Lift with a real stall: attached flow up to the critical angle, separated flow beyond it, and a separation state with lag and
+  hysteresis, so the nose has to come down before the air takes hold again.
+* Drag `CD0 + K CL²` plus separation. Close to the ground `K` shrinks: skimming pays.
+* Pitch: stability about a trim angle, damping, elevator, a nose that drops in the stall. Trim relaxes with speed because paper
+  bends, which keeps hard throws from looping by themselves.
+* Everything that helps or hurts is **wind or thrust**, never a teleport (except the hole punch, which says so).
+* W and S pitch, A flares (brake), D tucks (fast, little lift). Pull too hard or too long and it stalls: shown on the plane,
+  heard, and explained by a card the first time.
 
-## 6. Upgrades (stamps)
+## 5. Districts
 
-World 1: Throwing Arm, Crisp Creases, Flight Controls (WASD), Foil Coins, Wax Belly.
-World 2: Rubber Band (Space), Paperclip Magnet, Eraser Nose.
-World 3: Front Page (streaks), Wide Wings, Wind Catcher.
-World 4: Crane Escort, Golden Ink.
-World 5: Match Rocket (hold), Gyroscope.
-World 6: Star Sail, Comet Tail.
+| # | District | Made of | Length | Its own air and power-ups | Who lives there |
+|---|---|---|---|---|---|
+| 1 | Boxtown | shipping boxes | 1.2 km | gusts to surf, cotton puffs, pinwheels | the Stacker, cranes, conveyor belts, a traffic robot with something under its hat |
+| 2 | Mixtape Mile | cassettes, vinyl, speakers | 3.4 km | updrafts, twisters, firecrackers, kites, the Snapper | the DJ, dancing speakers, the 4:15 tape train, a Ferris wheel |
+| 3 | Night Market | tin cans, takeaway cups | 5.6 km | steam vents, headlines, magnets | Lucky, the cat on the awning, a lantern fish, an octopus in a hat |
+| 4 | Cellophane Harbour | cellophane, bubble wrap | 9 km | great waves, lanterns, crane flocks, rain | bottle whales, a crab with table tennis bats, jellyfish, a stranded ship |
+| 5 | The Clockworks | gears, springs, typewriters | 12.5 km | jet streams, lightning ink, wind-up gears | the Foreman, an organ, a typewriter, a clock tower with your time |
+| 6 | Skyhook | tin foil, circuit boards | 17 km | little gravity, planets that pull, comets, hole punches | a puppet, the lamplighter, a star factory, a very small planet with a rose |
 
-Prices come from `tools`-driven simulated players, not guesses (see section 9).
+Then **Beyond the Map**: endless, stitched from all six. The light moves from evening to deep night along every district.
+Any district reached can be flown again from the map.
+
+## 6. Upgrades: stamps
+
+1: Throwing Arm, Crisp Creases, Flight Controls (WASD), Foil Coins, Wax Belly. 2: Rubber Band (Space), Paperclip Magnet, Bone
+Folder, Eraser Nose. 3: Front Page (streaks), Wide Wings, Wind Catcher. 4: Crane Escort, Golden Ink. 5: Match Rocket (Shift),
+Gyroscope. 6: Star Sail, Comet Tail.
+
+The number under every stamp ("17 m/s -> 19 m/s") is worked out from the plane as it would really be. The plane in the wind
+tunnel shows what the stamp under the mouse does before it is bought. What comes next hangs on the board as a dark shape.
 
 ## 7. Secrets
 
-* **Golden cranes**: three per world.
-* **Letter pieces**: two per world; together they are the child's letter. All of them: the Moon writes back.
-* **Charms**: twelve special items with real effects, found by doing curious things.
-* **Papers**: plane skins, several with behaviour (sheet music plays a tune through the coins).
-* The title has eight letters, which is an octave. They are playable.
-* Album stamps for odd distances, odd landings, odd ideas. Throwing left is an idea.
-* The calendar and the clock matter a little.
+* **Golden cranes**: three a district. **Scraps of the second page**: two a district. With all twelve the Moon answers.
+* **Items**: fifteen, each found by doing something curious, each changes how you fly. Room for one at first, for three later.
+* **Papers**: fifteen planes, some of them behave.
+* **Stamps**: 55 in the album, 28 of them show nothing but a hint.
+* The title has eight letters, which is an octave. Throwing left is an idea. The calendar and the clock matter a little.
+  Residents who sleep wake up for people who fly past them twice.
+* The sky is a cloth pegged to a beam, 175 m up. Behind it there is a loft with lamps, spare stars, a watering can and somebody
+  who is not amused.
 
-## 8. Screens
-Title (pop-up book on the child's desk), HUD (distance, coins, throws left, progress line: nothing else),
-postmark + receipt, accordion map that unfolds a panel per world, stamp-book shop with live plane,
-help cards, logbook, settings.
+Madame Crease gives honest hints for many of these.
 
-## 9. Pacing targets (checked by bots)
-| Moment | Target |
-|---|---|
-| First upgrade | shop visit 1 (3 throws), all skill levels |
-| WASD | shop visit 2 for an average player |
-| Purchases per shop visit | about 1 to 2, never two dry visits in a row |
-| World 1 | 9 to 14 throws |
-| Later worlds | 12 to 20 throws each |
+## 8. Pacing, measured with simulated players (`tests/_econ.gd`, `tests/test_economy.gd`)
 
-## 10. Budgets
-Web build must publish as files under 32 MiB each: `.pck` stays under 30 MiB.
-Under about 250 draw calls and 200k triangles a frame. No real-time shadow maps in the world: light is
-baked in Blender (Cycles) into one light atlas per world.
+| Moment | Target | Measured |
+|---|---|---|
+| First stamp | workshop visit 1, for every skill | visit 1 |
+| Flight Controls | visit 2 for an average player | visits 1 to 4, depending on what is bought first |
+| Bought per visit | 1 to 2, never two dry visits in a row | holds |
+| All six districts | an evening | 34 to 57 throws, 70 to 90 minutes, without looking for a single secret |
+
+## 9. Budgets
+
+* About 250 draw calls and 700,000 triangles a frame at most; measured 80 to 140 calls, 2 to 5 ms of processor time.
+* No shadow maps: light is baked in Blender (Cycles) into two atlases per set, one for lamp, sky and street glow, one for neon,
+  and coloured live. So the evening can move on, music can play the tubes and somebody can bump into the lamp.
+* Browser version: every file under 32 MiB, the first district in the first parcel, the others fetched while you play.

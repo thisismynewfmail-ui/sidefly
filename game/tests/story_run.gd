@@ -5,6 +5,7 @@ extends RefCounted
 ##        [phase, NAME, most seconds]  [seed, n]  [four, id, id, id, id]  [corner, 0-3]  [flap, 0-3]  [over_flap, 0-3]  [fold_by_hand, how far]      (Madame Crease)
 ##        [snapper, metres before it, open or shut (1, 0), coins at stake]      puts the flying letter in front of the next one
 ##        [journey, skill, seconds between pictures, throws]    a pilot plays the real game: throw, land, map, shop, throw ...
+##        [jerk, x, y, x, y]  a whole swing between two pictures
 ##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
@@ -216,6 +217,11 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				await frame()
 				button(mouse, true)
 			"let": button(mouse, false)
+			"jerk":                                              # a whole swing between two pictures, the way a slow machine hands it over
+				mouse_to(Vector2(q[1], q[2]))
+				button(mouse, true)
+				for i in 6: mouse_to(Vector2(q[1], q[2]).lerp(Vector2(q[3], q[4]), (i + 1) / 6.0))
+				button(mouse, false)
 			"swing":                                             # a real throw with the mouse: seconds of the forward swing, degrees, how far (shares of the height)
 				var win := Vector2(DisplayServer.window_get_size())
 				var from: Vector2 = tree.root.get_final_transform() * (main.play.on_screen(main.play.held) as Vector2)
