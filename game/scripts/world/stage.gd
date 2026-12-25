@@ -16,6 +16,7 @@ var look: Dictionary
 var terrain: Terrain
 var length := 1000.0
 var view := Vector3(0, 9, 52)     ## what the camera looks at, and from how far
+var from_x := 0.0                 ## where the throw begins that it was built for
 var pitch := 0.0                  ## radians, positive looks down
 var aspect := 1.7778
 var front := -1e6                 ## the city has built itself up to here
@@ -112,6 +113,7 @@ func _init() -> void:
 
 func setup(world_index: int, at_x := 0.0) -> void:
 	world = world_index
+	from_x = at_x
 	look = Looks.get_look(world_index, at_x)
 	var def := Worlds.at(world_index, at_x)
 	terrain = Terrain.new(def)

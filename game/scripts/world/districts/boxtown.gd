@@ -143,6 +143,8 @@ func setup(l: Landmarks) -> void:
 	if gen.length < 1e6:                                    # a flap of the gate hangs over the road from 21 m before it: they stop there
 		for q in stage.traffic.lanes:
 			q.stop = minf(q.stop, gen.length - 28.0)
+	else:                                                   # in the endless city the steps are laid for the stretch the letter is in
+		l._add("steps", (floorf(stage.from_x / Worlds.STRETCH) + 0.5) * Worlds.STRETCH, 4000.0, {})
 
 
 # --- helpers ---------------------------------------------------------------------------------------------------------------------
@@ -218,16 +220,22 @@ static func shuttle(t: float, far: float, speed: float, push: float, wait: float
 
 ## The street has dips and houses have flat floors: wherever one would hang in the air, somebody has laid steps of board under it.
 ## And every house darkens the pavement at its foot.
-func make_steps(_a: Landmarks.Actor) -> Node3D:
+func make_steps(a: Landmarks.Actor) -> Node3D:
 	var n := Node3D.new()
 	var dark := shadows(n)
 	dark.begin()
-	dark.put(-16.2, -27.8, Vector2(13.2, 5.2), 0.0, 0.0, 0.0, 0.10)        # home
+	var from := -140.0
+	var to := minf(gen.length, 3000.0)
+	if gen.length > 1e6:
+		from = a.x - Worlds.STRETCH * 0.5 - 200.0
+		to = a.x + Worlds.STRETCH * 0.5 + 200.0
+	else:
+		dark.put(-16.2, -27.8, Vector2(13.2, 5.2), 0.0, 0.0, 0.0, 0.10)    # home
 	var at: Array[Transform3D] = []
 	for l in stage.city.lanes:
 		if l.kind != "towers" or l.z < -40.0:
 			continue
-		for k in range(floori(-140.0 / l.step), ceili(minf(gen.length, 3000.0) / l.step) + 1):
+		for k in range(floori(from / l.step), ceili(to / l.step) + 1):
 			for it: Array in (l.cache[k] if l.cache.has(k) else stage.city._chunk(l, k)):
 				var t: Transform3D = it[1]
 				if absf(t.origin.y - l.y) > 0.01:
@@ -247,6 +255,7 @@ func make_steps(_a: Landmarks.Actor) -> Node3D:
 	dark.flush()
 	var mm := crowd("bf_step", at.size())
 	if mm:
+		mm.custom_aabb = AABB(Vector3(-1e6, -2e2, -2e2), Vector3(2e6, 4e2, 4e2))
 		for i in at.size():
 			mm.set_instance_transform(i, at[i])
 		n.add_child(crowd_node(mm, true))

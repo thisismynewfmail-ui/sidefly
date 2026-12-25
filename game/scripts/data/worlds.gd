@@ -101,12 +101,13 @@ static func district(i: int, x := 0.0) -> int:
 	return i if i < LIST.size() else BEYOND[posmod(floori(x / STRETCH), BEYOND.size())]
 
 
-## What the world plays like at a place. Where the endless city is a harbour there is water in it, with a harbour's waves.
+## What the world plays like at a place. Every stretch of the endless city has the hills of its own district, because the
+## houses were built for them, and where it is a harbour there is water in it.
 static func at(i: int, x := 0.0) -> Dictionary:
 	var w := get_def(i)
-	var here: Dictionary = LIST[district(i, x)]
-	if here.surface == "water" and w.surface != "water":
-		w.surface = "water"
+	if i >= LIST.size():
+		var here: Dictionary = LIST[district(i, x)]
+		w.surface = here.surface
 		w.terrain = here.terrain
 	return w
 
