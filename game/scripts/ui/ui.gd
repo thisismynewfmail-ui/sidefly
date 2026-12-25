@@ -87,6 +87,8 @@ static func nine(ci: CanvasItem, id: String, r: Rect2, col := Color.WHITE, k := 
 	var sy := [0.0, pad + float(cut[1]), pad + h - float(cut[3]), h + pad * 2.0 + low]
 	var dx := [r.position.x - pad * kk, r.position.x + float(cut[0]) * kk, r.end.x - float(cut[2]) * kk, r.end.x + pad * kk]
 	var dy := [r.position.y - pad * kk, r.position.y + float(cut[1]) * kk, r.end.y - float(cut[3]) * kk, r.end.y + (pad + low) * kk]
+	var tall: float = (sy[2] - sy[1]) * kk                # a small part is cut from the sheet, never squeezed: squeezing blurs the flutes
+	var unit: float = (sx[2] - sx[1]) * kk
 	for j in 3:
 		var hh: float = dy[j + 1] - dy[j]
 		if hh <= 0.01:
@@ -96,12 +98,13 @@ static func nine(ci: CanvasItem, id: String, r: Rect2, col := Color.WHITE, k := 
 			if ww <= 0.01:
 				continue
 			var src := Rect2(sx[i] * res, sy[j] * res, (sx[i + 1] - sx[i]) * res, (sy[j + 1] - sy[j]) * res)
+			if j == 1:
+				src.size.y *= minf(hh / tall, 1.0)
+			if i == 1 and ww < unit * 0.75:
+				src.size.x *= ww / unit
 			if i == 1 and cut[4]:
 				# whole copies, or one shorter cut: flutes keep their shape
-				var unit: float = (sx[2] - sx[1]) * kk
 				var n := maxi(1, roundi(ww / unit))
-				if ww < unit * 0.75:
-					src.size.x *= ww / unit
 				for c in n:
 					var a: float = dx[1] + ww * c / n
 					ci.draw_texture_rect_region(t, Rect2(a, dy[j], ww / n, hh), src, col)

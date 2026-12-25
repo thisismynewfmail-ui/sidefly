@@ -131,6 +131,7 @@ static func look() -> Dictionary:
 	var crown := {"hb_crown_brolly": 3, "hb_crown_bottle": 3, "hb_crown_milk": 3, "hb_crown_mast": 3, "hb_crown_glove": 2, "hb_crown_boat": 3, "hb_crown_duck": 1, "hb_sign": 1}
 	return {
 		"set": "harbour",
+		"airy": ["hb_net"],                # not for the far towers: one can look through them
 		"pops": ["hb_buoy", "hb_cork", "hb_reeds", "hb_lily", "hb_moor", "hb_post", "hb_channel"],
 		"movers": ["hb_freighter", "hb_sardine", "hb_tug", "hb_gull"],
 		"water": {"deep": Color("#0a2a3c"), "shallow": Color("#2f9fa6"), "wrap": Color("#a6e6e2")},

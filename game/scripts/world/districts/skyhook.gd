@@ -24,6 +24,7 @@ static func look() -> Dictionary:
 	var crown := {"sk_crown_dish": 3, "sk_crown_rocket": 3, "sk_crown_mast": 2, "sk_crown_mobile": 2, "sk_crown_colander": 2, "sk_sign": 1}
 	return {
 		"set": "skyhook",
+		"airy": ["sk_ladders", "sk_bulb", "sk_crown_mast"],                # not for the far towers: one can look through them
 		"pops": ["sk_lamp", "sk_coinscope", "sk_startree", "sk_stall", "sk_warn", "sk_matches"],
 		"movers": ["sk_van", "sk_buggy", "sk_sat", "sk_cloud_a", "sk_cloud_b", "sk_cloud_c", "sk_strings_a", "sk_strings_b"],
 		"lanes": [
@@ -62,8 +63,8 @@ static func look() -> Dictionary:
 			{"kind": "farewell", "x": 17000.0, "reach": 2700.0},
 		] + _keep_off(),
 		"traffic": [
-			{"prop": "sk_van", "z": -8.6, "n": 3, "speed": [7.0, 12.0], "road": true},
-			{"prop": "sk_buggy", "z": -9.4, "n": 3, "speed": [13.0, 16.0], "road": true},
+			{"prop": "sk_van", "z": -9.0, "n": 3, "speed": [11.0, 11.0], "road": true},
+			{"prop": "sk_buggy", "z": -9.0, "n": 3, "speed": [11.0, 11.0], "road": true},
 			{"prop": "sk_sat", "z": -14.0, "y": 14.0, "spread": 30.0, "n": 1, "speed": [2.0, 6.0], "bob": 0.8},
 			{"prop": "sk_sat", "z": -52.0, "y": 26.0, "spread": 40.0, "n": 3, "speed": [1.5, 5.0], "bob": 0.8},
 			{"prop": "sk_cloud_c", "z": -34.0, "y": -9.0, "spread": 8.0, "n": 5, "speed": [0.8, 2.2], "bob": 0.4},
@@ -93,20 +94,6 @@ func setup(l: Landmarks) -> void:
 	super(l)
 	stage.sky.set_shader_parameter("lamp", 0.3)
 	stage.sky.set_shader_parameter("moon_glow", GLOW)
-	_convoy()
-
-
-## One lane, one speed, and the kinds take turns: no two of the same in a row, and nobody drives through anybody.
-func _convoy() -> void:
-	var rows := stage.city.traffic.filter(func(t: Dictionary) -> bool: return t.road)
-	var all := 0
-	for t: Dictionary in rows:
-		all += t.cars.size()
-	for r in rows.size():
-		for i in rows[r].cars.size():
-			var c: Dictionary = rows[r].cars[i]
-			c.x = (i * rows.size() + r + 0.45 * float(c.x)) / all
-			c.v = 11.0
 
 
 func clear() -> Dictionary:
@@ -891,9 +878,8 @@ func play_farewell(a: Landmarks.Actor, _dt: float) -> void:
 				c.x = fposmod(float(c.spot) / _loop(t.z) + 0.5, 1.0)
 
 
-## As in city.gd: the traffic runs round and round in a stretch as long as this, with the view in the middle.
 func _loop(z: float) -> float:
-	return maxf((stage.half_width_at(z) + 20.0) * 2.0, 160.0)
+	return stage.city.loop(z)
 
 
 func _seen(at: float, z: float) -> bool:

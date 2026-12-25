@@ -9,6 +9,7 @@ static func look() -> Dictionary:
 	var base := {"nm_stall": 4, "nm_grill": 3, "nm_bottles": 3, "nm_takeaway": 1, "nm_flats": 1, "nm_cups": 1}
 	return {
 		"set": "market",
+		"airy": ["nm_scaffold"],                # not for the far towers: one can look through them
 		"pops": ["nm_lamp", "nm_tree", "nm_cart", "nm_table", "nm_menu", "nm_crates", "nm_sauce", "nm_dishes", "nm_wires"],
 		"movers": ["nm_trike", "nm_bus", "nm_delivery", "nm_sky"],
 		"lanes": [

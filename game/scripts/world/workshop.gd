@@ -130,7 +130,7 @@ func celebrate(id: String, levels: Dictionary) -> void:
 			n.scale = Vector3.ONE * 3.2
 			create_tween().tween_property(n, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	at.z += 1.5
-	var col: Color = {"red": Pal.RED, "blue": Color("5aa0ff"), "gold": Pal.GOLD, "mint": Pal.MINT}.get(String(Upgrades.get_def(id).get("ink", "red")), Pal.RED)
+	var col: Color = {"red": Pal.RED, "blue": Color("5aa0ff"), "gold": Pal.GOLD, "mint": Pal.MINT, "violet": Color("a06cff")}.get(String(Upgrades.get_def(id).get("ink", "red")), Pal.RED)
 	fx.burst(at, col, 26, 26.0)
 	fx.confetti(at, 34, 20.0)
 	Audio.sfx("confetti", 0.45)
@@ -231,6 +231,16 @@ func tick(dt: float) -> void:
 			if absf(u - 0.7) < dt:
 				fx.scraps(plane.position, Vector3(2, 16, 0), 16, [Pal.PAPER, Color("cfe0ff"), Pal.MINT], 0.5)
 				Audio.sfx("cranes", 0.4)
+		"bone":                                  # cranes in its slipstream, and a crease that shines
+			want = 0.9
+			var u := fmod(_t, 2.8)
+			target = Vector2(4.0, 0.9 * sin(_t * 1.1))
+			angle = 0.07 * cos(_t * 1.1)
+			glow = 0.6 * exp(-u * 2.0)
+			glow_c = Color("b48aff")
+			if u < dt:
+				fx.burst(plane.position + Vector3(0, 0, 1), Color("a06cff"), 12, 14.0)
+				Audio.sfx("fold", 0.35)
 		"rocket":
 			want = 2.2
 			flame = c < 1.7
@@ -268,6 +278,7 @@ func tick(dt: float) -> void:
 	plane.set_glow(maxf(glow, _flash * 0.8), glow_c if _flash < 0.1 else Color(1, 0.95, 0.8))
 	plane.scale = Vector3.ONE * BIG * (1.0 + 0.10 * _flash * sin(_flash * 12.0))
 	look_at_ = Vector2(plane.position.x, plane.position.y)
+	_cranes(dt, demo == "bone" and visit <= 0.0)
 	_lamp.rotation.z = 0.05 * sin(Stage.now * 1.1)
 	_wools(dt)
 	# aim so that the tunnel lies in the free part of the screen
@@ -301,6 +312,31 @@ func tick(dt: float) -> void:
 		parlour.shine()
 	elif parlour and visit <= 0.0 and not visiting and parlour.visible:
 		parlour.visible = false
+
+
+var _flock: Birds
+
+## Three of them keep the letter company while the Bone Folder is looked at.
+func _cranes(dt: float, on: bool) -> void:
+	if on and _flock == null:
+		_flock = Birds.new(0.45)
+		add_child(_flock)
+		for i in 3:
+			_flock.add(Vector3(-52.0 - 7.0 * i, 5.0, 1.0), i * 5 + 1).size = 1.7
+	if _flock == null:
+		return
+	var gone := not on
+	for i in _flock.list.size():
+		var b := _flock.list[i]
+		var k := (i + 2) / 2
+		var side := 1.0 if i % 2 == 0 else -1.0
+		b.go(plane.position + Vector3(-9.0 * k - 3.0, side * 3.1 * k + 0.5 * sin(Stage.now * 2.0 + i * 2.0), 0.4) if on else Vector3(70.0, 14.0 + 4.0 * i, 1.0), (3.0 - 0.45 * i) if on else 1.3, dt)
+		b.face(dt)
+		gone = gone and b.p.x > 40.0
+	_flock.show_all()
+	if gone:
+		_flock.queue_free()
+		_flock = null
 
 
 func _wools(dt: float) -> void:

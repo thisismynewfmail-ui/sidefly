@@ -29,6 +29,7 @@ static func look() -> Dictionary:
 	var far_foot := {"cw_drawers": 3, "cw_works": 3, "cw_gatehouse": 3, "cw_socket": 3}
 	return {
 		"set": "clockworks",
+		"airy": ["cw_spring", "cw_sand"],                # not for the far towers: one can look through them
 		"pops": ["cw_lamp", "cw_tree", "cw_plug", "cw_oilcan", "cw_nuts", "cw_board", "cw_mind", "cw_pins"],
 		"movers": ["cw_loco", "cw_stapler", "cw_measure", "cw_watch"],
 		"lanes": [

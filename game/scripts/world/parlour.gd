@@ -824,10 +824,6 @@ func serve(four: Array[String]) -> void:
 	_busy_hands = false
 
 
-func _stick_square() -> void:
-	_square.transform = Transform3D(easel.basis * Basis.from_scale(Vector3.ONE * SQUARE), _on_page(Vector3(0, 0, 0.42)))
-
-
 ## The flap that was picked, and what is under it.
 func open_flap(i: int) -> void:
 	flaps = false

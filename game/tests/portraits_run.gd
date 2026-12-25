@@ -1,9 +1,5 @@
 extends RefCounted
-## name -> [set, parts [[prop, x, y, z, scale, turn]], camera x, y, height of the picture in units, neon]
-
-const WHAT := {
-	"res_ufo": ["", [], 0, 0, 10, 1.0],
-}
+## One transparent picture per name; pack_icons.py trims and shrinks them.
 
 var vp: SubViewport
 var cam: Camera3D

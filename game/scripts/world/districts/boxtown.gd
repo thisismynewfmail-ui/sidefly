@@ -23,8 +23,10 @@ static func look() -> Dictionary:
 			{"kind": "crane", "x": 1010.0, "z": -21.0},
 		],
 		"traffic": [
-			{"prop": "bx_van", "z": -8.6, "n": 3, "speed": [7.0, 12.0], "road": true},
-			{"prop": "bx_car", "z": -9.4, "n": 5, "speed": [10.0, 18.0], "road": true},
+			{"prop": "bx_car", "z": -8.6, "n": 4, "speed": [14.0, 14.0], "road": true},
+			{"prop": "bx_van", "z": -8.6, "n": 1, "speed": [14.0, 14.0], "road": true},
+			{"prop": "bx_van", "z": -12.9, "n": 2, "speed": [9.0, 9.0], "road": true},
+			{"prop": "bx_car", "z": -12.9, "n": 2, "speed": [9.0, 9.0], "road": true},
 			{"prop": "bx_drone", "z": -14.0, "y": 14.0, "spread": 26.0, "n": 4, "speed": [2.0, 6.0], "bob": 0.8},
 		],
 		"zones": [

@@ -79,7 +79,13 @@ func _photograph(city: City, look: Dictionary) -> void:
 	var lots := {}
 	var r := RandomNumberGenerator.new()
 	r.seed = _seed
-	var rules: Dictionary = look.lanes.filter(func(l: Dictionary) -> bool: return l.kind == "towers")[0]
+	var lane: Dictionary = look.lanes.filter(func(l: Dictionary) -> bool: return l.kind == "towers")[0]
+	var rules := {}                                          # storeys one can look through make holes in a silhouette
+	for k: String in ["mid", "crown"]:
+		rules[k] = {}
+		for nm: String in lane[k]:
+			if city.props.has(nm) and not (look.get("airy", []) as Array).has(nm):
+				rules[k][nm] = lane[k][nm]
 	for i in CELLS:
 		_mega(city, rules, r, wide * (i + 0.5) / CELLS, wide / CELLS * 0.46, i, lots)
 	var temp: Array[Node] = []
@@ -101,14 +107,14 @@ func _photograph(city: City, look: Dictionary) -> void:
 			n.material_override = pair[1]
 			vp.add_child(n)
 			temp.append(n)
-	# plain light and no haze, just for this picture
+	# plain light and no haze, just for this picture; half as much as it takes, so that nothing burns out (card.gdshader doubles it)
 	var g := RenderingServer.global_shader_parameter_set
 	Stage.studio = true
 	g.call("g_fog", Vector4(0, 0, 0, 0))
 	g.call("g_fog_k", Vector4(1e5, 0.0001, 1.25, 1e6))
-	g.call("g_key", Vector4(1.7, 1.6, 1.4, 1))
-	g.call("g_sky", Vector4(0.35, 0.40, 0.55, 1))
-	g.call("g_street", Vector4(0.30, 0.18, 0.30, 1))
+	g.call("g_key", Vector4(0.85, 0.80, 0.70, 1))
+	g.call("g_sky", Vector4(0.175, 0.20, 0.275, 1))
+	g.call("g_street", Vector4(0.15, 0.09, 0.15, 1))
 	await RenderingServer.frame_post_draw
 	Stage.studio = false
 	if not is_instance_valid(vp):
@@ -141,7 +147,7 @@ func _mega(city: City, rules: Dictionary, r: RandomNumberGenerator, cx: float, h
 			var s := w / p.w * r.randf_range(1.0, 1.22)
 			if last and s * p.h > 40.0:
 				break
-			_lot(lots, nm, Vector3(x + w * 0.5 + r.randf_range(-1.5, 1.5), y, z), s, r.randf())
+			_lot(lots, nm, Vector3(_inside(p, s, x + w * 0.5 + r.randf_range(-1.5, 1.5), cx, hw), y, z), s, r.randf())
 			y += p.h * s
 			k += 1
 			if last or k > 40:
@@ -153,7 +159,16 @@ func _mega(city: City, rules: Dictionary, r: RandomNumberGenerator, cx: float, h
 		var p: City.Prop = city.props[nm]
 		var s := r.randf_range(2.4, 4.2)
 		var y := r.randf_range(0.10, 0.62) * peak
-		_lot(lots, nm, Vector3(cx + r.randf_range(-0.40, 0.40) * hw + skew * hw * 0.5, y, 14.0), minf(s, hw * 1.5 / p.w), r.randf())
+		s = minf(s, hw * 1.5 / p.w)
+		_lot(lots, nm, Vector3(_inside(p, s, cx + r.randf_range(-0.40, 0.40) * hw + skew * hw * 0.5, cx, hw), y, 14.0), s, r.randf())
+
+
+## What sticks out of one picture would show up as a loose end in the next.
+func _inside(p: City.Prop, s: float, x: float, cx: float, hw: float) -> float:
+	var room := hw / 0.46 * 0.5 - 0.8                            # half a cell
+	var a := cx - room - p.x0 * s
+	var b := cx + room - (p.x0 + p.w) * s
+	return clampf(x, a, b) if a < b else (a + b) * 0.5
 
 
 func _lot(lots: Dictionary, nm: String, pos: Vector3, s: float, sd: float) -> void:

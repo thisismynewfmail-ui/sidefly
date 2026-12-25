@@ -113,6 +113,9 @@ func _ready() -> void:
 	started = true
 	Parcels.ready()
 	await curtain.open()
+	if not Game.settled.is_empty():                         # the game was closed in the middle of a fortune
+		toasts.piece("Kept for you", "Madame Crease", "mad_shut", "%s: %s" % [Fortunes.get_def(Game.settled.id).name, Game.settled.say])
+		Game.settled = {}
 
 
 ## In the browser a district may still be on its way. The box stays shut until it is here.

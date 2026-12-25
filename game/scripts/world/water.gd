@@ -374,9 +374,8 @@ func _paint_afloat(cx: float, half: Callable) -> void:
 		if s.is_empty():
 			continue
 		var hw: float = half.call(t.z) + 20.0
-		var span := maxf(hw * 2.0, 160.0)
 		for c: Dictionary in t.cars:
-			var x := cx + fposmod(c.x * span + c.v * now - cx, span) - span * 0.5
+			var x: float = stage.city.car_x(t, c, cx)
 			if absf(x - cx) > hw or at.size() >= FLOATS:
 				continue
 			at.append(Vector4(x, t.y + c.y + terrain.height(x, now), t.z, t.s))
