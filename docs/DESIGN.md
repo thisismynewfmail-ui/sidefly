@@ -144,7 +144,7 @@ Madame Crease gives honest hints for many of these.
 
 ## 9. Budgets
 
-* About 250 draw calls and 700,000 triangles a frame at most; measured 80 to 140 calls, 2 to 5 ms of processor time.
+* About 250 draw calls and 700,000 triangles a frame at most; measured 90 to 190 calls, up to 400,000 triangles, 3 to 6 ms of processor time.
 * No shadow maps: light is baked in Blender (Cycles) into two atlases per set, one for lamp, sky and street glow, one for neon,
   and coloured live. So the evening can move on, music can play the tubes and somebody can bump into the lamp.
 * The lamp's beams hang in the dust between the rows of towers (`shaft.gdshader`). They take the colour of each district's
