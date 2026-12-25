@@ -138,6 +138,21 @@ func settle(at: float, road: Callable) -> void:
 		b.tv = 0.0
 
 
+## Put it down as if it had been driving for a while: body, axles and pitch already move the way the road goes.
+func under_way(at: float, speed: float, road: Callable) -> void:
+	const AGO := 0.05
+	settle(at - speed * AGO, road)
+	var y0 := y
+	var p0 := p
+	var h0 := hub.duplicate()
+	settle(at, road)
+	v = speed
+	vy = (y - y0) / AGO
+	w = (p - p0) / AGO
+	for i in hub.size():
+		hub_v[i] = (hub[i] - h0[i]) / AGO
+
+
 ## The road below, once for every picture; between two pictures it is a straight line.
 func _look(at: float, road: Callable, into: PackedFloat32Array) -> void:
 	var sp := sin(p)

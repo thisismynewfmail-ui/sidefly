@@ -272,8 +272,7 @@ func _show(l: Lane, u: Unit, dt: float, street: Callable) -> void:
 		if g.def.has("hop"):
 			_hop(g, dt)
 		if not u.shown:
-			g.settle(at, street)
-			g.v = u.v * l.dir
+			g.under_way(at, u.v * l.dir, street)
 		g.ride(dt, at, u.v * l.dir, u.a * l.dir, street)
 		show_rig(g, l.air or l.water)
 		if g.scrape > 0.03 and fx and fx.r(0, 1) < dt * 30.0:
