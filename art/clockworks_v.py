@@ -311,6 +311,28 @@ def pillow(p, outline, color, depth, r=0.35, steps=3, mat=PLASTIC, holes=(), sid
     return p._end(before)
 
 
+def strip(p, pts, width, color, t, mat=CARD, y=0.0):
+    """kit.strip with both ends closed: the one at pts[0] is open there, and one sees it when the vehicle is at the edge of the screen."""
+    before = p._begin()
+    p.strip(pts, width, color, t, mat, y=y)
+    a, b = Vector(pts[0]), Vector(pts[1])
+    d = (b - a).normalized() * t
+    vs = [p.bm.verts.new(q) for q in ((a.x, y, a.y), (a.x - d.y, y, a.y + d.x), (a.x - d.y, y + width, a.y + d.x), (a.x, y + width, a.y))]
+    p._paint((p.bm.faces.new(vs),), color, mat, edge=True)
+    return p._end(before)
+
+
+def walls(p, outline, color, y0, y1, mat=PAPER):
+    """The room behind a window, from y0 back to y1: what one sees of it from the side. Its faces look in."""
+    before = p._begin()
+    n = len(outline)
+    area = sum(outline[i][0] * outline[(i + 1) % n][1] - outline[(i + 1) % n][0] * outline[i][1] for i in range(n))
+    pts = list(outline) if area > 0 else list(outline)[::-1]
+    a, b = ([p.bm.verts.new((q[0], y, q[1])) for q in pts] for y in (y0, y1))
+    p._paint([p.bm.faces.new((a[(i + 1) % n], b[(i + 1) % n], b[i], a[i])) for i in range(n)], color, mat)
+    return p._end(before)
+
+
 # --- wheels ------------------------------------------------------------------------------------------------------------------
 def cv_w_drive():
     """A driving wheel: seven red spokes, a weight on one side, the crank pin on the other. r = 1.0, pin at 0.46."""
@@ -507,6 +529,7 @@ def cv_kettle():
     win = rrect(1.62, 1.36, 0.24, -2.62, 3.72, 4)
     pillow(p, cab, CREAMY, 3.0, 0.20, 3, TIN, holes=[win], hole_deep=0.22, hole_col="#a7452f", side="#c9b98c").move(0, 0.02, 0)
     inside(p, [(-4.5, 2.4), (-1.6, 2.4), (-1.6, 5.5), (-4.5, 5.5)], "#33202c", 2.1)
+    walls(p, [(-3.96, 2.5), (-1.48, 2.5), (-1.48, 5.3), (-3.96, 5.3)], "#5a3428", 0.25, 2.1)
     p.sheet(rrect(1.9, 1.5, 0.3, -2.5, 3.6, 3), "#8a4a30", t=0, mat=PAPER).move(0, 2.05, 0)
     p.band(rrect(1.78, 1.52, 0.30, -2.62, 3.64, 4), 0.07, RED, 0.005)
     p.band([(-4.36, 3.24), (-4.36, 2.52), (-1.62, 2.52), (-1.62, 5.30)], 0.05, RED, 0.008, False)
@@ -518,7 +541,7 @@ def cv_kettle():
     # roof of corrugated board
     n = 8
     pts = [(-4.92 + 3.92 * i / n, 5.52 + 0.40 * math.sin(math.pi * (0.10 + 0.80 * i / n))) for i in range(n + 1)]
-    p.strip(pts, 3.55, KRAFT, 0.26, y=-0.24)
+    strip(p, pts, 3.55, KRAFT, 0.26, y=-0.24)
     p.neon([(-4.6, 5.44), (-1.35, 5.44)], OR, r=0.04, y=-0.14, glow=6)
     # cylinder: a thimble, and the bars its piston runs between
     lying(p, [(0.0, 0.0), (0.33, 0.02, BR2, TIN), (0.35, 0.14, BR, TIN), (0.31, 0.20, BR2, TIN), (0.31, 1.02, BR, TIN), (0.24, 1.22, shade(BR, 1.2), TIN), (0, 1.28, shade(BR, 1.3), TIN)], 14, 1, 2.86, -0.02, 1.76)
@@ -752,7 +775,7 @@ def cv_jaw():
     for x, z, r in ((0.1, 1.24, 0.12), (0.5, 1.46, 0.08), (3.0, 1.46, 0.10), (5.42, 0.78, 0.12), (5.16, 0.54, 0.08), (6.75, 0.62, 0.08)):
         p.sheet(circle(r, 10, x, z), ROSE2, t=0, mat=PLASTIC).move(0, 0.005, 0)
     # a saddle, tied on with string
-    p.strip([(3.62, 1.62), (3.92, 1.76), (4.72, 1.70), (5.06, 1.52)], 2.5, WHITE, 0.10, TARTAN, y=0.16)
+    strip(p, [(3.62, 1.62), (3.92, 1.76), (4.72, 1.70), (5.06, 1.52)], 2.5, WHITE, 0.10, TARTAN, y=0.16)
     p.sheet([(3.76, 0.74), (4.94, 0.70), (5.04, 1.58), (3.66, 1.68)], WHITE, t=0.06, mat=TARTAN, bevel=0.0).move(0, -0.055, 0)
     p.stitch([(3.82, 0.82), (4.88, 0.78)], y=-0.065, color=CREAM, dash=0.14, gap=0.10, w=0.035, closed=False)
     p.group(m)
@@ -927,6 +950,7 @@ def cv_cuckoo():
     p.sheet([(-2.42, 1.46), (2.42, 1.46), (2.42, 3.98), (0, 6.28), (-2.42, 3.98)], red, t=0.20, mat=WOOD, holes=[hole], bevel=0.05, turned=True).move(0, 0.16, 0)
     p.box(4.7, 2.5, 2.5, shade(red, 0.6), mat=WOOD, side=shade(red, 0.72)).move(0, 1.62, 1.46)
     inside(p, offset(hole, 0.12), "#241322", 1.1)
+    walls(p, offset(hole, 0.06), "#3a2030", 0.34, 1.1)
     p.sheet(offset(hole, -0.10), "#7a3a5a", t=0, mat=PAPER).move(0.06, 1.05, 0.06)
     p.band(hole, 0.11, CREAMY, 0.145)
     p.box(2.0, 0.30, 0.10, CREAMY, mat=WOOD, bottom=True).move(0, 0.04, 4.36)
@@ -1024,7 +1048,7 @@ def cv_lantern():
     p = Piece(1072)
     p.wire([(0, 0, 0.02), (0, 0, -0.10), (-0.17, 0, -0.22), (-0.17, 0, -0.38)], 0.02, IR, TIN, k=4)
     p.wire([(0, 0, -0.10), (0.17, 0, -0.22), (0.17, 0, -0.38)], 0.02, IR, TIN, k=4)
-    spun(p, [(0.05, -0.20), (0.22, -0.36, RED2, TIN), (0.24, -0.42, RED, TIN), (0.17, -0.44, RED2, TIN)], 10)
+    spun(p, [(0.0, -0.44), (0.17, -0.44, RED2, TIN), (0.24, -0.42, RED2, TIN), (0.22, -0.36, RED, TIN), (0.05, -0.20, RED2, TIN), (0, -0.19, RED, TIN)], 10)
     spun(p, [(0.0, -0.86), (0.13, -0.86, "#ff2a1a", NEON), (0.17, -0.66, "#ff2a1a", NEON), (0.14, -0.44, "#ff2a1a", NEON), (0, -0.44, "#ff2a1a", NEON)], 10)
     for f in {f for v in p.last for f in v.link_faces}:
         for l in f.loops:
@@ -1032,7 +1056,7 @@ def cv_lantern():
     for a in (-150, -90, -30):
         k = math.radians(a)
         p.stick((math.cos(k) * 0.19, math.sin(k) * 0.19, -0.90), (math.cos(k) * 0.19, math.sin(k) * 0.19, -0.42), 0.014, IR, 3, TIN)
-    spun(p, [(0, -0.98), (0.21, -0.98, RED2, TIN), (0.23, -0.90, RED, TIN), (0.16, -0.86, RED2, TIN)], 10)
+    spun(p, [(0, -0.98), (0.21, -0.98, RED2, TIN), (0.23, -0.90, RED, TIN), (0.12, -0.86, RED2, TIN)], 10)
     p.halo(0, -0.66, 1.25, "#ff2a1a", -0.24, 14, 0.95, 0.137)
     return p
 
@@ -1041,11 +1065,11 @@ def cv_cone():
     """A fir cone on a chain: what makes a cuckoo clock go. Hangs from the origin."""
     p = Piece(1073)
     links(p, (0, 0, 0), (0, 0, -0.62), 0.085, BR)
-    prof = [(0.03, -0.60)]
-    for i in range(6):
+    prof = [(0, -1.36)]
+    for i in reversed(range(6)):
         r = 0.23 * math.sin(math.pi * (0.20 + 0.72 * i / 5)) ** 0.8
-        prof += [(r * 1.12, -0.70 - i * 0.105, "#a8703a" if i % 2 else "#8a5528", WOOD), (r * 0.74, -0.76 - i * 0.105, "#5a3518", WOOD)]
-    prof += [(0, -1.36, "#5a3518", WOOD)]
+        prof += [(r * 0.74, -0.76 - i * 0.105, "#5a3518" if i == 5 else "#8a5528" if i % 2 else "#a8703a", WOOD), (r * 1.12, -0.70 - i * 0.105, "#5a3518", WOOD)]
+    prof += [(0.03, -0.60, "#8a5528", WOOD), (0, -0.60, "#8a5528", WOOD)]
     spun(p, prof, 9)
     return p
 
@@ -1219,7 +1243,7 @@ def cv_bait():
     m = p.mark()
     o = [(-0.52, 0.0), (0.46, 0.0), (0.46, 0.60), (0.40, 0.66), (-0.52, 0.16)]
     pillow(p, o, CHEESE, 0.62, 0.05, 2, PAPER).move(0, -0.31, 0)
-    p.strip([(-0.55, 0.15), (0.40, 0.67), (0.50, 0.60), (0.50, 0.0)], 0.66, WAX, 0.05, PLASTIC, y=-0.33)
+    strip(p, [(-0.55, 0.15), (0.40, 0.67), (0.50, 0.60), (0.50, 0.0)], 0.66, WAX, 0.05, PLASTIC, y=-0.33)
     for x, z, r in ((0.22, 0.32, 0.12), (-0.10, 0.16, 0.08), (0.10, 0.12, 0.045), (0.34, 0.12, 0.06)):
         p.sheet(circle(r, 10, x, z), CHEESE2, t=0).move(0, -0.318, 0)
     p.group(m).move(0, 0, -2.52)
@@ -1244,12 +1268,13 @@ def cv_cheese():
     o = [(-3.42, 1.68), (2.72, 1.68), (2.72, 4.74), (2.36, 4.92), (-3.10, 2.86), (-3.42, 2.56)]
     pillow(p, o, CHEESE, 2.8, 0.12, 3, PAPER, holes=[circle(r, 20, x, z) for x, z, r in WINDOWS], hole_deep=0.34, hole_col="#c77f14").move(0, 0.10, 0)
     inside(p, [(-2.4, 1.9), (2.5, 1.9), (2.5, 4.7), (-2.4, 3.0)], "#4a2417", 1.0)
+    walls(p, [(-2.4, 1.9), (2.52, 1.9), (2.52, 4.72), (-2.4, 3.0)], "#6e3a1c", 0.42, 1.0)
     for x, z, r in WINDOWS:
         p.sheet(circle(r * 0.86, 16, x + 0.06, z + 0.04), "#a4561f", t=0).move(0, 0.96, 0)
     for x, z, r in ((-2.72, 2.14, 0.20), (-2.52, 2.62, 0.13), (-1.02, 2.10, 0.17), (0.30, 2.22, 0.22), (0.38, 3.52, 0.17), (1.98, 2.24, 0.30), (2.30, 3.22, 0.18), (0.88, 4.02, 0.14), (1.34, 4.12, 0.13), (-1.12, 3.20, 0.11), (1.42, 2.02, 0.10)):
         p.sheet(circle(r, 12, x, z), CHEESE2, t=0, mat=PAPER).move(0, 0.095, 0)
         p.sheet(circle(r * 0.80, 12, x + r * 0.16, z - r * 0.14), "#eeb52e", t=0, mat=PAPER).move(0, 0.088, 0)
-    p.strip([(-3.60, 1.68), (-3.60, 2.60), (-3.20, 3.00), (2.38, 5.08), (2.90, 4.82), (2.90, 1.68)], 3.0, WAX, 0.16, PLASTIC, y=0.04)
+    strip(p, [(-3.60, 1.68), (-3.60, 2.60), (-3.20, 3.00), (2.38, 5.08), (2.90, 4.82), (2.90, 1.68)], 3.0, WAX, 0.16, PLASTIC, y=0.04)
     # a stripe of light, a lamp over the way in
     p.neon([(-3.0, 3.24), (2.3, 5.22)], CR, r=0.045, y=0.0, glow=6)
     p.printed("price", 2.24, 2.76, 0.62, 0.06, 12, CHEESE)
@@ -1313,7 +1338,7 @@ def cv_pump():
         p.sheet(star(0.15, 0.065, 5, s * 1.18, 1.46), "#ffd23f", t=0, mat=PLASTIC).move(0, 0.045, 0)
     # the lid, rolled up on its key
     n = 30
-    p.strip([(-2.52 - 0.30 + math.cos(a) * r, 2.10 + math.sin(a) * r) for a, r in [(math.radians(-90 + 26 * i), 0.36 - 0.0088 * i) for i in range(n)]][::-1], 2.5, CHROME, 0.02, TIN, y=0.22)
+    strip(p, [(-2.52 - 0.30 + math.cos(a) * r, 2.10 + math.sin(a) * r) for a, r in [(math.radians(-90 + 26 * i), 0.36 - 0.0088 * i) for i in range(n)]][::-1], 2.5, CHROME, 0.02, TIN, y=0.22)
     p.stick((-2.82, 0.30, 2.10), (-2.82, -0.16, 2.10), 0.045, BR, 6, TIN)
     p.sheet(rrect(0.50, 0.24, 0.11, -2.82, 1.98, 3), BR, t=0.05, mat=TIN, bevel=0.0, holes=[rrect(0.28, 0.08, 0.035, -2.82, 2.06, 2)]).move(0, -0.18, 0)
     # the bolt everything turns on
@@ -1447,7 +1472,7 @@ def cv_sewing():
         p.wire([(x, 0.9, 6.02), (x, 0.9, 6.24), (x - 0.10, 0.9, 6.32), (x - 0.16, 0.9, 6.22)], 0.025, CHROME, TIN, k=4)
     p.wire([(0.46, 1.1, 6.52), (-1.2, 0.9, 6.28), (-2.3, 0.9, 6.28), (-2.74, 0.40, 6.06), (-2.76, 0.16, 5.2)], 0.018, "#ff4fa0", PAPER, k=3)
     # cloth under the foot, over the edge of the bed
-    p.strip([(-3.7, 2.10), (-1.6, 2.10), (0.9, 2.14)], 1.3, WHITE, 0.03, TARTAN, y=0.62)
+    strip(p, [(-3.7, 2.10), (-1.6, 2.10), (0.9, 2.14)], 1.3, WHITE, 0.03, TARTAN, y=0.62)
     hem = [(-3.62, 2.14), (0.86, 2.18)]
     n = 9
     hem += [(0.86 - 4.48 * i / n, 1.60 + (0.10 if i % 2 else 0.0)) for i in range(n + 1)]

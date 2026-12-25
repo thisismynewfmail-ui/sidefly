@@ -67,7 +67,7 @@ static func look() -> Dictionary:
 			{"z": -6.8, "y": RAIL, "dir": 1, "speed": [9.0, 10.4], "n": 1, "gap": 12.0,
 				"mix": {"kettle+tape+stapler+spools+cuckoo": 2, "kettle+spools+stapler+cuckoo": 1, "kettle+stapler+tape+cuckoo": 1}},
 			{"z": -12.6, "y": RAIL, "dir": -1, "speed": [11.0, 12.6], "n": 3, "gap": 7.0, "mix": {"mouse+cheese+cheese": 2, "pump": 1, "sewing": 2}},
-			{"z": -13.6, "y": 17.5, "dir": 1, "speed": [3.5, 7.5], "n": 3, "air": true, "spread": 25.0, "bob": 1.5, "mix": {"watch": 1}},
+			{"z": -13.6, "y": 17.5, "dir": 1, "speed": [3.5, 7.5], "n": 3, "air": true, "stop": INF, "spread": 25.0, "bob": 1.5, "mix": {"watch": 1}},
 		],
 		"zones": [
 			{"at": 0.0, "top": Color("#1c1136"), "mid": Color("#552a5c"), "low": Color("#d9942c"), "cloud": Color(0.30, 0.15, 0.32, 0.78), "stars": 0.0,
@@ -558,6 +558,7 @@ class Stock extends Rig:
 	var short := 0.0                                  ## m/s^2 that the engine cannot give on this hill, along the road
 	var knock := 0.0                                  ## how much its wheels were kicked by joints since the last picture
 	var bite := 0.0                                   ## how hard a jaw has just come down, rad/s
+	var above: Array[Vector2] = []                    ## a flyer goes up and over what is here, from x to y along the street
 	var _posts := {}                                  ## height of the rails, every BEND metres
 	var _arm: Array[Vector2] = []                     ## for parts that sit on others: where their joint has got to, and how fast
 	var _arm_v: Array[Vector2] = []
@@ -568,13 +569,13 @@ class Stock extends Rig:
 		_arm_v.resize(bits.size())
 
 	func settle(at: float, road: Callable) -> void:
-		super.settle(at, road if floats else _rail.bind(road))
+		super.settle(at, _over.bind(road) if floats else _rail.bind(road))
 
 	func ride(dt: float, nx: float, nv: float, acc: float, road: Callable) -> void:
 		knock = 0.0
 		bite = 0.0
 		if floats:
-			super.ride(dt, nx, nv, acc, road)
+			super.ride(dt, nx, nv, acc, _over.bind(road))
 			return
 		for i in _ax.size():
 			if floori((x + _ax[i]) / JOINT) != floori((nx + _ax[i]) / JOINT):
@@ -583,6 +584,13 @@ class Stock extends Rig:
 				vy += 0.55 / _ax.size() * s
 				w += 0.10 / _ax.size() * s * signf(_ax[i])
 		super.ride(dt, nx, nv, acc + short, _rail.bind(road))
+
+	## The way over something is part of the flight path, so the nose goes up and down with it. The gate is 57 m high.
+	func _over(q: float, road: Callable) -> float:
+		var up := 0.0
+		for o in above:
+			up = maxf(up, 54.0 * smoothstep(o.x - 138.0, o.x, q) * (1.0 - smoothstep(o.y, o.y + 138.0, q)))
+		return road.call(q) + up
 
 	func _rail(q: float, road: Callable) -> float:
 		var k := floori(q / BEND)
@@ -765,7 +773,11 @@ func setup(l: Landmarks) -> void:
 				g.tint = old.tint
 				g.cruise = u.want
 				g.ahead = last
-				g.set_meta("up", u.up)
+				if lane.air:                            # the gate, and the ornithopter: it needs all the sky it can reach
+					g.above = [Vector2(gen.length - 12.0, 1e6)]
+					for m: Dictionary in gen.specials:
+						if m.kind == &"ornithopter":
+							g.above.append(Vector2(m.x - 105.0, m.x + 135.0))
 				u.rigs[i] = g
 				last = g
 
@@ -777,11 +789,7 @@ func _rails(dt: float) -> void:
 			var g := u.rigs[0] as Stock
 			if g == null:
 				continue
-			if l.air:                                    # a gate is not a tunnel for them either: up and over
-				if not u.shown:
-					u.up = g.get_meta("up")
-				elif u.x > gen.length - 80.0:
-					u.up += dt * 14.0 * minf((u.x - gen.length + 80.0) / 25.0, 1.0)
+			if l.air:
 				continue
 			# every wagon pulls down its own piece of the hill, and an engine full of water weighs as much as three of them
 			var hill := 0.0
