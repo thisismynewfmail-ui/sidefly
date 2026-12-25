@@ -125,6 +125,7 @@ func open(w: int, x: float) -> void:
 		marks.setup(stage, gen, fx)
 		for n: Node in [items, plane, trail, fx, shadow, backing]:
 			stage.add_child(n)
+		stage.traffic.fx = fx                                   # exhaust, sparks and steam share the letter's particles
 	else:
 		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
 		marks.renew(gen)
