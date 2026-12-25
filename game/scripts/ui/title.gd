@@ -64,6 +64,8 @@ func open(cut := false) -> void:
 	asleep = false
 	_t = 0.0
 	_heard.clear()
+	if not play.guests.has(letters):
+		play.guests.append(letters)
 	if letters.get_parent() != play.stage:
 		if letters.get_parent():
 			letters.get_parent().remove_child(letters)

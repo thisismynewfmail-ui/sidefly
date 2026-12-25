@@ -27,7 +27,7 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	_go = Btn.make("Beyond the map", Vector2(520, 124), Pal.RED, "next", 56)
+	_go = Btn.make("Beyond the map", Vector2(610, 124), Pal.RED, "next", 56)
 	_go.pressed.connect(_finish)
 	_go.visible = false
 	add_child(_go)
@@ -47,7 +47,7 @@ func open(_info: Dictionary) -> void:
 	_found = Game.d.letters.size()
 	var L := play.gen.length
 	_moon = Vector3(L + 70.0, 62.0, -60.0)
-	_from = Vector2(play.session.view_x(), play.session.view_y())
+	_from = Vector2(play.plane.position.x, play.plane.position.y)
 	play.mode = Play.Mode.OFF
 	play.held = _from
 	play.shadow.visible = false
@@ -132,8 +132,8 @@ func _process(dt: float) -> void:
 	# the camera backs off until the Moon fills the sky, then keeps the page and the face in one picture
 	var d := maxf(172.0, 96.0 / (2.0 * Stage.HALF * a))
 	var W := 2.0 * Stage.HALF * d * a
-	var side := 0.0 if step < 2 or step == 4 or tall else -W * 0.17
-	play.focus = Vector4(_moon.x + side - 4.0, 60.0 if not tall else 48.0, d, 0.0)
+	var side := 0.0 if step < 2 or tall else -W * 0.19
+	play.focus = Vector4(_moon.x + side - 4.0, 60.0 if not tall else (48.0 if step < 4 else 36.0), d, 0.0)
 	st.wonder = 1.0
 	st.hush = 0.0
 	st.moon_doze = 1.0 if step == 0 else (0.45 if step == 1 and _st < 1.0 else 0.0)
@@ -157,7 +157,7 @@ func _process(dt: float) -> void:
 			_piece_t += dt
 			if _piece < Letter.PIECES.size():
 				var has: bool = Game.d.letters.has(_piece)
-				if _piece_t > (0.35 + String(Letter.PIECES[_piece]).length() * 0.034 if has else 0.38):
+				if _piece_t > (0.62 + String(Letter.PIECES[_piece]).length() * 0.032 if has else 0.42):
 					_piece += 1
 					_piece_t = 0.0
 					Audio.sfx("type" if has else "peel", 0.4, randf_range(0.9, 1.1))
@@ -168,7 +168,7 @@ func _process(dt: float) -> void:
 			if _found < Letter.PIECES.size():
 				if _st > 3.0 and _say != "I'll leave the light on.": _speak("I'll leave the light on.")
 				if _st > 6.0: _next()
-			elif _st > 3.0 + Letter.REPLY.length() * 0.036: _next()
+			elif _st > 4.0 + Letter.REPLY.length() * 0.036: _next()
 		4:
 			_page = maxf(_page - dt * 2.0, 0.0)
 			play.plane.fold(1.0 - _page)
@@ -177,9 +177,14 @@ func _process(dt: float) -> void:
 		_party = 0.9 if step < 4 else 0.35
 		var hw := st.half_width_at(0.0)
 		play.fx.confetti(Vector3(play.camera_now().x + randf_range(-0.9, 0.9) * hw, 60.0 + randf_range(0.2, 0.95) * d * Stage.HALF, randf_range(-20, 6)), 14 if step < 4 else 26, 12.0)
-	_go.position = Vector2((size.x - _go.size.x) * 0.5, size.y - _go.size.y - 70.0)
+	_go.position = Vector2((size.x if tall else _left() * 2.0) * 0.5 - _go.size.x * 0.5, size.y - _go.size.y - (70.0 if tall else size.y * 0.16))
 	_go.pull = 1.0
 	queue_redraw()
+
+
+## Middle of the empty sky beside the Moon.
+func _left() -> float:
+	return maxf(size.x * 0.27, 400.0)
 
 
 func _draw() -> void:
@@ -196,53 +201,46 @@ func _draw() -> void:
 		Ui.say(self, Ui.BIG, _say, Vector2(size.x * 0.5, size.y - 150.0 - 18.0 * (1.0 - a)), fs, Color(1.0, 0.95, 0.80, a), 0.5, int(fs * 0.26), Color(0.05, 0.04, 0.14, a), Vector2(0, 6), Color(0, 0, 0, 0.4 * a))
 	if step == 4:
 		var a := clampf(_st * 1.2, 0.0, 1.0)
-		var c := Vector2(size.x * 0.5, size.y * 0.24)
-		var fs := 150 if size.x > 1200.0 else 96
-		Ui.say(self, Ui.BIG, "Delivered.", c, fs, Color(1.0, 0.96, 0.85, a), 0.5, int(fs * 0.2), Color(0.05, 0.04, 0.14, a), Vector2(0, 9), Color(0, 0, 0, 0.4 * a))
-		var rows := ["%s km in %s throws" % [Ui.num(int(Game.d.distance_total / 1000.0)), Ui.num(Game.d.throws_total)],
-			"%d of %d stamps, %d of 18 golden cranes, %d of %d pieces of the letter" % [Game.d.album.size(), Album.LIST.size(), Game.d.cranes.size(), Game.d.letters.size(), Letter.PIECES.size()],
-			"Cut, folded and lit in Blender. Thrown in Godot.", "Thank you for flying."]
+		var dark := Ui.tex("glow")                     # a quiet corner of the night for the words
+		if dark:
+			var m := Vector2(size.x * 0.5, size.y * 0.72) if tall else Vector2(_left(), size.y * 0.46)
+			var q := Vector2(size.x * 1.5, size.y * 0.75) if tall else Vector2(size.x * 0.80, size.y * 1.25)
+			draw_texture_rect(dark, Rect2(m - q * 0.5, q), false, Color(0.03, 0.02, 0.10, 0.88 * a))
+		var rim := Color(0.05, 0.04, 0.14)
+		var c := Vector2(size.x * 0.5, size.y * 0.60) if tall else Vector2(_left(), size.y * 0.25)
+		var room := size.x - 60.0 if tall else (size.x * 0.27 - 24.0) * 2.0
+		var fs := 160
+		while Ui.width(Ui.BIG, "Delivered.", fs) > room and fs > 40: fs -= 4
+		draw_set_transform(c, 0.0, Vector2.ONE * Ui.pop(minf(_st * 1.6, 1.0)))
+		Ui.say(self, Ui.BIG, "Delivered.", Vector2.ZERO, fs, Color(1.0, 0.96, 0.85, a), 0.5, int(fs * 0.2), Color(rim, a), Vector2(0, 9), Color(0, 0, 0, 0.4 * a))
+		draw_set_transform(Vector2.ZERO)
+		var rows := [["%s km in %s throws" % ["%.1f" % (Game.d.distance_total / 1000.0), Ui.num(Game.d.throws_total)], Ui.BOLD, 44],
+			["%d of %d stamps" % [Game.d.album.size(), Album.LIST.size()], Ui.BOLD, 38],
+			["%d of 18 golden cranes" % Game.d.cranes.size(), Ui.BOLD, 38],
+			["%d of %d scraps of the second page" % [Game.d.letters.size(), Letter.PIECES.size()], Ui.BOLD, 38],
+			["Cut, folded and lit in Blender.", Ui.HAND, 40], ["Thrown in Godot. Thank you for flying.", Ui.HAND, 40]]
+		var y := c.y + fs * 0.62 + 36.0
 		for i in rows.size():
-			var b := clampf(_st * 1.2 - 0.5 - i * 0.35, 0.0, 1.0)
-			var f2 := 40 if size.x > 1200.0 else 30
-			while Ui.width(Ui.BOLD, rows[i], f2) > size.x - 60.0 and f2 > 14: f2 -= 1
-			Ui.say(self, Ui.BOLD if i < 2 else Ui.HAND, rows[i], c + Vector2(0, 126.0 + i * 58.0), f2, Color(1, 1, 1, b), 0.5, 11, Color(0.05, 0.04, 0.14, b))
+			var b := clampf(_st * 1.6 - 0.6 - i * 0.3, 0.0, 1.0)
+			var f2: int = rows[i][2]
+			while Ui.width(rows[i][1], rows[i][0], f2) > room and f2 > 14: f2 -= 1
+			if i == 4: y += 20.0
+			Ui.say(self, rows[i][1], rows[i][0], Vector2(c.x, y + 14.0 * (1.0 - b)), f2, Color(1, 1, 1, b) if i < 4 else Color(1.0, 0.92, 0.72, b), 0.5, 11, Color(rim, b))
+			y += f2 * 1.34
 
 
+## The second page, taped together on a piece of board, and over it the answer.
 func _letter(tall: bool) -> void:
 	var k := Ui.ease_out(_page)
 	var w := size.x * 0.46 if not tall else size.x - 60.0
-	var h := size.y - 150.0 if not tall else size.y * 0.56
-	var r := Rect2(60.0 - (w + 120.0) * (1.0 - k), 70.0, w, h) if not tall else Rect2(30.0, 50.0 - (h + 100.0) * (1.0 - k), w, h)
+	var h := size.y - 130.0 if not tall else size.y * 0.56
+	var r := Rect2(60.0 - (w + 160.0) * (1.0 - k), 56.0, w, h) if not tall else Rect2(30.0, 50.0 - (h + 140.0) * (1.0 - k), w, h)
 	Ui.shadow(self, r, Vector2(10, 20), 0.5, 1.0)
-	Ui.nine(self, "paper", r, Color("fff8ea"), 1.3)
-	var x := r.position.x + 52.0
-	var tw := w - 104.0
+	Ui.nine(self, "board", r, Color.WHITE, 0.8)
+	var page := r.grow(-minf(w, h) * 0.045)
+	Scraps.draw(self, page, _piece, _piece_t)
 	if step >= 3 and _found >= Letter.PIECES.size():
-		var n := int(_st * 28.0)
-		var fs := 44
-		while fs > 16 and Ui.lines(Ui.HAND, Letter.REPLY, tw, fs).size() * fs * 1.14 > h - 90.0:
-			fs -= 1
-		Ui.write(self, Ui.HAND, Letter.REPLY.substr(0, n), Rect2(x, r.position.y + 46.0, tw, h), fs, Color("7a4a12"), HORIZONTAL_ALIGNMENT_LEFT, 1.14)
-		return
-	var fs := 42
-	while fs > 14:
-		var need := 0.0
-		for s: String in Letter.PIECES:
-			need += Ui.lines(Ui.HAND, s, tw, fs).size() * fs * 1.12 + fs * 0.42
-		if need < h - 80.0: break
-		fs -= 1
-	var y := r.position.y + 40.0
-	for i in Letter.PIECES.size():
-		var s: String = Letter.PIECES[i]
-		var n := Ui.lines(Ui.HAND, s, tw, fs).size()
-		if i <= _piece:
-			var has: bool = Game.d.letters.has(i)
-			if has:
-				var upto := s.length() if i < _piece else int(_piece_t / 0.034)
-				Ui.write(self, Ui.HAND, s.substr(0, upto), Rect2(x, y, tw, 100), fs, Color("274a9e"), HORIZONTAL_ALIGNMENT_LEFT, 1.12)
-			elif i < _piece:
-				var q := Rect2(x - 12, y + 3, minf(Ui.width(Ui.HAND, s, fs), tw) + 24.0, n * fs * 1.12 - 4.0)
-				draw_colored_polygon(Ui.rounded(q, 9), Color(0.16, 0.10, 0.06, 0.10))
-				Ui.stitches(self, q, 9.0, Color(0.16, 0.10, 0.06, 0.32), 0.0, 2.0, 9.0, 7.0)
-		y += n * fs * 1.12 + fs * 0.42
+		var u := Ui.pop(clampf(_st * 1.7, 0.0, 1.0))
+		draw_set_transform(page.get_center() + Vector2(0, (1.0 - u) * size.y), -0.022 * u)
+		Scraps.reply(self, Rect2(-page.size * 0.46, page.size * 0.92), int(maxf(_st - 0.6, 0.0) * 28.0))
+		draw_set_transform(Vector2.ZERO)

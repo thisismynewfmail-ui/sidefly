@@ -78,7 +78,7 @@ func open() -> void:
 	_next_name = ""
 	if next < 6:
 		for u in Upgrades.LIST:
-			if int(u.world) == next:
+			if int(u.world) == next and Game.known(u):
 				_cell(u, true)
 		_next_name = String(Worlds.get_def(next).name)
 	bench.refresh(Game.d.levels)
@@ -343,12 +343,12 @@ class Words extends Control:
 		Ui.say(self, Ui.BIG, String(u.name), Vector2(x, 54), 44, Color(Pal.PAPER, a), 0.0, 0, Color.BLACK, Vector2(0, 4), Color(0, 0, 0, 0.4 * a))
 		var hh := Ui.write(self, Ui.TEXT, String(u.text), Rect2(x, 80, w - x - 46, 70), 29, Color(0.81, 0.87, 1.0, a), HORIZONTAL_ALIGNMENT_LEFT, 1.05)
 		var y := 80.0 + hh + (h - 80.0 - hh) * 0.40
-		var now_ := Upgrades.effect(id, lv, Game.d.levels)
+		var now_ := Upgrades.effect(id, lv, Game.d.levels, Game.d.cranes.size())
 		if lv >= top:
 			Ui.say(self, Ui.BOLD, now_, Vector2(x, y), 40, Color("ffd76a", a))
 			Ui.say(self, Ui.HAND, "as good as it gets", Vector2(x + Ui.width(Ui.BOLD, now_, 40) + 26, y), 36, Color(0.81, 0.87, 1.0, a))
 			return
-		var then := Upgrades.effect(id, lv + 1, Game.d.levels)
+		var then := Upgrades.effect(id, lv + 1, Game.d.levels, Game.d.cranes.size())
 		var fs := 38
 		while Ui.width(Ui.BOLD, now_, fs) + Ui.width(Ui.BOLD, then, fs + 6) + 90.0 > w - x - 46.0 and fs > 22:
 			fs -= 2

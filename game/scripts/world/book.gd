@@ -14,6 +14,7 @@ var token: PlaneView
 var pages: Array[Dictionary] = []
 var moon: Node3D
 var moon_mats: Array = []
+var cap: Node3D                             ## the Moon's nightcap: only once somebody has handed it over
 var focus_x := 0.0
 var at_page := 0
 var x_now := 0.0                           ## token, along the whole book
@@ -141,7 +142,8 @@ func _moon() -> void:
 	moon_mats = kit.own({"lift": 0.9, "doze": 1.0, "watch": 1.0})
 	put("mo_ball", Vector3.ZERO, 1.0, 0.0, moon, moon_mats)
 	put("mo_ring", Vector3.ZERO, 1.0, 0.0, moon, moon_mats)
-	put("mo_cap", Vector3(-3.6, 7.4, 1.0), 0.86, 0.0, moon, moon_mats).rotation.z = 0.42
+	cap = put("mo_cap", Vector3(-3.6, 7.4, 1.0), 0.86, 0.0, moon, moon_mats)
+	cap.rotation.z = 0.42
 	put("ti_chain", Vector3(0, 9.6, -0.5), 1.4, 0.0, moon)
 	var h := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -170,6 +172,7 @@ static func book_x(world: int, x: float) -> float:
 ## Set everything as it is now. unlocked and at: before a change is played, they may lag behind the save.
 func prepare(world: int, x: float, unlocked: int) -> void:
 	token.set_paper(Game.d.paper)
+	cap.visible = Game.d.album.has("sun")
 	token.set_levels(Game.d.levels)
 	for i in PAGES:
 		var p := pages[i]

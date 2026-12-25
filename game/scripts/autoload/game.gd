@@ -7,6 +7,7 @@ signal awarded(id: String)            ## a commemorative stamp
 signal charm_found(id: String)
 signal paper_found(id: String)
 signal bought(id: String, level: int)
+signal flock_changed(n: int, delta: int)
 signal settings_changed
 
 const PATH := "user://par_avion.json"
@@ -25,12 +26,21 @@ const DEFAULTS := {
 	"levels": {}, "charms": [], "worn": [], "papers": ["letter"], "paper": "letter",
 	"album": [], "letters": [], "cranes": [], "seen": {}, "news": [],
 	"crisp_run": 0, "intro": false, "finished": false, "reply": false,
+	"flock": 0, "flock_total": 0,                           # wild cranes: what Madame Crease eats
+	"fortunes": {},                                         # what she foretold, and for how many more throws
+	"offer": 0, "gratis": 0,                                # per cent off the next stamp; stamps for nothing
+	"beacons": [],                                          # hidden things a little bird has told us about
+	"table": {},                                            # a game that is not over yet
+	"on_house": 0, "told": 0, "torn": 0, "torn_row": 0, "mended": -1, "folds_best": 0,
+	"pay": 0.0,                                             # what a throw brings these days
 	"set": {"music": 0.75, "sfx": 0.9, "shake": 1.0, "calm": false, "quality": "auto", "invert": false},
 }
 
 var d := {}
 var fresh := true                     ## no journey yet
 var can_save := true                  ## tests and tools switch this off
+var dice := RandomNumberGenerator.new()
+var settled := {}                     ## what lay on Madame's table when the lights went out, paid out since
 var _dirty := false
 
 
@@ -90,9 +100,14 @@ func load_all() -> void:
 	for k: String in d.levels:
 		d.levels[k] = clampi(int(d.levels[k]), 0, int(Upgrades.get_def(k).get("max", 0)))
 	d.pins = (d.pins as Array).map(func(v: Variant) -> Array: return v if v is Array else [])
+	for k: String in d.fortunes.keys():
+		d.fortunes[k] = int(d.fortunes[k])
+		if d.fortunes[k] <= 0 or Fortunes.get_def(k).is_empty():
+			d.fortunes.erase(k)
 	d.world = clampi(d.world, 0, WORLDS - 1)
 	d.unlocked = clampi(d.unlocked, 0, WORLDS - 1)
 	fresh = d.throws_total == 0
+	settle()
 
 
 func save() -> void:
@@ -131,13 +146,25 @@ func level(id: String) -> int:
 	return int(d.levels.get(id, 0))
 
 
-func price(id: String) -> int:
+func full_price(id: String) -> int:
 	return Upgrades.price(id, level(id))
 
 
-## What the stamp sheet shows: every upgrade of the worlds reached so far.
+## What it costs today: a fortune may have made the next stamp cheaper, or free.
+func price(id: String) -> int:
+	if d.gratis > 0:
+		return 0
+	var p := full_price(id)
+	return p if d.offer <= 0 else Upgrades.friendly(p * (100 - int(d.offer)) / 100.0)
+
+
+## What the stamp sheet shows: every upgrade of the worlds reached so far. Madame's tool only once one has met her.
 func on_sale() -> Array[Dictionary]:
-	return Upgrades.LIST.filter(func(u: Dictionary) -> bool: return int(u.world) <= mini(d.unlocked, 5))
+	return Upgrades.LIST.filter(func(u: Dictionary) -> bool: return int(u.world) <= mini(d.unlocked, 5) and known(u))
+
+
+func known(u: Dictionary) -> bool:
+	return not u.get("met", false) or d.told > 0
 
 
 func maxed(id: String) -> bool:
@@ -153,6 +180,10 @@ func buy(id: String) -> bool:
 		return false
 	var p := price(id)
 	d.coins -= p
+	if d.gratis > 0:
+		d.gratis -= 1
+	else:
+		d.offer = 0
 	d.levels[id] = level(id) + 1
 	touch()
 	coins_changed.emit(d.coins, -p)
@@ -163,7 +194,7 @@ func buy(id: String) -> bool:
 
 
 func stats() -> PlaneStats:
-	return PlaneStats.build(d.levels, d.worn)
+	return PlaneStats.build(d.levels, d.worn, d.fortunes)
 
 
 # --- Finds ----------------------------------------------------------------------------------------------------
@@ -282,6 +313,180 @@ func first_time(key: String) -> bool:
 	return true
 
 
+# --- Madame Crease -------------------------------------------------------------------------------------------------
+
+func add_birds(n: int) -> void:
+	if n == 0:
+		return
+	d.flock = maxi(d.flock + n, 0)
+	d.flock_total += maxi(n, 0)
+	touch()
+	flock_changed.emit(d.flock, n)
+
+
+## The first fortune in every new district is on the house.
+func house_treat() -> bool:
+	return d.unlocked > d.on_house
+
+
+func can_fold() -> bool:
+	return house_treat() or d.flock >= Fortunes.COST
+
+
+func fold_luck() -> float:
+	return Fortunes.luck(d.cranes.size(), level("bone"), d.torn_row)
+
+
+## One layer of Pocket Money: a seventh of what a throw brings these days.
+func fold_base() -> int:
+	return maxi(Upgrades.friendly(d.pay * 0.15), 10)
+
+
+## Three cranes for four flaps. Returns the four fortunes that lie there, or nothing.
+func deal() -> Array[String]:
+	if not can_fold():
+		return []
+	if house_treat():
+		d.on_house = d.unlocked
+	else:
+		add_birds(-Fortunes.COST)
+	var without: Array[String] = []
+	if hidden_spots().is_empty():
+		without.append("secret")
+	if on_sale().all(func(u: Dictionary) -> bool: return maxed(u.id)):
+		without.append("offer")
+	var four := Fortunes.draw_four(dice, without)
+	d.table = {"four": four}
+	touch()
+	save()
+	return four
+
+
+## Under which flap did you look?
+func pick_fortune(id: String) -> void:
+	d.table = {"id": id, "n": 0, "base": fold_base(), "left": hidden_spots().size()}
+	d.told += 1
+	touch()
+	save()
+
+
+## One more fold: "held", "seven", "mended" (somebody brought tape) or "torn". Settled and saved before anybody sees it.
+func fold() -> String:
+	var t: Dictionary = d.table
+	if not t.has("id") or int(t.n) >= Fortunes.FOLDS:
+		return ""
+	var out := "held"
+	if dice.randf() < Fortunes.hold(int(t.n), fold_luck()):
+		t.n = int(t.n) + 1
+		d.folds_best = maxi(d.folds_best, t.n)
+		if t.n >= Fortunes.FOLDS:
+			out = "seven"
+	elif has_charm("wishbone") and int(d.mended) != d.throws_total:
+		d.mended = d.throws_total
+		out = "mended"
+	else:
+		out = "torn"
+		d.table = {}
+		d.torn += 1
+		d.torn_row += 1
+		if d.torn_row == 3:
+			award("house")
+			find_charm("wishbone")
+	touch()
+	save()
+	return out
+
+
+## Take what lies on the table.
+func keep() -> Dictionary:
+	var t: Dictionary = d.table
+	d.table = {}
+	if not t.has("id"):
+		return {}
+	var id: String = t.id
+	var n := int(t.n)
+	var a := Fortunes.amount(id, n, int(t.base), int(t.left))
+	var out := {"id": id, "n": n, "amount": a, "say": Fortunes.say(id, n, int(t.base), int(t.left))}
+	match String(Fortunes.get_def(id).get("kind", "")):
+		"coins": earn(a)
+		"cranes": add_birds(a)
+		"throws": d.fortunes[id] = int(d.fortunes.get(id, 0)) + a
+		"secret": out.lit = _light(a)
+		"offer":
+			if a >= 100:
+				d.gratis += a / 100
+			else:
+				d.offer += a
+				if d.offer >= 100:
+					d.offer = 0
+					d.gratis += 1
+	d.torn_row = 0
+	award("fortune")
+	if n >= Fortunes.FOLDS:
+		award("seven")
+		find_paper("madame")
+	touch()
+	save()
+	return out
+
+
+## The lights went out in the middle of a game: nothing is lost.
+func settle() -> void:
+	if d.table.is_empty():
+		return
+	if d.table.has("id"):
+		settled = keep()
+	else:
+		d.table = {}
+		add_birds(Fortunes.COST)
+
+
+## Things nobody has found yet and no beacon stands over, nearest district first: [key, world, x].
+func hidden_spots() -> Array[Array]:
+	var out: Array[Array] = []
+	for step in 6:
+		var w: int = (mini(d.world, 5) + step) % 6
+		if w > d.unlocked:
+			continue
+		var len_ := world_length(w)
+		for i in 3:
+			if not d.cranes.has(w * 3 + i):
+				out.append(["crane:%d" % (w * 3 + i), w, LevelGen.CRANES[w][i][0] * len_])
+		for i in 2:
+			if not d.letters.has(w * 2 + i):
+				out.append(["letter:%d" % (w * 2 + i), w, LevelGen.LETTERS[w][i][0] * len_])
+	return out.filter(func(s: Array) -> bool: return not d.beacons.has(s[0]))
+
+
+## Beacons over the next n hidden things, first the ones still ahead of the letter. Returns the spots.
+func _light(n: int) -> Array[Array]:
+	var l := hidden_spots()
+	var here: float = d.x[mini(d.world, 5)]
+	l.sort_custom(func(a: Array, b: Array) -> bool: return _far(a, here) < _far(b, here))
+	l = l.slice(0, n)
+	for s in l:
+		d.beacons.append(s[0])
+	return l
+
+
+func _far(s: Array, here: float) -> float:
+	if int(s[1]) != int(d.world):
+		return 100000.0 * (1 + posmod(int(s[1]) - int(d.world), 6)) + float(s[2])
+	return float(s[2]) - here if float(s[2]) > here else 50000.0 + float(s[2])
+
+
+## Everything that is lit and still waiting in this district: [key, x].
+func beacons(w: int) -> Array[Array]:
+	var out: Array[Array] = []
+	for k: String in d.beacons:
+		var n := int(k.get_slice(":", 1))
+		if k.begins_with("crane:") and n / 3 == w and not d.cranes.has(n):
+			out.append([k, LevelGen.CRANES[w][n % 3][0] * world_length(w)])
+		elif k.begins_with("letter:") and n / 2 == w and not d.letters.has(n):
+			out.append([k, LevelGen.LETTERS[w][n % 2][0] * world_length(w)])
+	return out
+
+
 # --- Throws ------------------------------------------------------------------------------------------------------
 
 func world_length(i: int) -> float:
@@ -310,6 +515,15 @@ func finish_throw(s: FlightSession, gate: bool, upside_down: bool, nose_down: bo
 	for l: Dictionary in out.lines:
 		total += int(l.value)
 	out.total = total
+	var plain := float(total) - (float(Economy.gate_pay(w)) if gate and w < 6 else 0.0)
+	d.pay = plain if d.pay <= 0.0 else lerpf(d.pay, plain, 0.22)
+	out.flock = s.flock + (1 if out.best and not left else 0)
+	out.flock_flew = s.flock
+	if dist > 8.0:                                                       # a slip of the hand costs nobody a fortune
+		for k: String in d.fortunes.keys():
+			d.fortunes[k] = int(d.fortunes[k]) - 1
+			if d.fortunes[k] <= 0:
+				d.fortunes.erase(k)
 	d.best = maxf(d.best, dist)
 	d.world_best[w] = maxf(float(d.world_best[w]), dist)
 	d.throws[w] += 1
@@ -350,8 +564,16 @@ func finish_throw(s: FlightSession, gate: bool, upside_down: bool, nose_down: bo
 		find_charm("stamp")
 		if w == 0 and s.x0 < 20.0 and s.world_x() > -14.0 and s.world_x() < -2.0:
 			award("home")
+	if s.flock >= 9:
+		award("nine")
+		find_charm("whistle")
+	if s.snaps >= 3:
+		award("snap3")
+		find_charm("tooth")
 	if gate:
 		out.merge(_cross(w))
+		out.flock += int(out["class"])
+	add_birds(out.flock)
 	touch()
 	save()
 	return out

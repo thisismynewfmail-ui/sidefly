@@ -1,7 +1,7 @@
 extends RefCounted
 ## Steps: [wait, s]  [until, STATE, most seconds]  [mode, MODE, most seconds]  [shot]  [say]
 ##        [btn, "words on it"]  [click, x, y]  [press, x, y]  [move, x, y, s]  [let]      (positions in shares of the window)
-##        [tap, key]  [down, key]  [up, key]
+##        [tap, key]  [down, key]  [up, key]     [finger, i, x, y]  [slide, i, x, y, s]  [lift, i]
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -12,6 +12,7 @@ var mouse := Vector2.ZERO
 var held := 0
 var t := 0.0
 var shots := 0
+var fingers := {}
 
 
 func send(e: InputEvent) -> void:
@@ -141,6 +142,28 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				while f < 1.0:
 					f = minf(f + DT / float(q[3]), 1.0)
 					mouse_to(a.lerp(Vector2(q[1], q[2]), f))
+					await frame()
+			"finger", "lift":
+				var e := InputEventScreenTouch.new()
+				e.index = int(q[1])
+				e.pressed = q[0] == "finger"
+				if e.pressed: fingers[e.index] = Vector2(q[2], q[3])
+				e.position = to_window(fingers[e.index])
+				send(e)
+				await frame()
+			"slide":
+				var i := int(q[1])
+				var a: Vector2 = fingers[i]
+				var f := 0.0
+				while f < 1.0:
+					f = minf(f + DT / float(q[4]), 1.0)
+					var e := InputEventScreenDrag.new()
+					e.index = i
+					var was: Vector2 = fingers[i]
+					fingers[i] = a.lerp(Vector2(q[2], q[3]), f)
+					e.position = to_window(fingers[i])
+					e.relative = e.position - to_window(was)
+					send(e)
 					await frame()
 			"tap":
 				key(q[1], true)

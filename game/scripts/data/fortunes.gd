@@ -1,0 +1,117 @@
+class_name Fortunes
+extends RefCounted
+## What Madame Crease can see in a folded paper, and how likely the paper is to survive another fold.
+## Every fold doubles it. Nobody folds seven.
+
+const COST := 3                            ## cranes for one fortune
+const FOLDS := 7
+const HOLD: Array[float] = [0.95, 0.88, 0.78, 0.67, 0.55, 0.43, 0.32]      ## the chance that this fold holds
+const CORNERS: Array[String] = ["red", "blue", "gold", "mint"]            ## she spells the one you pick
+
+## kind: how it is counted. weight: how often it lies under a flap.
+const LIST: Array[Dictionary] = [
+	{"id": "coins", "name": "Pocket Money", "kind": "coins", "weight": 26, "pic": "coin", "ink": "gold",
+		"text": "Coins, straight into the purse."},
+	{"id": "golden", "name": "Golden Hour", "kind": "throws", "weight": 14, "pic": "ft_golden", "ink": "gold",
+		"text": "Every coin you fly through counts double."},
+	{"id": "tail", "name": "Tailwind", "kind": "throws", "weight": 14, "pic": "ft_tail", "ink": "mint",
+		"text": "Your throws start with the wind behind them."},
+	{"id": "light", "name": "Light as a Thought", "kind": "throws", "weight": 12, "pic": "ch_feather", "ink": "blue",
+		"text": "You weigh a fifth less."},
+	{"id": "guard", "name": "Guardian Flock", "kind": "throws", "weight": 10, "pic": "up_crane", "ink": "mint",
+		"text": "Cranes catch you once before you land."},
+	{"id": "birds", "name": "Birds of a Feather", "kind": "cranes", "weight": 12, "pic": "crane", "ink": "blue",
+		"text": "Cranes for cranes. Do not ask."},
+	{"id": "offer", "name": "Loose Change", "kind": "offer", "weight": 7, "pic": "ft_offer", "ink": "red",
+		"text": "Your next stamp in the workshop costs less."},
+	{"id": "secret", "name": "A Little Bird Told Me", "kind": "secret", "weight": 8, "pic": "ft_secret", "ink": "violet",
+		"text": "Lights a beacon over something hidden."},
+]
+
+const OFFER: Array[int] = [10, 20, 40, 80, 100, 200, 300, 500]             ## per cent off; every full hundred is a free stamp
+
+
+static func get_def(id: String) -> Dictionary:
+	for f in LIST:
+		if f.id == id:
+			return f
+	return {}
+
+
+## How steady her hands are, 0 to 0.85: golden cranes found, the bone folder, and pity after two tears in a row.
+static func luck(golden: int, bone: int, torn_row: int) -> float:
+	return minf(0.02 * golden + 0.06 * bone + (0.25 if torn_row >= 2 else 0.0), 0.85)
+
+
+## The chance that fold number `n` (0 is the first) holds.
+static func hold(n: int, lucky := 0.0) -> float:
+	var h := HOLD[clampi(n, 0, FOLDS - 1)]
+	return h + (1.0 - h) * lucky
+
+
+## Four different fortunes for the four flaps.
+static func draw_four(rng: RandomNumberGenerator, without: Array = []) -> Array[String]:
+	var pool := LIST.filter(func(f: Dictionary) -> bool: return not without.has(f.id))
+	var out: Array[String] = []
+	while out.size() < 4 and not pool.is_empty():
+		var total := 0
+		for f: Dictionary in pool:
+			total += int(f.weight)
+		var roll := rng.randi() % total
+		for f: Dictionary in pool:
+			roll -= int(f.weight)
+			if roll < 0:
+				out.append(f.id)
+				pool.erase(f)
+				break
+	return out
+
+
+## How much of it there is after n folds. base: what a single layer of coins is worth right now. left: secrets not found yet.
+static func amount(id: String, n: int, base := 20, left := 99) -> int:
+	match String(get_def(id).get("kind", "")):
+		"coins": return base << n
+		"cranes": return 2 << n
+		"offer": return OFFER[clampi(n, 0, OFFER.size() - 1)]
+		"secret": return mini(1 << n, maxi(left, 1))
+	return 1 << n
+
+
+## The amount in words. short: for the ladder, where the kind is clear.
+static func say(id: String, n: int, base := 20, left := 99, short := false) -> String:
+	var a := amount(id, n, base, left)
+	match String(get_def(id).get("kind", "")):
+		"coins": return Ui.num(a) if not short else Ui.short(a)
+		"cranes": return "%d cranes" % a if not short else str(a)
+		"offer":
+			if a < 100: return "%d%% off" % a
+			return "free stamp" if a == 100 else "%d free stamps" % (a / 100)
+		"secret": return ("%d secret%s" % [a, "" if a == 1 else "s"]) if not short else str(a)
+	return ("%d throw%s" % [a, "" if a == 1 else "s"]) if not short else str(a)
+
+
+# --- What she says ---------------------------------------------------------------------------------------------------------
+
+const TALK := {
+	"meet": ["Cranes, darling! I eat nothing else.", "You brought birds. I like you already."],
+	"hello": ["Back again? The paper missed you.", "Sit. I was just unfolding.", "I knew you would come. I fold these things."],
+	"free": ["A new face in a new town. This one is on the house."],
+	"sleep": ["Zzz... three cranes... zzz...", "Mm? Come back with three."],
+	"fed": ["Mmm. Washi.", "Crunchy.", "Delicious. A little dry."],
+	"corner": ["Now pick a corner.", "Any corner. The right one."],
+	"flap": ["Four flaps. One of them is yours.", "Lift one. Do not peek."],
+	"fold": ["Shall I fold it again?", "Twice as thick, twice as good.", "Paper has a good memory."],
+	"thick": ["It is getting thick...", "I would hold my breath, if I were you.", "The paper is thinking about it."],
+	"six": ["Nobody folds seven. Nobody."],
+	"held": ["Flat as a pancake!", "There. Like it was born that way.", "Ha!"],
+	"torn": ["Oh, crumbs.", "It was only paper.", "That is the trouble with luck. It has edges."],
+	"pity": ["Come here. I will be gentle with the next one."],
+	"mended": ["Lucky you. Somebody brought tape."],
+	"keep": ["Sensible. Dull, but sensible.", "A bird in the hand.", "Quit while you are a head. I did."],
+	"seven": ["...I stand corrected."],
+}
+
+
+static func talk(what: String, rng: RandomNumberGenerator = null) -> String:
+	var l: Array = TALK.get(what, [""])
+	return l[(rng.randi() if rng else randi()) % l.size()]

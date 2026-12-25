@@ -13,6 +13,7 @@ var intro: Intro
 var hud: Hud
 var gesture: Help.Gesture
 var landing: Landing
+var postmark: Postmark
 var map: MapScreen
 var shop: Shop
 var ending: Ending
@@ -58,6 +59,9 @@ func _ready() -> void:
 	front.add_child(gesture)
 	landing = Landing.new()
 	landing.hud = hud
+	postmark = Postmark.new()
+	postmark.play = play
+	front.add_child(postmark)
 	front.add_child(landing)
 	intro = Intro.new()
 	intro.play = play
@@ -339,6 +343,10 @@ func _on_happened(e: Dictionary) -> void:
 	hud.on_event(e)
 	rules.on_event(e)
 	match e.kind:
+		&"gate":
+			var n: int = int(Game.d.throws[play.world]) + 1
+			postmark.word = "Delivered" if play.world != 6 else "Onwards"
+			postmark.come(String(Worlds.get_def(play.world).name), "%s m in %d %s" % [Ui.num(int(play.gen.length)), n, "throw" if n == 1 else "throws"])
 		&"power":
 			_explain("pw_" + String(e.what), func() -> Dictionary: return Help.for_power(String(e.what)))
 		&"place":

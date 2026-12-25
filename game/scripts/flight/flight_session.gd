@@ -8,6 +8,8 @@ extends RefCounted
 enum Phase { READY, AIR, GROUND, DONE }
 
 const STEP := FlightModel.STEP
+const TRAIN := 13.0                ## full speed of the tape train
+const TRAIN_PULL := 1.6            ## seconds it takes to pull away
 
 class Wave:
 	var x: float
@@ -53,6 +55,9 @@ var loops := 0
 var surf_time := 0.0
 var skim_time := 0.0
 var stalls := 0
+var flock := 0                 ## wild cranes following us
+var snaps := 0                 ## times through the Snapper's open mouth
+var _staked := 0               ## coins that have been through it already
 
 # running effects, seconds left
 var t_puff := 0.0
@@ -114,6 +119,10 @@ func _init(level: LevelGen, plane: PlaneStats) -> void:
 ## Put the plane in the hand at x.
 func ready_at(x: float) -> void:
 	x0 = x
+	m.x = x
+	m.y = gen.ground(x) + 0.3
+	px = m.x
+	py = m.y
 	phase = Phase.READY
 	gen.ensure(x + 700.0)
 
@@ -135,6 +144,9 @@ func launch(y: float, spd: float, angle: float, is_crisp := false) -> void:
 	py = m.y
 	pth = m.theta
 	_mark_ink()
+	if stats.tailwind and dir > 0.0:
+		t_push = 1.5
+		_push_a = 6.0
 	emit(&"launch", {"speed": spd, "angle": rad_to_deg(a), "crisp": is_crisp, "left": dir < 0.0})
 
 
@@ -499,6 +511,11 @@ func _move_waves(dt: float, x: float, y: float) -> void:
 
 # --- Ground -----------------------------------------------------------------------------------------------
 
+## How far the train has come since the doors closed. It pulls away gently, so a letter close behind can still catch it.
+static func train_run(age: float) -> float:
+	return TRAIN * (age - TRAIN_PULL * (1.0 - exp(-age / TRAIN_PULL))) if age > 0.0 else 0.0
+
+
 ## Height of a moving roof under the plane, or -999.
 func _platform(x: float, y: float, _ground: float) -> float:
 	if gen.index != 1:
@@ -506,12 +523,13 @@ func _platform(x: float, y: float, _ground: float) -> float:
 	for s in gen.specials:
 		if s.kind != &"train" or not s.has("t0"):
 			continue
-		var tx: float = s.x + (clock - float(s.t0)) * 13.0
+		var age := clock - float(s.t0)
+		var tx: float = s.x + train_run(age)
 		if tx > float(s.x) + float(s.run) * stats.train_life:
 			continue
 		var top := gen.terrain.height(tx) + float(3.4)
 		if x > tx - 13.0 and x < tx + 9.0 and y > top - 0.5:
-			riding = {"v": 13.0, "s": s}
+			riding = {"v": TRAIN * (1.0 - exp(-age / TRAIN_PULL)), "s": s}
 			return top
 	riding = {}
 	return -999.0
@@ -589,6 +607,9 @@ func _collect(x: float, y: float, dt: float) -> void:
 		elif d2 < it.r * it.r:
 			it.taken = true
 			_take(it, x, y)
+		elif it.kind == &"bird" and d2 < stats.bird_reach * stats.bird_reach:
+			it.gx -= dx * pull * 0.55
+			it.gy -= dy * pull * 0.55
 
 
 func _take_coin(it: LevelGen.Item) -> void:
@@ -599,6 +620,8 @@ func _take_coin(it: LevelGen.Item) -> void:
 	coin_count += 1
 	var mult := minf(stats.streak_cap, 1.0 + stats.streak_gain * streak)
 	if t_double > 0.0:
+		mult *= 2.0
+	if stats.golden:
 		mult *= 2.0
 	if t_tail > 0.0:
 		mult *= 2.0
@@ -650,6 +673,10 @@ func _take(it: LevelGen.Item, x: float, y: float) -> void:
 			var pay := stats.coin_value * 25
 			coins += pay
 			emit(&"parcel", {"x": it.x, "y": it.y, "value": pay})
+			return
+		&"bird":
+			flock += 1
+			emit(&"bird", {"x": it.gx, "y": it.gy, "n": flock})
 			return
 		&"crane":
 			emit(&"golden_crane", {"x": it.x, "y": it.y, "n": it.v})
@@ -773,7 +800,7 @@ func _watch(x: float, y: float, dt: float) -> void:
 						s["done_ride"] = true
 						emit(&"special", {"what": &"whale", "x": s.x, "y": y})
 			&"train":
-				if not s.has("t0") and dx > -52.0 and dx < 20.0:
+				if not s.has("t0") and dx > (-32.0 if stats.train_life <= 1.0 else -16.0) and dx < 20.0:     # with a ticket it waits
 					s["t0"] = clock
 					emit(&"train_go", {"x": s.x})
 			&"torii":
@@ -784,12 +811,45 @@ func _watch(x: float, y: float, dt: float) -> void:
 						emit(&"torii", {"x": s.x, "y": y, "n": _torii})
 						if _torii == 7:
 							emit(&"special", {"what": &"torii", "x": x, "y": y})
+			&"snapper":
+				_snap(s, x, dy)
 			&"clock":
 				if near < 110.0 and not s.done:
 					var sec := fmod(Time.get_unix_time_from_system(), 15.0)
 					if sec < 2.4:
 						s.done = true
 						emit(&"special", {"what": &"clock", "x": s.x, "y": s.y})
+
+
+## A mouth on strings: how far it is open, 0 to 1. phase: every one keeps its own time.
+const BITE := 2.6                  ## seconds from one bite to the next
+
+static func mouth(at: float, phase: float, share: float) -> float:
+	var u := fposmod(at / BITE + phase, 1.0)
+	return smoothstep(0.0, 0.13, u) * (1.0 - smoothstep(share, share + 0.06, u))
+
+
+## Straight through while it is open: what was collected since the last one counts twice. Shut: it keeps half of that.
+func _snap(s: Dictionary, x: float, dy: float) -> void:
+	var was: float = s.get("was", x)
+	s["was"] = x
+	if s.done or dir < 0.0 or was >= float(s.x) or x < float(s.x) or absf(dy) > 3.3 or phase != Phase.AIR:
+		return
+	s.done = true
+	s["bit"] = clock
+	var stake := maxi(coins - _staked, 0)
+	if mouth(clock, s.phase, stats.mouth) > 0.4:
+		snaps += 1
+		var gain := maxi(stake, stats.coin_value * 5)
+		coins += gain
+		emit(&"snap", {"x": s.x, "y": s.y, "ok": true, "value": gain, "n": snaps})
+	else:
+		var loss := stake / 2
+		coins -= loss
+		m.vx = maxf(m.vx * 0.6, 8.0)
+		m.vy *= 0.5
+		emit(&"snap", {"x": s.x, "y": s.y, "ok": false, "value": loss, "n": snaps})
+	_staked = coins
 
 
 ## Golden ink is decided by the coin's place on the page, so buying more ink adds coins, never moves them.

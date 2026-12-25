@@ -18,6 +18,7 @@ const WINDOW := 0.09                     ## seconds of movement that count at th
 
 var mode := Mode.OFF
 var district := ""                 ## part of the city the stage is built from
+var guests: Array[Node] = []                ## things others hang into the street; they outlive it
 var stage: Stage
 var gen: LevelGen
 var session: FlightSession
@@ -59,7 +60,10 @@ var _rest: Dictionary = {}
 var _grab_t := 0.0
 var _lie := 0.0
 var _last_puff := 0.0
-var _gate_t := -1.0
+var _gate_t := -1.0                      ## seconds since the letter flew through the gate, -1 before
+var _gate_p := Vector2.ZERO
+var _gate_v := 0.0
+var _gate_a := 0.0
 var _back := 0.0
 
 
@@ -96,7 +100,7 @@ func open(w: int, x: float) -> void:
 	var part := Looks.district_id(w, x)
 	if w != world or part != district or stage == null:
 		if stage:
-			for n: Node in [plane, trail, fx, items, shadow, guide, backing]:
+			for n: Node in [plane, trail, fx, items, shadow, guide, backing] + guests:
 				if n.get_parent():
 					n.get_parent().remove_child(n)
 			remove_child(stage)
@@ -136,6 +140,8 @@ func place(x: float) -> void:
 	plane.set_glow(0.0)
 	plane.set_flame(false)
 	guide.setup(sweet, session.stats)
+	_finger = -1
+	steer_touch = 0.0
 	held = Vector2(x, gen.ground(x) + 0.30)
 	held_v = Vector2.ZERO
 	held_a = 0.10
@@ -161,36 +167,39 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not input_on:
 		return
-	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+	if e is InputEventScreenTouch:                       # fingers steer by themselves: the other thumb may be on a button
 		touch = true
-	elif e is InputEventMouseMotion and (e as InputEventMouseMotion).device >= 0 and e.relative.length_squared() > 0.0:
-		if e.device != InputEvent.DEVICE_ID_EMULATION:
-			touch = false
+		if e.pressed and mode == Mode.FLIGHT and _finger < 0:
+			_finger = e.index
+			_touch_from = e.position
+		elif not e.pressed and e.index == _finger:
+			_finger = -1
+			steer_touch = 0.0
+		return
+	if e is InputEventScreenDrag:
+		touch = true
+		if mode == Mode.FLIGHT and e.index == _finger:
+			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
+		return
+	if e is InputEventMouseMotion and e.relative.length_squared() > 0.0 and e.device != InputEvent.DEVICE_ID_EMULATION:
+		touch = false
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			if mode == Mode.READY and _over_plane(e.position):
 				grab(e.position)
 				get_viewport().set_input_as_handled()
-			elif mode == Mode.FLIGHT and touch:
-				_touch_from = e.position
-				_touching = true
-		else:
-			_touching = false
-			steer_touch = 0.0
-			if mode == Mode.HELD:
-				_sample(e.position)
-				release()
-				get_viewport().set_input_as_handled()
+		elif mode == Mode.HELD:
+			_sample(e.position)
+			release()
+			get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion:
 		if mode == Mode.HELD:
 			_sample(e.position)
-		elif mode == Mode.FLIGHT and _touching:
-			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
 	elif e.is_action_pressed("kick") and mode == Mode.FLIGHT and not e.is_echo():
 		kick()
 
 var _touch_from := Vector2.ZERO
-var _touching := false
+var _finger := -1                        ## the one that steers
 
 
 func kick() -> void:
@@ -346,13 +355,18 @@ func _process(real_dt: float) -> void:
 		Mode.STILL:
 			session.clock += dt
 			_still_t += dt
-			plane.still(session.m.theta, session.dir < 0.0)
-			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 0.9):
+			if _gate_t < 0.0:
+				plane.still(session.m.theta, session.dir < 0.0)
+			if _gate_t >= 0.0:
+				_victory(dt)
+			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 2.2):
 				var info := _rest
 				_rest = {}
 				rested.emit(info.gate, info)
 	if session:
 		var p := Vector2(session.view_x(), session.view_y()) + _off if mode == Mode.FLIGHT or mode == Mode.STILL else held
+		if mode == Mode.STILL and _gate_t >= 0.0:
+			p = _gate_p
 		plane.position = Vector3(p.x, p.y, 0.0)
 		stage.plane_at = p
 		backing.position = Vector3(p.x, p.y, -1.6 * plane.scale.x)
@@ -371,6 +385,35 @@ func _process(real_dt: float) -> void:
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
 	items.show_view(_cam.x - stage.half_width_at(0.0) - 4.0, _cam.x + stage.half_width_at(0.0) + 4.0, dt)
+
+
+## Through the gate: the letter flies on by itself, does a loop for joy and waits in front of the new district.
+func _victory(dt: float) -> void:
+	_gate_t += dt
+	var g := gen.ground(gen.length) + 13.0
+	var goal := Vector2(gen.length + 30.0, g)
+	const UP := 0.55
+	const ROUND := 1.15
+	if _gate_t < UP:                                     # gather height
+		_gate_a = lerp_angle(_gate_a, 0.5 if _gate_p.y < g - 2.0 else 0.0, 1.0 - exp(-dt * 7.0))
+		_gate_v = lerpf(_gate_v, 26.0, 1.0 - exp(-dt * 4.0))
+	elif _gate_t < UP + ROUND:                           # once around
+		_gate_a += TAU / ROUND * dt
+		_gate_v = lerpf(_gate_v, 22.0 - 7.0 * sin(_gate_a), 1.0 - exp(-dt * 8.0))
+	else:                                                # and hang on the breeze
+		var d := goal + Vector2(0, 0.5 * sin(Stage.now * 1.9)) - _gate_p
+		var want := clampf(d.angle(), -0.35, 0.35) if d.x > 1.0 else 0.10 + 0.04 * sin(Stage.now * 1.9)
+		_gate_a = lerp_angle(wrapf(_gate_a, -PI, PI), want, 1.0 - exp(-dt * 4.0))
+		_gate_v = lerpf(_gate_v, clampf(d.length() * 1.6, 0.0, 24.0), 1.0 - exp(-dt * 4.0))
+		if d.x < 4.0:
+			_gate_p = _gate_p.lerp(goal + Vector2(0, 0.5 * sin(Stage.now * 1.9)), 1.0 - exp(-dt * 1.6))
+	_gate_p += Vector2.from_angle(_gate_a) * _gate_v * dt * (1.0 if _gate_t < UP + ROUND or goal.x - _gate_p.x > 4.0 else 0.0)
+	_gate_p.y = maxf(_gate_p.y, gen.ground(gen.length) + 2.0)
+	plane.fly(_gate_a, 0.0, 0.0, 0.0, 1.0, dt)
+	if fx.r(0, 1) < dt * 16.0:
+		fx.put(Fx.STAR, Vector3(_gate_p.x, _gate_p.y, 0.1) - Vector3(cos(_gate_a), sin(_gate_a), 0) * 1.2, fx.dir() * 1.5, fx.r(0.2, 0.45), fx.r(0.5, 1.0), Color("ffe08a"), 1.0, 2.0, 1.0, fx.r(-4, 4))
+	if floori(_gate_t / 0.42) != floori((_gate_t - dt) / 0.42) and _gate_t < 3.2:
+		fx.confetti(Vector3(gen.length + fx.r(-12.0, 62.0), g + fx.r(4.0, 22.0), fx.r(-6.0, 1.5)), 34, 17.0)
 
 
 func _hold(dt: float) -> void:
@@ -585,6 +628,9 @@ func _react(e: Dictionary) -> void:
 				_slow = 0.2
 				Audio.sfx("gate")
 				_gate_t = 0.0
+				_gate_p = Vector2(session.view_x(), session.view_y())
+				_gate_v = clampf(session.m.speed(), 15.0, 34.0)
+				_gate_a = clampf(session.m.path_angle(), -0.6, 1.0)
 			else:
 				Audio.sfx("rest", 0.5)
 	marks.react(e)
@@ -655,6 +701,9 @@ func _wish() -> Vector4:
 	if focus != null:
 		return focus
 	var vh := 2.0 * Stage.HALF
+	if mode == Mode.STILL and _gate_t >= 0.0:                # the whole gate, with the letter in front of it
+		var d := _aspect_dist(112.0, 74.0)
+		return Vector4(gen.length + 26.0, gen.ground(gen.length) + d * vh * 0.385, d, 0.02)
 	if mode == Mode.FLIGHT or mode == Mode.STILL:
 		var s := session
 		var p := Vector2(s.view_x(), s.view_y())

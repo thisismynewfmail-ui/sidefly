@@ -20,6 +20,8 @@ const LIST: Array[Dictionary] = [
 		"text": "Press Space in the air for a kick of speed."},
 	{"id": "clip", "name": "Paperclip Magnet", "world": 1, "max": 6, "base": 620, "growth": 2.05, "ink": "gold",
 		"text": "Coins lean towards you as you pass."},
+	{"id": "bone", "name": "Bone Folder", "world": 1, "max": 4, "base": 1100, "growth": 2.6, "ink": "violet", "met": true,
+		"text": "A proper folding tool for Madame Crease. Her fortunes tear less often."},
 	{"id": "eraser", "name": "Eraser Nose", "world": 1, "max": 3, "base": 1300, "growth": 3.6, "ink": "blue",
 		"text": "Touch the ground and bounce back up instead of landing."},
 
@@ -71,7 +73,7 @@ static func price(id: String, level: int) -> int:
 
 
 ## What the player reads when choosing: the number that changes, worked out from the plane as it would really be.
-static func effect(id: String, level: int, levels := {}) -> String:
+static func effect(id: String, level: int, levels := {}, golden := 0) -> String:
 	var lv := levels.duplicate()
 	lv[id] = level
 	var s := PlaneStats.build(lv)
@@ -83,6 +85,10 @@ static func effect(id: String, level: int, levels := {}) -> String:
 		"wax": return "%d%% friction" % roundi(100.0 * s.friction / 0.36)
 		"band": return "No kicks" if level == 0 else "%d x %d m/s" % [s.kicks, roundi(s.kick_speed)]
 		"clip": return "%.1f m reach" % s.coin_reach
+		"bone":
+			var p := 1.0
+			for i in 4: p *= Fortunes.hold(i, Fortunes.luck(golden, level, 0))
+			return "4 folds: %d%%" % roundi(100.0 * p)
 		"eraser": return "No bounce" if level == 0 else "%d bounce%s" % [s.bounces, "" if s.bounces == 1 else "s"]
 		"press": return "No bonus" if level == 0 else "up to x%.2f" % s.streak_cap
 		"scoop": return "Plain wind" if level == 0 else "+%d%% wind" % roundi(100.0 * (s.wind_gain - 1.0))

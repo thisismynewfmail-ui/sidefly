@@ -308,31 +308,14 @@ class Page extends Control:
 		var wide := w > 980.0
 		var sheet := Rect2(6, 0, w * 0.63 if wide else w - 12.0, h - 14.0 if wide else h * 0.70)
 		Ui.shadow(self, sheet, Vector2(6, 12), 0.4, 0.6)
-		Ui.nine(self, "paper", sheet, Color("fff8ea"), 1.0)
-		var x := sheet.position.x + 46.0
-		var tw := sheet.size.x - 92.0
+		Ui.nine(self, "board", sheet, Color(0.90, 0.88, 0.86), 0.55)
+		var page_ := sheet.grow_individual(-22.0, -20.0, -22.0, -20.0)
+		Scraps.draw(self, page_, 99, 9.0, true)
 		if reply:
-			Ui.write(self, Ui.HAND, Letter.REPLY, Rect2(x, sheet.position.y + 40, tw, h), int(clampf(h * 0.054, 24, 42)), Color("2c4a8a"), HORIZONTAL_ALIGNMENT_LEFT, 1.12)
-		else:
-			var fs := int(clampf(h * 0.044, 20, 34))
-			while fs > 14:
-				var need := 0.0
-				for s: String in Letter.PIECES:
-					need += Ui.lines(Ui.HAND, s, tw, fs).size() * fs * 1.12 + fs * 0.42
-				if need < sheet.size.y - 50.0: break
-				fs -= 1
-			var y := sheet.position.y + 26.0
-			for i in Letter.PIECES.size():
-				var s: String = Letter.PIECES[i]
-				var n := Ui.lines(Ui.HAND, s, tw, fs).size()
-				if Game.d.letters.has(i):
-					Ui.write(self, Ui.HAND, s, Rect2(x, y, tw, 100), fs, Color("274a9e"), HORIZONTAL_ALIGNMENT_LEFT, 1.12)
-				else:
-					var q := Rect2(x - 14, y + 2, minf(Ui.width(Ui.HAND, s, fs), tw) + 28.0, n * fs * 1.12 - 2.0)
-					draw_colored_polygon(Ui.rounded(q, 8), Color(INK, 0.09))
-					Ui.stitches(self, q, 8.0, Color(INK, 0.30), 0.0, 2.0, 9.0, 7.0)
-					Ui.say(self, Ui.TEXT, "lost somewhere in %s" % (String(Worlds.LIST[i / 2].name) if i / 2 <= Game.d.unlocked else "a place you haven't seen"), Vector2(q.position.x + 18, q.get_center().y), int(fs * 0.78), Color(INK, 0.55))
-				y += n * fs * 1.12 + fs * 0.42
+			var u := Ui.pop(clampf(t * 2.2, 0.0, 1.0))
+			draw_set_transform(page_.get_center() + Vector2(0, (1.0 - u) * h * 1.3), -0.02 * u)
+			Scraps.reply(self, Rect2(-page_.size * 0.47, page_.size * 0.94))
+			draw_set_transform(Vector2.ZERO)
 		var cx := sheet.end.x + 40.0 if wide else 20.0
 		var cy := 14.0 if wide else sheet.end.y + 20.0
 		var cw := w - cx - 10.0

@@ -46,8 +46,13 @@ var train_life := 1.0
 var whale_call := false
 var compass := false
 
+var golden := false            ## fortunes: coins count double, a push at the start, cranes come closer
+var tailwind := false
+var bird_reach := 0.0
+var mouth := 0.56              ## the share of the time the Snapper is open
 
-static func build(lv: Dictionary, charms: Array = []) -> PlaneStats:
+
+static func build(lv: Dictionary, charms: Array = [], fortunes: Dictionary = {}) -> PlaneStats:
 	var s := PlaneStats.new()
 	var l := func(id: String) -> int: return int(lv.get(id, 0))
 	s.throw_max = 17.0 + 1.7 * l.call("arm")
@@ -96,6 +101,16 @@ static func build(lv: Dictionary, charms: Array = []) -> PlaneStats:
 			"eraser": s.steady = true
 			"rose": s.streak_time *= 2.0
 			"pebble": s.gravity *= 0.92
+			"whistle": s.bird_reach = 22.0
+			"tooth": s.mouth = 0.76
+	for id: String in fortunes:
+		if int(fortunes[id]) <= 0:
+			continue
+		match id:
+			"golden": s.golden = true
+			"tail": s.tailwind = true
+			"light": s.gravity *= 0.80
+			"guard": s.rescues += 1
 	return s
 
 

@@ -85,7 +85,15 @@ func _set_over(v: bool) -> void:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+	if e is InputEventScreenTouch:
+		if e.index > 0:                      # the first finger arrives as the mouse; this is the other thumb
+			if e.pressed:
+				_held = true
+				push()
+			else:
+				_held = false
+		accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			_held = true
 		elif _held:

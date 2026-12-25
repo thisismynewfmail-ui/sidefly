@@ -70,6 +70,11 @@ func _init(world_index: int) -> void:
 		_place_zones()
 		_place_secrets()
 		_place_specials()
+	_birds.seed = int(world.seed) + 909
+	if not endless:
+		_place_snappers()
+		_next_bird = length - 50.0
+		_flocks(40.0, _next_bird)
 
 
 func ground(x: float) -> float:
@@ -176,6 +181,11 @@ func _swoop() -> void:
 		var kinds := [&"thermal", &"vent", &"jet", &"well"]
 		_zone(kinds[_rng.randi() % kinds.size()], x1 + 10.0)
 
+	if endless:
+		_flocks(x0, x1)
+		if x1 > _next_snap:
+			_next_snap = x1 + _birds.randf_range(750.0, 1100.0)
+			_snapper(x1 + 20.0)
 	_x = x1
 	_high = high
 	_n += 1
@@ -272,6 +282,53 @@ func _zone(kind: StringName, x: float, w := 0.0, h := 0.0, r: RandomNumberGenera
 			z.s = 24.0
 			z.y = r.randf_range(24.0, 40.0)
 	zones.append(z)
+
+
+# --- Cranes and other wildlife -----------------------------------------------------------------------------
+
+const BIRD_GAP: Array[float] = [74.0, 125.0, 185.0, 260.0, 340.0, 420.0, 420.0]
+const FIRST_BIRDS := [[52.0, 2.4], [108.0, 4.2], [172.0, 2.0], [236.0, 6.0]]      ## the first throws come by here
+var _birds := RandomNumberGenerator.new()
+var _next_bird := 0.0
+var _next_snap := 300.0
+
+
+## Wild cranes, alone or in twos and threes. They have their own dice, so the coins stay where they are.
+func _flocks(from: float, to: float) -> void:
+	var gap := BIRD_GAP[mini(index, 6)]
+	var x := from
+	if index == 0:
+		for b: Array in FIRST_BIRDS:
+			_add(&"bird", b[0], ground(b[0]) + float(b[1]), 2.1)
+		x = 236.0
+	while true:
+		x += gap * _birds.randf_range(0.6, 1.4)
+		if x >= to:
+			break
+		var roll := _birds.randf()
+		var h := _birds.randf_range(1.7, 3.0) if roll < 0.35 else (_birds.randf_range(4.5, 9.0) if roll < 0.80 else _birds.randf_range(11.0, 18.0))
+		var n := 1 if _birds.randf() < 0.72 else (2 if _birds.randf() < 0.7 else 3)
+		for i in n:
+			_add(&"bird", x + i * 3.4, ground(x + i * 3.4) + h + (1.1 if i == 1 else 0.0), 2.1)
+
+
+## The Snapper hangs beside the route now and then, well away from everything else that wants to be looked at.
+func _place_snappers() -> void:
+	if index == 0:
+		return
+	var x := 330.0 + 90.0 * index
+	while x < length - 200.0:
+		var at := x
+		for s in specials:
+			if absf(float(s.x) - at) < 95.0 or (s.has("run") and at > float(s.x) and at < float(s.x) + float(s.run) + 60.0):
+				at = float(s.x) + float(s.get("run", 0.0)) + 120.0
+		if at < length - 150.0:
+			_snapper(at)
+		x = maxf(x, at) + _birds.randf_range(720.0, 1080.0)
+
+
+func _snapper(x: float) -> void:
+	specials.append({"kind": &"snapper", "x": x, "y": ground(x) + _birds.randf_range(8.0, 13.5), "done": false, "phase": _birds.randf()})
 
 
 # --- Secrets --------------------------------------------------------------------------------------------

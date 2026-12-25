@@ -34,7 +34,9 @@ func _ready() -> void:
 		_pool.append(p)
 	var f := "res://assets/audio/tempo.json"
 	if FileAccess.file_exists(f):
-		tempo = JSON.parse_string(FileAccess.get_file_as_string(f))
+		var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(f))
+		if j is Dictionary:
+			tempo = j
 	Game.settings_changed.connect(_settings)
 	_settings()
 

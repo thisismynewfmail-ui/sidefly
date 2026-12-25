@@ -19,6 +19,8 @@ func _initialize() -> void:
 		else: game.d[k] = j[k]
 	for k: String in ["unlocked", "world", "coins", "round", "throws_total"]:
 		game.d[k] = int(game.d[k])
+	for k: String in ["throws", "class", "crossed", "letters", "cranes"]:
+		game.d[k] = (game.d[k] as Array).map(func(v: Variant) -> int: return int(v))
 	game.fresh = game.d.throws_total == 0
 	_runner = (load("res://tests/story_run.gd") as GDScript).new()
 	_runner.run(self, a[0], JSON.parse_string(a[2]))
