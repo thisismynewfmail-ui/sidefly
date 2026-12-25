@@ -18,6 +18,8 @@ var kit: SetKit
 var rigs := {}                             ## name -> definition
 var pools := {}
 var ready_ := false
+var shades: Shades                         ## what they do to the street below them
+var _tubes := {}                           ## body -> the light under its floor
 
 
 ## False while the district's parcel is still on its way.
@@ -64,7 +66,42 @@ func _pool(id: String) -> Pool:
 	return p
 
 
+## They drive on this ground, so they get shadows. Boats and flyers do without.
+func on_ground(t: Terrain) -> void:
+	if t.water:
+		return
+	shades = Shades.new(t)
+	add_child(shades)
+
+
+## Colour and strength of the tube under a floor: everything that glows below the knees.
+func _tube(body: String) -> Color:
+	if not _tubes.has(body):
+		var c := Color(0, 0, 0, 0)
+		var mesh: Mesh = kit.meshes.get(body + "__glow")
+		if mesh:
+			var n := 0
+			var l := INF
+			var r := -INF
+			for i in mesh.get_surface_count():
+				var a := mesh.surface_get_arrays(i)
+				var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var ink: PackedColorArray = a[Mesh.ARRAY_COLOR]
+				for k in at.size():
+					if at[k].y < 0.95 and k < ink.size():
+						c += Color(ink[k].r, ink[k].g, ink[k].b, 0.0)
+						l = minf(l, at[k].x)
+						r = maxf(r, at[k].x)
+						n += 1
+			if n:
+				c = Color(c.r / n, c.g / n, c.b / n, clampf((r - l) / 3.5, 0.0, 1.0))
+		_tubes[body] = c
+	return _tubes[body]
+
+
 func begin() -> void:
+	if shades:
+		shades.begin()
 	for id: String in pools:
 		(pools[id] as Pool).n = 0
 
@@ -98,11 +135,19 @@ func put(id: String, t: Transform3D, seed_ := 0.0, col := Color.WHITE) -> void:
 
 
 ## Everything that belongs to one vehicle.
-func show_rig(r: Rig) -> void:
+func show_rig(r: Rig, up := false) -> void:
 	var d := r.def
 	var body := r.pose()
 	put(d.body, body, r.seed_, r.tint)
 	var wheels: Array = d.wheels
+	if shades and not up:
+		var mid := (float(d.nose) + float(d.tail)) * 0.5
+		var track: Array = d.track
+		var axles: Array = d.axles
+		var z0: float = track[0]
+		var z1: float = track[-1]
+		shades.put(r.x + mid, r.z + (z0 + z1) * 0.5, Vector2((float(d.nose) - float(d.tail)) * 0.5 + 0.7, (z0 - z1) * 0.5 + 1.75),
+			float(axles[0][0]) - mid, float(axles[-1][0]) - mid, float(axles[0][1]) * 0.95, 0.0, _tube(d.body))
 	for i in wheels.size():
 		if wheels[i] == "":
 			continue
@@ -117,6 +162,8 @@ func show_rig(r: Rig) -> void:
 
 
 func flush() -> void:
+	if shades:
+		shades.flush()
 	for id: String in pools:
 		var p: Pool = pools[id]
 		for mm in p.mm:

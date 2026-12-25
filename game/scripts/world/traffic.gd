@@ -63,6 +63,7 @@ func setup(look: Dictionary, t: Terrain, s: int) -> void:
 	if not load_set(String(look.set)):
 		return
 	_smoke = look.get("smoke", _smoke)
+	on_ground(t)
 	for d: Dictionary in look.get("road", []):
 		_lane(d)
 
@@ -262,7 +263,7 @@ func _show(l: Lane, u: Unit, dt: float, street: Callable) -> void:
 			g.settle(at, street)
 			g.v = u.v * l.dir
 		g.ride(dt, at, u.v * l.dir, u.a * l.dir, street)
-		show_rig(g)
+		show_rig(g, l.air or l.water)
 		if g.scrape > 0.03 and fx and fx.r(0, 1) < dt * 30.0:
 			fx.put(Fx.SPARK, Vector3(g.x + g.scrape_at, g.y + g.scrape_at * sin(g.p) + 0.3, l.z + 0.2), Vector3(-l.dir * fx.r(2.0, 7.0), fx.r(1.0, 4.0), fx.r(0.0, 2.0)), fx.r(0.10, 0.22), fx.r(0.25, 0.5), Color("ffc24a"), 1.0, 12.0, 0.6)
 		if l.water and water:

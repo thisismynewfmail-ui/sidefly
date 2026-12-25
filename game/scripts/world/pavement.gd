@@ -14,6 +14,8 @@ class Thing:
 	var p: City.Prop
 	var i := -1                          ## which one of its kind
 	var x := 0.0
+	var z := 0.0
+	var deep := 1.0                      ## half of it
 	var s := 1.0
 	var seed_ := 0.0
 	var kind := 0                        ## 0 a box, 1 a stem, 2 afloat
@@ -53,18 +55,36 @@ func place(key: Vector3i, p: City.Prop, i: int, at: Transform3D, seed_: float) -
 		t.p = p
 		t.x = at.origin.x + (p.x0 + p.w * 0.5) * at.basis.get_scale().x
 		t.s = at.basis.get_scale().x
+		var box := p.mesh.get_aabb()
+		t.z = at.origin.z + (box.position.z + box.size.z * 0.5) * t.s
+		t.deep = box.size.z * 0.5 * t.s
 		t.seed_ = seed_
 		t.high = p.h * t.s
 		t.kind = 1 if is_stem(p.name) else (2 if water else 0)
 		t.loose = LOOSE.any(func(k: String) -> bool: return p.name.contains(k))
 		things[key] = t
+	if p.foot == Vector2.ZERO:
+		p.foot = _foot(p)
 	t.i = i
 	near.append(t)
 
 
-## Everything that is far away by now stands still again.
-func finish() -> void:
+## Everybody has a place: shadows for them all, and what is far away by now stands still again.
+func finish(shades: Shades) -> void:
 	near.sort_custom(func(a: Thing, b: Thing) -> bool: return a.x < b.x)
+	if shades:
+		shades.begin()
+		for t in near:
+			var a := t.p.foot.x * t.s
+			var b := t.p.foot.y * t.s
+			var wide := (b - a) * 0.5
+			var mid := t.x + (a + b) * 0.5 - (t.p.x0 + t.p.w * 0.5) * t.s
+			var foot := minf(0.8, wide * 0.6 + 0.15)
+			shades.put(mid, t.z, Vector2(wide + 1.0, minf(t.deep, 1.6) + 1.35), minf(foot - wide, 0.0), maxf(wide - foot, 0.0), foot)
+			if t.kind == 1 and t.p.w * t.s > 2.0:              # and what its crown keeps from the street behind it
+				var up := t.high * 0.62
+				shades.put(t.x + up * 0.5, t.z - up * 0.62, Vector2(t.p.w * t.s * 0.5 + 0.5, minf(t.deep, 1.5) + 1.2), 0.0, 0.0, 0.0, 0.45)
+		shades.flush()
 	if things.size() > 160:
 		var stay := {}
 		for t in near:
@@ -145,8 +165,6 @@ func step(dt: float) -> void:
 ## A box stands on its base until something lifts it onto an edge. Then it comes back, and every time it lands flat it
 ## loses some of its swing.
 func _box(t: Thing, h: float) -> void:
-	if t.p.foot == Vector2.ZERO:
-		t.p.foot = _foot(t.p)
 	var hold := G * sin(maxf(atan2((t.p.foot.y - t.p.foot.x) * 0.5, t.p.h * 0.5) - absf(t.a), 0.05)) * 0.9
 	if t.y > 0.0 or t.v > 0.0:                         # in the air nothing holds it
 		t.v -= G * 1.6 * h

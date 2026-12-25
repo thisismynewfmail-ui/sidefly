@@ -278,6 +278,7 @@ func make_train(a: Landmarks.Actor) -> Node3D:
 	rails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(rails)
 	fleet.name = "Fleet"
+	fleet.on_ground(t)
 	n.add_child(fleet)
 	var rigs: Array[Rig] = []
 	for id: String in ["loco", "wag_a", "wag_b", "wag_a", "wag_tail"]:
@@ -345,7 +346,7 @@ func play_train(a: Landmarks.Actor, dt: float) -> void:
 		g.ride(dt, x, v * slow, float(s.get("a", 0.0)), road)
 		if i == 0 and v < 0.5:                             # under steam, waiting
 			g.shove(0.045 * sin(Stage.now * 21.0), 0.0)
-		fleet.show_rig(g)
+		fleet.show_rig(g, along > edge - 1.0)                 # what is on its way down leaves no shadow up here
 	fleet.flush()
 	n.set_meta("there", true)
 	# the engine breathes: two puffs for every turn of its driving wheels, deeper uphill

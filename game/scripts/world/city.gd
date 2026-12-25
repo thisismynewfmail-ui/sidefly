@@ -46,6 +46,7 @@ var terrain: Terrain
 var length := 1000.0
 var clear: Array[Vector2] = []       ## stretches of street kept free for set pieces
 
+var _shades: Shades
 var pavement := Pavement.new()       ## pushes and wind for what stands down there
 var kerb := -1e9                     ## what stands on the pavement ends here, or somebody drives into it
 
@@ -57,6 +58,9 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 	terrain = t
 	length = t.length
 	pavement.water = t.water
+	if not t.water:
+		_shades = Shades.new(t, true)
+		add_child(_shades)
 	seed_ = int(Worlds.get_def(world_index).seed)
 	_load_set(look.set, look)
 	for d: Dictionary in look.get("road", []):
@@ -186,7 +190,7 @@ func _fill() -> void:
 			for k: int in l.cache.keys():
 				if k < l.from - 6 or k > l.to + 6:
 					l.cache.erase(k)
-	pavement.finish()
+	pavement.finish(_shades)
 	for k: String in props:
 		var p: Prop = props[k]
 		if traffic.any(func(t: Dictionary) -> bool: return t.prop == k):
