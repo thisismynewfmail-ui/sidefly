@@ -472,9 +472,9 @@ def nv_lamp():
     """A paper lantern on a string. Hangs from its hook."""
     p = Piece(411)
     p.stick((0, 0, -0.30), (0, 0, 0.02), 0.018, SOY, 4, PLASTIC)
-    M.lantern(p, 0, -0.72, 0.36, HOT, 0.0, n=9, pleats=3, glow=2.6, tassel=False)
-    p.tube(0.05, 0.10, "#d9a94c", 6, mat=PLASTIC).move(0, 0, -1.16)
-    p.sheet([(-0.07, -1.55), (0.07, -1.55), (0.035, -1.14), (-0.035, -1.14)], "#d9a94c", t=0.05, mat=KNIT, bevel=0).move(0, -0.02, 0)
+    M.lantern(p, 0, -0.60, 0.36, HOT, 0.0, n=9, pleats=3, glow=2.6, tassel=False)
+    p.tube(0.05, 0.16, "#d9a94c", 6, mat=PLASTIC).move(0, 0, -1.04)
+    p.sheet([(-0.07, -1.43), (0.07, -1.43), (0.035, -1.02), (-0.035, -1.02)], "#d9a94c", t=0.05, mat=KNIT, bevel=0).move(0, -0.02, 0)
     return p
 
 
@@ -663,7 +663,7 @@ def nv_bask_lid():
 def nv_ladle():
     """Hangs from its hook: 1.5 m, and it knows how to swing."""
     p = Piece(456)
-    p.wire([(0.0, 0, 0.0), (0.09, 0, 0.06), (0.10, 0, -0.06), (0.0, 0, -0.16), (0.0, 0, -1.05)], 0.040, CHROME, TIN, k=6)
+    p.wire([(0.0, 0, 0.0), (0.09, 0, 0.06), (0.10, 0, -0.06), (0.0, 0, -0.16), (0.0, 0, -0.94), (0.0, 0.14, -1.13)], 0.040, CHROME, TIN, k=6)
     p.tube(0.055, 0.42, TEA, 7, mat=WOOD).move(0, 0, -0.62)
     M.lathe(p, [(0.0, -1.42), (0.14, -1.40), (0.26, -1.28), (0.30, -1.10), (0.33, -1.09), (0.26, -1.10, "#8a9098"), (0.0, -1.22)], 14, CHROME, TIN).move(0, -0.16, 0)
     return p
@@ -746,11 +746,11 @@ def nv_soup():
 def nv_bigladle():
     """The ladle on its hook. Two metres of it, no brakes of its own."""
     p = Piece(473)
-    p.wire([(0.0, 0, -0.02), (0.16, 0, 0.05), (0.20, 0, -0.12), (0.06, 0, -0.30), (0.0, 0, -0.42), (0.0, 0, -1.70)], 0.070, "#c9cfd6", TIN, k=7)
+    p.wire([(0.0, 0, -0.02), (0.16, 0, 0.05), (0.20, 0, -0.12), (0.06, 0, -0.30), (0.0, 0, -0.42), (0.0, 0, -1.50), (0.0, 0.24, -1.82)], 0.070, "#c9cfd6", TIN, k=6)
     p.tube(0.095, 0.62, TEA, 8, mat=WOOD).move(0, 0, -1.08)
     for z in (-0.98, -0.58):
         p.tube(0.105, 0.05, BRASS, 8, mat=TIN, open_=True).move(0, 0, z)
-    M.lathe(p, [(0.0, -2.36), (0.24, -2.32), (0.44, -2.14), (0.52, -1.84), (0.57, -1.82), (0.57, -1.78), (0.46, -1.80, "#7d838c"), (0.40, -1.96, "#e8590c", PULSE), (0.0, -1.96)], 18, "#c9cfd6", TIN, crease=44).move(0, -0.02, 0)
+    M.lathe(p, [(0.0, -2.36), (0.24, -2.32), (0.44, -2.14), (0.52, -1.84), (0.57, -1.82), (0.57, -1.78), (0.46, -1.80, "#7d838c"), (0.40, -1.96, "#e8590c", PULSE), (0.0, -1.96)], 18, "#c9cfd6", TIN, crease=44).move(0, -0.30, 0)
     return p
 
 
@@ -920,7 +920,7 @@ def nv_fried():
 def nv_teabag():
     """Ballast. Darjeeling, first flush. Hangs from the edge of the basket."""
     p = Piece(487)
-    p.stick((0, 0, -0.62), (0, 0, 0), 0.018, MILK, 4, KNIT)
+    p.stick((0, 0, -0.74), (0, 0, 0), 0.018, MILK, 4, KNIT)
     pillow(p, soften([(-0.30, -1.36), (0.30, -1.36), (0.30, -0.78), (0.16, -0.62), (-0.16, -0.62), (-0.30, -0.78)], 0.05, 1), "#e6d2ac", 0.24, 0.12, 2, PAPER)
     p.decal([(-0.22, -1.28), (0.22, -1.28), (0.22, -0.98), (-0.22, -1.04)], "#8a5a34", CORK, y=-0.012)
     return p
@@ -960,8 +960,8 @@ def nv_gondola():
     face(p, 0.38, 0.0, 0.0, "#2f7bff", size=0.42, look=-0.1, n=11)
     p.move(0.42, -0.34, 1.20)
     p.group(m).move(0, 0, top - 0.90)
-    for x, y in ((-0.98, -0.2), (0.98, -0.2), (-0.7, 0.5), (0.7, 0.5)):
-        p.stick((x, y, top), (x * 0.62, y * 0.6, 0.0), 0.025, SOY, 4, KNIT)
+    for x, y, u, v in ((-0.98, -0.2, -1.22, -0.28), (0.98, -0.2, 1.22, -0.28), (-0.82, 0.55, -1.02, 0.62), (0.82, 0.55, 1.02, 0.62)):
+        p.stick((x, y, top - 0.06), (u, v, 0.02), 0.025, SOY, 4, KNIT)
     return p
 
 
@@ -1084,7 +1084,7 @@ def nv_bus():
     # the bridge: a tuna tin on four legs, the number on top
     bx = 4.05
     for x, y in ((bx - 0.82, 0.28), (bx + 0.92, 0.45), (bx - 0.82, 2.45), (bx + 0.92, 2.3)):
-        p.stick((x, y, 3.8), (x - 0.06, y + (0.12 if y < 1 else -0.12), 5.42), 0.055, CHROME, 6, TIN)
+        p.stick((x + 0.03, y, 2.9), (x - 0.06, y + (0.12 if y < 1 else -0.12), 5.42), 0.055, CHROME, 6, TIN)
     M.lathe(p, [(1.20, 0.0), (1.30, 0.02), (1.30, 0.09), (1.22, 0.12, COBALT, PAPER), (1.22, 0.36), (1.30, 0.39), (1.30, 0.46), (1.14, 0.44), (0.0, 0.44)], 22, "#c3cad3", TIN, crease=44).size(1.0, 0.98, 1).move(bx, 1.42, 5.38)
     m = p.mark()
     p.sheet(rrect(1.86, 0.60, 0.12, 0, 0, n=3), "#1a1c28", t=0.14, mat=PLASTIC, bevel=0.03)
@@ -1093,7 +1093,7 @@ def nv_bus():
     for x in (bx - 0.6, bx + 0.6):
         p.stick((x, 0.65, 5.80), (x, 0.65, 6.0), 0.04, TIND, 5, TIN)
     p.wire([(rx + 0.2, 0.75, rz + 0.86), (rx + 0.75, 0.75, 5.62), (bx - 1.0, 0.75, 5.62)], 0.042, CHROME, TIN, k=6)
-    p.stick((1.95, 0.75, 3.7), (1.95, 0.75, 5.62), 0.042, CHROME, 6, TIN)
+    p.stick((1.95, 0.75, 2.9), (1.95, 0.75, 5.62), 0.042, CHROME, 6, TIN)
     # nose and tail
     steering(p, 4.72, 4.36, 1, 0.95)
     headlamp(p, 5.50, 1.92, 0.33, 1, 0.48, long=10.5)
@@ -1101,7 +1101,7 @@ def nv_bus():
     bumper(p, 5.72, 1.00, 2.3, 0.16, y=0.25)
     bumper(p, -5.66, 1.00, 2.3, 0.14, y=0.25, s=-1)
     taillamp(p, -5.40, 1.66, 0.16, 0.46, 0.48)
-    p.wire([(5.05, 0.32, 3.85), (5.42, 0.10, 4.05), (5.62, 0.02, 4.35)], 0.035, CHROME, TIN, k=5)
+    p.wire([(5.05, 0.32, 3.80), (5.42, 0.10, 4.05), (5.63, 0.03, 4.46)], 0.035, CHROME, TIN, k=5)
     p.ball(0.23, CHROME, 10, 5, TIN, squash=0.32).turn(68, "Y").move(5.66, 0.02, 4.58)
     for i in range(4):
         p.box(0.08, 1.15, 0.09, CHROME, mat=TIN, bottom=True).move(5.48, 1.42, 1.36 + 0.18 * i)
@@ -1134,7 +1134,7 @@ def nv_steamer():
     sx, sy = -1.62, 1.46
     M.lathe(p, [(1.30, 2.42), (1.34, 2.50), (1.10, 2.56), (0, 2.56)], 20, "#2c2a33", TIN, 174, 366).move(sx, sy, 0)
     p.neon([(sx + math.cos(math.radians(a)) * 1.16, sy + math.sin(math.radians(a)) * 1.16, 2.63) for a in range(188, 355, 12)], "#4fb6ff", r=0.055, glow=6)
-    M.lathe(p, [(0.0, 2.72), (1.30, 2.72), (1.46, 2.80), (1.52, 3.10), (1.60, 3.12), (1.60, 3.20), (1.44, 3.20), (1.40, 3.05), (0, 3.05)], 24, "#b9bfc8", TIN, 174, 366, crease=44).move(sx, sy, 0)
+    M.lathe(p, [(0.0, 2.72), (1.30, 2.72), (1.46, 2.80), (1.52, 3.10), (1.60, 3.12), (1.60, 3.20), (1.44, 3.20), (1.40, 3.05), (0, 3.05)], 21, "#b9bfc8", TIN, 174, 366, crease=44).move(sx, sy, 0)
     for s in (-1, 1):
         p.wire([(sx + s * 1.50, sy - 0.62, 3.00), (sx + s * 1.80, sy - 0.66, 3.02), (sx + s * 1.80, sy - 0.20, 3.02), (sx + s * 1.52, sy - 0.16, 3.00)], 0.055, CHROME, TIN, k=6)
     # stakes and a rope, for the look of it
@@ -1169,7 +1169,7 @@ def nv_steamer():
     bumper(p, -4.10, 1.16, 2.3, 0.13, y=0.25, s=-1)
     taillamp(p, -4.05, 1.62, 0.14, 0.42, 0.42)
     pipe(p, [(1.06, 1.20), (1.12, 1.40), (1.12, 4.55)], 0.085, y=0.24)
-    p.wire([(-3.80, 0.12, 3.75), (-4.18, 0.10, 3.82), (-4.24, 0.10, 3.70)], 0.035, CHROME, TIN, k=5)
+    p.wire([(-3.80, 0.28, 3.75), (-3.90, 0.12, 3.77), (-4.18, 0.10, 3.82), (-4.24, 0.10, 3.70)], 0.035, CHROME, TIN, k=5)
     p.neon([(-3.95, 1.98), (1.10, 1.98)], MINT, r=0.040, y=0.0, glow=6)
     underglow(p, -1.2, 1.2, MINT, 0.92, 0.45, 0.055)
     return p
@@ -1225,10 +1225,12 @@ def nv_teapot():
     p.sheet(rrect(1.90, 0.26, 0.12, 0, 0.66, n=3), BAMB, t=0.62, mat=WOOD, bevel=0.05).move(0, -0.14, 0)
     p.stick((2.52, 0.06, 1.66), (2.70, 0.06, 1.98), 0.06, CHROME, 7, TIN)
     headlamp(p, 2.86, 2.06, 0.31, 1, -0.24, long=9.5)
-    p.stick((2.52, 2.74, 1.66), (2.70, 2.74, 1.98), 0.06, CHROME, 7, TIN)
+    p.stick((1.95, 1.80, 1.46), (2.72, 2.70, 1.98), 0.06, CHROME, 6, TIN)
     lens(p, 2.88, 2.06, 0.29, 1, 2.74)
     bumper(p, 3.24, 0.86, 2.2, 0.13, y=0.3)
     bumper(p, -3.20, 0.86, 2.2, 0.12, y=0.3, s=-1)
+    for s in (-1, 1):
+        p.box(1.30, 0.20, 0.10, TIND, mat=TIN, bottom=True).move(s * 2.24, 0.88, 0.81)
     taillamp(p, -2.98, 1.34, 0.12, 0.34, -0.06)
     return p
 
@@ -1251,7 +1253,7 @@ def nv_tanker():
     pierce(p, circle(0.77, 12, gx, gz), 1.3)
     port(p, gx, gz, 0.70, -0.06, BRASS, 0.13, deep=0.52)
     p.sheet(circle(0.76, 18, gx, gz), "#24100c", t=0, mat=PLASTIC).move(0, 0.58, 0)
-    p.neon(circle(0.93, 24, gx, gz), AMB, r=0.038, y=-0.10, closed=True, glow=6)
+    p.neon(circle(0.865, 18, gx, gz), AMB, r=0.040, y=-0.09, closed=True, glow=6)
     bent_print(p, "soup", 0.52, yc, zc + 0.02, 1.40, 2.10, 8, on="#f6ecd6")
     p.sheet(rrect(0.56, 0.66, 0.08, 3.93, 2.60, n=2), MILK, t=0, mat=PAPER).move(0, -0.015, 0)
     p.printed("this_way_up", 3.93, 2.93, 0.54, -0.035, -90, MILK)
@@ -1259,8 +1261,9 @@ def nv_tanker():
     p.box(0.10, 0.34, 0.34, "#c3cad3", mat=TIN).move(5.10, yc - 0.18, zc + 0.02)
     # on top: a hatch, a rail, a whistle
     M.lathe(p, [(0.48, 0.0), (0.52, 0.10), (0.44, 0.22), (0.36, 0.26), (0.0, 0.34)], 16, "#c3cad3", TIN).move(0.10, yc, 4.24)
-    p.wire([(0.10 + math.cos(q) * 0.24, yc + math.sin(q) * 0.24, 4.72) for q in [math.tau * i / 12 for i in range(12)]], 0.035, LACQ, PLASTIC, closed=True, k=5)
+    p.wire([(0.10 + math.cos(q) * 0.24, yc + math.sin(q) * 0.24, 4.72) for q in [math.tau * i / 10 for i in range(10)]], 0.035, LACQ, PLASTIC, closed=True, k=4)
     p.stick((0.10, yc, 4.5), (0.10, yc, 4.74), 0.045, TIND, 6, TIN)
+    p.stick((-0.14, yc, 4.72), (0.34, yc, 4.72), 0.022, LACQ, 4, PLASTIC)
     M.lathe(p, [(0.17, 0.0), (0.17, 0.52), (0.26, 0.58), (0.26, 0.64), (0.10, 0.78), (0, 0.80)], 12, BRASS, TIN, crease=40).move(1.32, 1.2, 4.22)
     p.wire([(-0.85, 0.80, 4.16), (-0.80, 0.80, 4.62), (3.55, 0.80, 4.62), (3.62, 0.80, 4.16)], 0.040, CHROME, TIN, k=6)
     for x in (0.62, 2.10):
@@ -1274,8 +1277,8 @@ def nv_tanker():
     for i in range(3):
         M.bowl(p, -1.08, 0.38, 1.12 + i * 0.13, 0.34, (MILK, "#2fb5a5", MILK)[i], SOY, 8)
     for q in (0.0, 0.10):
-        p.wire([(-0.30 + math.cos(a) * 0.27, 0.10 + q, 1.42 + math.sin(a) * 0.27) for a in [math.tau * i / 12 for i in range(12)]], 0.055, LACQ, PLASTIC, closed=True, k=5)
-    p.wire([(0.55, 0.62, 1.58), (0.55, 0.20, 1.52), (0.55, 0.06, 1.42), (0.55, 0.05, 1.24)], 0.065, BRASS, TIN, k=7)
+        p.wire([(-0.30 + math.cos(a) * 0.27, 0.10 + q, 1.42 + math.sin(a) * 0.27) for a in [math.tau * i / 10 for i in range(10)]], 0.055, LACQ, PLASTIC, closed=True, k=5)
+    p.wire([(0.55, 0.82, 1.80), (0.55, 0.62, 1.58), (0.55, 0.20, 1.52), (0.55, 0.06, 1.42), (0.55, 0.05, 1.24)], 0.065, BRASS, TIN, k=6)
     p.stick((0.40, 0.16, 1.64), (0.70, 0.16, 1.64), 0.04, BRASS, 6, TIN)
     # the cab
     cx = -3.60
@@ -1290,8 +1293,6 @@ def nv_tanker():
     steering(p, -4.36, 2.44, -1, 1.05)
     well(p, ax[:1], 1.12, r, 0.92, 0.9)
     limb(p, [(-2.36, yc, 3.52, 0.12), (-1.98, yc, 3.52, 0.14), (-1.72, yc, 3.16, 0.15), (-1.76, yc, 2.62, 0.14), (-2.34, yc, 2.28, 0.12)], lambda t, b: (MILK, PLASTIC), 7, 3)
-    for x, z, q in ((-2.60, 2.02, 0.13), (-4.30, 3.76, 0.08), (-2.70, 3.78, 0.05)):       # it has been dropped
-        p.sheet(smooth([(x + math.cos(i * 1.047) * q * r_, z + math.sin(i * 1.047) * q * 0.7 * r_) for i, r_ in enumerate((1.0, 0.55, 1.1, 0.7, 1.2, 0.6))], 1), "#39425f", t=0, mat=TIN).move(0, on(x, 0.015), 0)
     # bonnet: a small tin, a grater for a grille
     M.lathe(p, [(0.0, -0.78), (0.52, -0.78), (0.60, -0.84), (0.70, -0.80), (0.70, -0.70), (0.64, -0.64, COBALT, PAPER), (0.64, 0.0)], 22, "#c3cad3", TIN, crease=44).turn(90, "Y").move(-4.62, yc, 1.78)
     m = p.mark()
@@ -1307,6 +1308,7 @@ def nv_tanker():
     bumper(p, -5.52, 0.96, 2.2, 0.15, y=0.3, s=-1)
     bumper(p, 5.34, 1.06, 2.2, 0.13, y=0.3)
     taillamp(p, 5.32, 1.44, 0.15, 0.42, 0.42)
+    p.box(0.36, 0.14, 0.16, TIND, mat=TIN, bottom=True).move(5.22, 0.50, 1.27)
     underglow(p, -2.2, 0.75, AMB, 0.82, 0.45, 0.055)
     return p
 
@@ -1365,6 +1367,8 @@ def nv_scooter():
     p.stick((1.96, yc - 0.40, 1.94), (1.98, yc - 0.34, 1.74), 0.032, CHROME, 5, TIN)
     p.box(1.15, 0.80, 0.05, CHROME, mat=TIN).move(1.52, yc, 1.94)
     taillamp(p, 2.44, 2.02, 0.09, 0.18, yc - 0.40, glow=0.8)
+    p.stick((2.36, yc - 0.27, 1.95), (2.44, yc - 0.36, 2.04), 0.035, CHROME, 4, TIN)
+    p.stick((-1.38, yc, 1.78), (-1.36, 0.34, 1.80), 0.050, CHROME, 5, TIN)                 # what the spring pushes against
     p.neon([(-0.74, 0.90), (0.62, 0.80)], MINT, r=0.050, y=yc - 0.34, glow=7)
     return p
 
@@ -1424,8 +1428,8 @@ def nv_wok():
     for x in (wx - 1.62, wx + 1.62):
         rivets(p, [(x, 1.9)], 0.55, 0.09)
     # the wok
-    M.lathe(p, [(0.0, 2.52), (0.50, 2.56), (0.92, 2.86), (1.22, 3.36), (1.33, 3.64), (1.42, 3.66, "#8a8894", TIN), (1.44, 3.74, "#8a8894", TIN), (1.36, 3.78), (1.26, 3.54), (1.10, 3.30)], 26, IRON2, TIN, crease=44).size(1.66, 1, 1).move(wx, yc, 0)
-    p.ball(1.0, "#ffe7a6", 14, 4, BUBBLE, z1=0.5, squash=0.34, scale=1.6).size(1.95, 1.16, 1).move(wx, yc, 3.48)
+    M.lathe(p, [(0.0, 2.52), (0.50, 2.56), (0.92, 2.86), (1.22, 3.36), (1.33, 3.64), (1.42, 3.66, "#8a8894", TIN), (1.44, 3.74, "#8a8894", TIN), (1.36, 3.78), (1.26, 3.54), (1.10, 3.30)], 24, IRON2, TIN, crease=44).size(1.66, 1, 1).move(wx, yc, 0)
+    p.ball(1.0, "#ffe7a6", 14, 4, BUBBLE, z1=0.5, squash=0.34, scale=1.6).size(2.10, 1.27, 1).move(wx, yc, 3.46)
     for i in range(8):
         a = i * 2.4
         q = 0.35 + 0.072 * i
@@ -1436,12 +1440,16 @@ def nv_wok():
     # the lid, held high by four chopsticks
     for x, y in ((-1.36, 0.28), (2.72, 0.28), (-1.20, 2.50), (2.62, 2.50)):
         M.chop(p, (x, y, 1.36), (x + 0.05, y, 5.42), 0.070, 0.090, BAMB, (LACQ if y < 1 else JADE), 6, tip_at=0.90)
-    M.lathe(p, [(1.30, 5.30), (1.45, 5.28), (1.48, 5.36), (1.36, 5.50), (1.12, 5.84), (0.72, 6.10), (0.24, 6.22), (0, 6.23)], 24, "#d3d8de", TIN, crease=44).size(1.70, 1, 1).move(wx, yc, 0)
-    M.lathe(p, [(0.0, 5.50), (1.38, 5.34)], 16, "#4a4854", TIN).size(1.70, 1, 1).move(wx, yc, 0)
+    for x in (-1.31, 2.73):                                                # on these it lies
+        p.stick((x, 0.20, 5.31), (x, 2.58, 5.31), 0.060, BAMB, 5, WOOD)
+    M.lathe(p, [(1.30, 5.30), (1.45, 5.28), (1.48, 5.36), (1.36, 5.50), (1.12, 5.84), (0.72, 6.10), (0.24, 6.22), (0, 6.23)], 22, "#d3d8de", TIN, crease=44).size(1.70, 1, 1).move(wx, yc, 0)
+    M.lathe(p, [(0.0, 5.50), (1.38, 5.34)], 14, "#4a4854", TIN).size(1.70, 1, 1).move(wx, yc, 0)
     M.lathe(p, [(0.10, 6.20), (0.10, 6.34), (0.26, 6.40), (0.28, 6.56), (0.16, 6.66), (0, 6.68)], 12, TEA, WOOD).move(wx, yc, 0)
     p.wire([(-1.60, 0.02, 5.16), (3.02, 0.02, 5.16)], 0.036, CHROME, TIN, k=5)
     for x in (-1.36, 2.72):
         p.stick((x, 0.02, 5.16), (x, 0.30, 5.24), 0.032, CHROME, 5, TIN)
+    for x, y in ((-0.36, -0.18), (1.86, 0.18)):
+        p.stick((x, 0.02, 5.16), (x, y, 5.155), 0.026, CHROME, 4, TIN)
     # where the cook stands; under him what he cooks with
     p.box(1.62, 2.1, 0.14, BAMB, mat=WOOD, bottom=True).move(3.92, 1.50, 2.72)
     for x, y in ((3.20, 0.52), (4.64, 0.52), (3.20, 2.45), (4.64, 2.45)):
@@ -1454,6 +1462,8 @@ def nv_wok():
     fender(p, ax[0], r, 1.10, 2, 178, 0.72, MILK, 0.10, -0.24)
     fender(p, ax[1], r, 1.06, 4, 176, 0.72, MILK, 0.10, -0.24)
     bumper(p, -5.12, 0.98, 2.2, 0.15, y=0.3, s=-1)
+    for y in (0.72, 2.16):
+        p.box(0.98, 0.20, 0.15, TIND, mat=TIN, bottom=True).move(-4.60, y, 1.05)
     bumper(p, 4.78, 1.06, 2.2, 0.13, y=0.3)
     taillamp(p, 4.72, 1.42, 0.14, 0.40, 0.44)
     p.neon([(-1.55, 1.16), (1.70, 1.16)], AMB, r=0.045, y=0.36, glow=6)
@@ -1504,10 +1514,10 @@ def nv_balloon():
     for s in (-1, 1):
         for y in (-0.35, 0.35):
             p.stick((s * 1.28, yc + y, 1.28), (s * 0.98, yc + y * 0.8, 1.72), 0.025, SOY, 4, KNIT)
-        p.stick((s * 0.55, yc, 0.52), (s * 1.18, yc, 1.28), 0.022, SOY, 4, KNIT)
+        p.stick((s * 0.55, yc, 0.52), (s * 1.31, yc, 1.28), 0.022, SOY, 4, KNIT)
     M.lathe(p, [(0.16, 0.44), (0.24, 0.50), (0.24, 0.62), (0.14, 0.66), (0, 0.62)], 10, BRASS, TIN).move(0, yc, 0)
     p.stick((-0.58, yc, 0.54), (0.58, yc, 0.54), 0.035, BRASS, 5, TIN)
-    M.lathe(p, [(0.20, 5.22), (0.10, 5.44), (0.22, 5.52), (0.22, 5.60), (0, 5.64)], 10, LACQ, PLASTIC).move(0, yc, 0)
+    M.lathe(p, [(0.54, 5.38, SOY, PLASTIC), (0.20, 5.46, SOY, PLASTIC), (0.09, 5.52), (0.18, 5.60), (0.18, 5.68), (0, 5.72)], 12, LACQ, PLASTIC).size(1.42, 1, 1).move(0, yc, 0)
     p.printed("poster_moon", 0.0, 3.30, 1.50, -0.02, -4, "#1f7a52")
     return p
 
@@ -1614,9 +1624,9 @@ def nv_poles():
 def _lant(seed, col):
     """A lantern on its string, for the wires over the pavement. Origin: the hook."""
     p = Piece(seed)
-    p.stick((0, 0, -0.34), (0, 0, 0.0), 0.022, SOY, 4, PLASTIC)
+    p.stick((0, 0, -0.42), (0, 0, 0.0), 0.022, SOY, 4, PLASTIC)
     M.lantern(p, 0, -0.96, 0.62, col, 0.0, n=9, pleats=3, glow=2.7, tassel=False)
-    p._quad((-0.05, 0, -1.98), (0.10, 0, 0), (0, 0, 0.42), "#d9a94c", KNIT, 1.5)
+    p._quad((-0.05, 0, -1.98), (0.10, 0, 0), (0, 0, 0.48), "#d9a94c", KNIT, 1.5)
     return p
 
 
@@ -1656,7 +1666,7 @@ RIGS = {
                    parts=[("nv_fork", (0, 1.2, 0), "rod", dict(rr=0.0, axle=1)), ("nv_coil", (1.90, 0.72, 1.86), "coil", dict(axle=1, long=1.0)),
                           ("nv_topping", (-1.52, 1.0, 4.02), "bob", dict(hz=1.25, damp=0.10, far=0.16, lean=0.7)),
                           ("nv_chili", (0.50, 1.15, 2.06), "bob", dict(hz=2.3, damp=0.16, far=0.13, lean=0.9, nod=0.05)),
-                          ("nv_lamp", (2.45, 0.62, 4.50), "hang", dict(len=0.8, damp=0.9)), ("nv_lamp", (-3.27, 0.46, 4.72), "hang", dict(len=0.95, damp=0.8)),
+                          ("nv_lamp", (2.45, 0.62, 4.37), "hang", dict(len=0.8, damp=0.9)), ("nv_lamp", (-3.27, 0.46, 4.72), "hang", dict(len=0.95, damp=0.8)),
                           ("nv_brake", (-3.00, 0.30, 1.42), "brake")]),
     "bus": dict(body="nv_bus", nose=5.88, tail=-5.80, high=5.85, axles=[(-3.85, 0.92), (-1.95, 0.92), (3.80, 0.92)], wheels="nv_w_lid", track=(0.12, 2.35),
                 hz=1.20, damp=0.20, cg=3.6, pull=2.6, top=0.92, hop=0.03, belly=0.70, belly_nose=0.78, belly_tail=0.78, puff=(-5.7, 0.6, 0.80), smoke="#d8d2dc",
@@ -1678,7 +1688,7 @@ RIGS = {
                    parts=[("nv_egg", (0.50, 1.08, 1.80), "bob", dict(hz=2.4, damp=0.16, far=0.13, lean=0.9, nod=0.08)),
                           ("nv_pot_lid", (-0.10, 1.42, 3.62), "bob", dict(hz=3.6, damp=0.05, far=0.09, lean=1.8, nod=0.05)),
                           ("nv_tea", (-1.16, 0.30, 2.26), "hang", dict(len=0.75, damp=2.2, wind=0.0)),
-                          ("nv_tag", (-2.98, 0.95, 3.30), "hang", dict(len=0.75, damp=0.7, wind=0.10)),
+                          ("nv_tag", (-2.98, 1.23, 3.30), "hang", dict(len=0.75, damp=0.7, wind=0.10)),
                           ("nv_brake", (-2.98, -0.16, 1.51), "brake")]),
     "tanker": dict(body="nv_tanker", nose=6.55, tail=-5.72, high=5.4, axles=[(-3.55, 0.92), (1.95, 0.92), (3.85, 0.92)], wheels="nv_w_lid", track=(0.12, 2.35),
                    hz=1.15, damp=0.20, cg=3.0, pull=2.4, top=0.90, hop=0.025, belly=0.98, belly_nose=2.6, belly_tail=0.80, puff=(1.32, 1.2, 5.15), chimney=True, smoke="#f0dcc6",
@@ -1707,10 +1717,10 @@ RIGS = {
                          ("nv_brake", (4.72, 0.32, 1.62), "brake")]),
     "umbrella": dict(body="nv_umbrella", nose=2.6, tail=-2.6, high=5.0, floats=True, axles=[(-1.6, 0.1), (1.6, 0.1)], wheels="", track=(0.1,),
                      hz=0.42, damp=0.34, cg=-0.55, pull=1.2, belly=0.2,
-                     parts=[("nv_box", (0.40, 1.40, 0.10), "hang", dict(len=2.0, damp=0.45, wind=0.10)), ("nv_lamp", (-2.36, 1.10, 3.16), "hang", dict(len=0.8, damp=0.8)), ("nv_lamp", (2.36, 1.10, 3.16), "hang", dict(len=0.8, damp=0.8)),
+                     parts=[("nv_box", (0.40, 1.40, 0.10), "hang", dict(len=2.0, damp=0.45, wind=0.10)), ("nv_lamp", (-2.36, 1.10, 3.33), "hang", dict(len=0.8, damp=0.8)), ("nv_lamp", (2.36, 1.10, 3.33), "hang", dict(len=0.8, damp=0.8)),
                             ("nv_brake", (0.0, 1.20, 5.24), "beacon", dict(hz=0.5))]),
     "balloon": dict(body="nv_balloon", nose=2.3, tail=-2.3, high=5.6, floats=True, axles=[(-1.4, 0.1), (1.4, 0.1)], wheels="", track=(0.1,),
                     hz=0.32, damp=0.36, cg=-0.60, pull=0.8, belly=0.2,
                     parts=[("nv_gondola", (0.0, 1.45, 1.26), "hang", dict(len=2.6, damp=0.40, wind=0.05)), ("nv_flame", (0.0, 1.30, 0.62), "whip", dict(hz=2.4, damp=0.12, len=0.6, wind=0.05)),
-                           ("nv_teabag", (-1.36, 1.10, 1.28), "hang", dict(len=1.0, damp=0.6)), ("nv_teabag", (1.36, 1.10, 1.28), "hang", dict(len=1.1, damp=0.6))]),
+                           ("nv_teabag", (-1.31, 1.10, 1.28), "hang", dict(len=1.0, damp=0.6)), ("nv_teabag", (1.31, 1.10, 1.28), "hang", dict(len=1.1, damp=0.6))]),
 }

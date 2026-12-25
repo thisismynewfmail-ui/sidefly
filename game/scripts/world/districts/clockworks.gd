@@ -67,7 +67,7 @@ static func look() -> Dictionary:
 			{"z": -6.8, "y": RAIL, "dir": 1, "speed": [9.0, 10.4], "n": 1, "gap": 12.0,
 				"mix": {"kettle+tape+stapler+spools+cuckoo": 2, "kettle+spools+stapler+cuckoo": 1, "kettle+stapler+tape+cuckoo": 1}},
 			{"z": -12.6, "y": RAIL, "dir": -1, "speed": [11.0, 12.6], "n": 3, "gap": 7.0, "mix": {"mouse+cheese+cheese": 2, "pump": 1, "sewing": 2}},
-			{"z": -17.0, "y": 15.0, "dir": 1, "speed": [3.5, 7.5], "n": 3, "air": true, "spread": 26.0, "bob": 1.5, "mix": {"watch": 1}},
+			{"z": -13.6, "y": 17.5, "dir": 1, "speed": [3.5, 7.5], "n": 3, "air": true, "spread": 25.0, "bob": 1.5, "mix": {"watch": 1}},
 		],
 		"zones": [
 			{"at": 0.0, "top": Color("#1c1136"), "mid": Color("#552a5c"), "low": Color("#d9942c"), "cloud": Color(0.30, 0.15, 0.32, 0.78), "stars": 0.0,
@@ -765,6 +765,7 @@ func setup(l: Landmarks) -> void:
 				g.tint = old.tint
 				g.cruise = u.want
 				g.ahead = last
+				g.set_meta("up", u.up)
 				u.rigs[i] = g
 				last = g
 
@@ -772,11 +773,15 @@ func setup(l: Landmarks) -> void:
 ## What the engines have to do with the hills. An engine has so much power and no more: uphill a train crawls, downhill it runs.
 func _rails(dt: float) -> void:
 	for l in stage.traffic.lanes:
-		if l.air:
-			continue
 		for u in l.units:
 			var g := u.rigs[0] as Stock
 			if g == null:
+				continue
+			if l.air:                                    # a gate is not a tunnel for them either: up and over
+				if not u.shown:
+					u.up = g.get_meta("up")
+				elif u.x > gen.length - 80.0:
+					u.up += dt * 14.0 * minf((u.x - gen.length + 80.0) / 25.0, 1.0)
 				continue
 			# every wagon pulls down its own piece of the hill, and an engine full of water weighs as much as three of them
 			var hill := 0.0

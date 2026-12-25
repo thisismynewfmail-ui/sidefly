@@ -162,9 +162,12 @@ const HOPS := 10
 const HOP := 0.50                          ## seconds from one landing to the next
 const KIDS := 5
 const STOP := 4.9                          ## metres from the middle of the crossing to the line where they wait
+const BRAKES := 0.6                        ## how hard they brake for the sign, as a share of what the engine can do: a tanker takes its time
 
 ## What stands in the way of those who fly: from, to, and how high their top may be (or, below zero, how high their feet must be).
 const CLIFFS := [[4408.0, 4456.0, 20.5], [2337.0, 2388.0, 26.5], [5578.0, 5664.0, -53.0]]
+## Where the paper lanterns in the sky would drift through somebody: from, to, and how high he is. The ladles, the bridges, the head cook, the bar.
+const ROOFS := [[254.0, 263.0, 28.6], [1188.0, 1242.0, 34.0], [3404.0, 3413.0, 28.6], [4412.0, 4448.0, 48.5], [5118.0, 5172.0, 32.4], [5586.0, 5664.0, 51.8]]
 
 var _zebras: Array[Zebra] = []
 var _want := {}                            ## what drivers would do if nobody stopped them
@@ -199,6 +202,7 @@ func play_watch(a: Landmarks.Actor, dt: float) -> void:
 	_cross(f, dt)
 	_hang_lamps(f, dt)
 	_loads(dt)
+	_drift()
 	f.flush()
 
 
@@ -241,8 +245,12 @@ func _cross(f: Fleet, dt: float) -> void:
 			var want: float = _want[u]
 			if close and not close.late.has(u):
 				var d := (close.x - l.dir * STOP - u.x) * l.dir
-				if d > -2.6 and d < 60.0:
-					want = minf(want, sqrt(2.0 * float(close.soft.get(u, 1.9)) * maxf(d - 0.2, 0.0)) + 0.02)
+				if d > -2.6 and d < 90.0:
+					var soft: float = close.soft.get(u, u.pull * BRAKES)
+					want = minf(want, sqrt(2.0 * soft * maxf(d - 0.2, 0.0)) / pow(1.0 + soft / u.pull, 0.25) + 0.02)       # a driver is always a little faster than he means to be: that is what the root is for
+					if d < 0.6 and u.v < 0.14:                        # there: foot on the brake, no creeping
+						u.v = 0.0
+						u.fright = maxf(u.fright, dt * 2.0)
 			u.want = want
 			if u.shown:
 				_bump(u, l, dt)
@@ -263,10 +271,12 @@ func _zebra(z: Zebra, dt: float) -> void:
 						continue
 					for u in l.units:                    # nobody has to stand on the brake
 						var d := (z.x - l.dir * STOP - u.x) * l.dir
+						if d < -40.0:                    # long gone. If he comes round again he stops like everybody else
+							continue
 						var need := u.v * u.v / (2.0 * maxf(d - 0.6, 0.1))
 						if d < 0.7 or need > 4.0:
 							z.late[u] = true
-						elif need > 1.6:
+						elif need > u.pull * BRAKES:
 							z.soft[u] = need * 1.12
 		1:
 			if z.t > 1.6 and _clear_road(z):
@@ -301,6 +311,23 @@ func _steer(u: Traffic.Unit, l: Traffic.Lane, dt: float) -> void:
 	u.up = up if not u.shown else move_toward(u.up, up, dt * 3.5)
 
 
+## The nearest of the paper lanterns in the sky: the warm air over a roof lifts them across it.
+func _drift() -> void:
+	for t: Dictionary in stage.city.traffic:
+		if t.z < -40.0:
+			continue
+		for c: Dictionary in t.cars:
+			if not c.has("y0"):
+				c["y0"] = c.y
+			var x := stage.city.car_x(t, c, stage.view.x)
+			var y: float = t.y + c.y0
+			for r: Array in ROOFS:
+				var d := maxf(maxf(r[0] - x, x - r[1]), 0.0)
+				if d < 48.0:
+					y = maxf(y, lerpf(y, r[2] + t.bob, smoothstep(48.0, 4.0, d)))
+			c["y"] = y - t.y
+
+
 ## Nobody on the crossing, and nobody who is still coming.
 func _clear_road(z: Zebra) -> bool:
 	for l in stage.traffic.lanes:
@@ -310,7 +337,7 @@ func _clear_road(z: Zebra) -> bool:
 			var front := (u.x - z.x) * l.dir
 			if front > -3.4 and front - u.long < 3.4:
 				return false
-			if front <= -3.4 and front > -22.0 and u.v > 1.6:
+			if front <= -3.4 and front > (-90.0 if z.late.has(u) else -22.0) and u.v > 1.6:
 				return false
 	return true
 
@@ -1085,10 +1112,17 @@ func play_bridge(a: Landmarks.Actor, _dt: float) -> void:
 	var on := smoothstep(0.0, 1.0, (stage.front - a.x - 25.0) / 20.0)
 	for i in 2:
 		var m := a.node.get_node("Man%d" % i) as Node3D
-		var x := fposmod(t * (1.5 + 0.35 * i) + i * 27.0 + a.x, 48.0) + 1.0
-		m.position = Vector3(x, 0.10 * absf(sin(t * 5.0 + i)), -1.5 - 0.6 * i)
-		m.rotation.z = 0.05 * sin(t * 5.0 + i)
-		m.scale = Vector3.ONE * maxf(on * smoothstep(1.0, 2.0, x) * smoothstep(49.0, 48.0, x), 0.001)
+		var walk := 44.0 / (1.5 + 0.35 * i)
+		var u := fposmod(t + i * 27.0 + a.x, 2.0 * walk + 4.0)             # across, two seconds of looking at the lights, and back
+		var home := u > walk + 2.0
+		if home:
+			u -= walk + 2.0
+		var way := minf(u / walk, 1.0) * 44.0
+		var face := cos(PI * smoothstep(0.7, 1.2, u - walk)) * (-1.0 if home else 1.0)      # cut out of paper: he turns round like a page
+		var step := sin(way * PI / 0.75)
+		m.position = Vector3(47.0 - way if home else 3.0 + way, 0.10 * absf(step), -1.5 - 0.6 * i)
+		m.rotation.z = 0.05 * step
+		m.scale = Vector3(signf(face) * maxf(absf(face), 0.05), 1.0, 1.0) * maxf(on, 0.001)
 
 
 ## Dumplings for four hundred, four at a time.

@@ -10,7 +10,8 @@ between the window with the yellow curtains and the Moon.
 
 | | |
 |---|---|
-| ![Flying through Mixtape Mile](docs/pictures/mixtape.webp) | ![Cellophane Harbour](docs/pictures/harbour.webp) |
+| ![Boxtown: a mail truck, a crane truck and an egg express under the conveyor belts](docs/pictures/boxtown.webp) | ![Mixtape Mile: the 4:15 leaves its station behind the letter](docs/pictures/mixtape.webp) |
+| ![Cellophane Harbour: a shoe that is a ferry, a duck pedalo, a freighter of matchboxes](docs/pictures/harbour.webp) | ![The Clockworks: a sewing machine, a cuckoo clock and a stapler on rails](docs/pictures/clockworks.webp) |
 | ![The workshop with the letter in the wind tunnel](docs/pictures/workshop.webp) | ![Madame Crease folds a fortune](docs/pictures/madame.webp) |
 
 ## How it plays
@@ -59,9 +60,9 @@ godot --path game
 tools/build_web.sh
 ```
 
-writes a folder `build/web` (67 MB; needs the Godot export templates, `python3` with Pillow, fonttools and numpy, and `ffmpeg`).
+writes a folder `build/web` (80 MB; needs the Godot export templates, `python3` with Pillow, fonttools and numpy, and `ffmpeg`).
 Put that folder on any static web host as it is: itch.io, Netlify, GitHub Pages, your own server. It needs no special headers and
-no threads. A visitor starts playing after about 32 MB; the other districts arrive in the background.
+no threads. A visitor starts playing after about 35 MB; the other districts arrive in the background.
 
 To try it at home:
 
