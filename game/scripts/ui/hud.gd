@@ -10,12 +10,14 @@ const EDGE := 34.0
 var play: Play
 var show_ := 0.0                         ## 0 hidden, 1 there
 var want := false
+var modest := false                      ## only the purse: the landing sign tells the rest
 var pause_btn: Btn
 var kick_btn: Btn
 var burn_btn: Btn
 var hint := ""                           ## one line at the bottom, in the child's hand
 var purse := 0.0                         ## coins of this flight, counting up
 var balance := 0.0
+var owed := 0                            ## earned, but still on its way to the purse
 var purse_at := Vector2.ZERO             ## where coins fly to
 
 var _coin_t := 0.0
@@ -24,6 +26,7 @@ var _stall := 0.0
 var _hint := 0.0
 var _hint_text := ""
 var _fly := 0.0                          ## 1 in the air
+var _modest := 0.0
 var _dist := 0.0
 var _best_t := 0.0
 var _beaten := false
@@ -92,11 +95,13 @@ func _process(dt: float) -> void:
 	if not visible or play == null or play.session == null:
 		return
 	var s := play.session
+	_modest = move_toward(_modest, 1.0 if modest else 0.0, dt * 4.0)
 	_fly = move_toward(_fly, 1.0 if play.mode == Play.Mode.FLIGHT or play.mode == Play.Mode.STILL else 0.0, dt * 4.0)
 	purse = lerpf(purse, float(s.coins), 1.0 - exp(-dt * 12.0))
 	if absf(purse - s.coins) < 0.6: purse = s.coins
-	balance = lerpf(balance, float(Game.coins()), 1.0 - exp(-dt * 9.0))
-	if absf(balance - Game.coins()) < 0.6: balance = Game.coins()
+	var have := maxi(Game.coins() - owed, 0)
+	balance = lerpf(balance, float(have), 1.0 - exp(-dt * 9.0))
+	if absf(balance - have) < 0.6: balance = have
 	_coin_t = move_toward(_coin_t, 0.0, dt * 5.0)
 	_streak_t = move_toward(_streak_t, 0.0, dt * 2.0)
 	_best_t = move_toward(_best_t, 0.0, dt * 0.5)
@@ -164,8 +169,10 @@ func _draw() -> void:
 	var h := size.y
 	var s := play.session
 	var up := -170.0 * (1.0 - Ui.ease_out(show_))
-	_rail(w, up)
-	_left(up, s)
+	var back := up - 200.0 * Ui.ease_io(_modest)
+	if _modest < 1.0:
+		_rail(w, back)
+		_left(back, s)
 	_right(w, up, s)
 	_tools(h, s)
 	_near_plane(s)
@@ -210,7 +217,7 @@ func _rail(w: float, up: float) -> void:
 	Ui.nine(self, "rail", r)
 	Ui.tube(self, Vector2(x0, y), Vector2(x0 + len_, y), 9.0, Color("36c6ff"), f, 0.8 + 0.2 * Audio.beat.x)
 	var p := Vector2(x0 + len_ * f, y)
-	Ui.pic(self, "token", p + Vector2(0, -4 + 2.5 * sin(_t * 3.0)), 66.0)
+	Ui.pic(self, "plane_" + String(Game.d.paper), p + Vector2(0, -4 + 2.5 * sin(_t * 3.0)), 74.0)
 	Ui.pic(self, "g_letter" if wi < 5 else "g_star", Vector2(x0 + len_ + 4, y), 34.0, Color("ffd76a"))
 	var left := maxi(0, ceili(L - x))
 	Ui.say(self, Ui.BOLD, name_, Vector2(x0 - 6, y + 46), 28, Pal.PAPER, 0.0, 8, Color(0.07, 0.05, 0.16, 0.9))
@@ -264,10 +271,11 @@ func _right(w: float, up: float, s: FlightSession) -> void:
 	Ui.nine(self, "plate", r, Color.WHITE, 0.9)
 	Ui.money(self, txt, Vector2(r.end.x - 20, y), 48, Color("ffd76a"), 1.0, Game.level("foil") > 0)
 	purse_at = Vector2(r.position.x + 44, y)
-	if _fly > 0.01 and purse >= 1.0:
+	if _fly > 0.01 and purse >= 1.0 and _modest < 1.0:
+		var fade := _fly * (1.0 - _modest)
 		var k := 1.0 + 0.16 * _coin_t
 		draw_set_transform(Vector2(x - 20, y + 74), 0.0, Vector2.ONE * k)
-		Ui.say(self, Ui.BIG, "+" + Ui.num(roundi(purse)), Vector2.ZERO, 50, Color("ffd76a", _fly), 1.0, 13, Color(0.07, 0.05, 0.16, _fly), Vector2(0, 5), Color(0, 0, 0, 0.3 * _fly))
+		Ui.say(self, Ui.BIG, "+" + Ui.num(roundi(purse)), Vector2.ZERO, 50, Color("ffd76a", fade), 1.0, 13, Color(0.07, 0.05, 0.16, fade), Vector2(0, 5), Color(0, 0, 0, 0.3 * fade))
 		draw_set_transform(Vector2.ZERO)
 	if s.streak >= 4 and play.mode == Play.Mode.FLIGHT:
 		var mult := minf(1.0 + s.stats.streak_gain * s.streak, s.stats.streak_cap)
@@ -345,7 +353,7 @@ func _compass(s: FlightSession, here: Vector2) -> void:
 	var best := 260.0
 	var to := Vector2.ZERO
 	for it in play.gen.items:
-		if it.taken or not (it.kind == &"golden_crane" or it.kind == &"letter" or it.kind == &"charm"):
+		if it.taken or not (it.kind == &"crane" or it.kind == &"letter" or it.kind == &"charm"):
 			continue
 		var d := Vector2(it.x - s.view_x(), it.y - s.view_y())
 		if d.x > -6.0 and d.length() < best:

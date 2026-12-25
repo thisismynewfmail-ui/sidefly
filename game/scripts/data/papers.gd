@@ -16,7 +16,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "banknote", "name": "Banknote", "how": "Hold 100,000 coins at once.", "secret": true},
 	{"id": "gift", "name": "Gift Wrap", "how": "Come by in late December.", "secret": true},
 	{"id": "foil", "name": "Golden Crane", "how": "Find all eighteen golden cranes.", "secret": true},
-	{"id": "reply", "name": "The Reply", "how": "Find every piece of the letter.", "secret": true},
+	{"id": "reply", "name": "The Reply", "how": "Find every scrap of the second page.", "secret": true},
 ]
 
 

@@ -28,6 +28,7 @@ var fx: Fx
 var marks: Landmarks
 var shadow: MeshInstance3D
 var guide: ThrowGuide
+var backing: MeshInstance3D              ## a little dusk behind the letter, so it never drowns in the city
 
 var world := -1
 var sweet := 10.0                        ## best release angle right now, degrees
@@ -41,6 +42,8 @@ var touch := false                       ## last pointer was a finger
 var steer_touch := 0.0
 var focus: Variant = null                ## Vector4 x, y, dist, tilt: the camera goes there instead
 var focus_rate := 3.0
+const SIZE := 1.3                        ## the letter is drawn a little larger than it flies, so the eye never loses it
+var big := SIZE                          ## larger still: held up closer to the audience, on the title
 
 var _anchor := Vector2.ZERO
 var _samples: Array[Vector3] = []        ## px x, px y, seconds
@@ -57,6 +60,7 @@ var _grab_t := 0.0
 var _lie := 0.0
 var _last_puff := 0.0
 var _gate_t := -1.0
+var _back := 0.0
 
 
 func _init() -> void:
@@ -76,6 +80,15 @@ func _init() -> void:
 	sm.render_priority = 5
 	shadow.material_override = sm
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backing = MeshInstance3D.new()
+	var bq := QuadMesh.new()
+	bq.size = Vector2(9.0, 6.4)
+	backing.mesh = bq
+	var bm := ShaderMaterial.new()
+	bm.shader = preload("res://shaders/backing.gdshader")
+	bm.render_priority = 28
+	backing.material_override = bm
+	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Go to a place in a world. Builds the stage if it is another one.
@@ -83,7 +96,7 @@ func open(w: int, x: float) -> void:
 	var part := Looks.district_id(w, x)
 	if w != world or part != district or stage == null:
 		if stage:
-			for n: Node in [plane, trail, fx, items, shadow, guide]:
+			for n: Node in [plane, trail, fx, items, shadow, guide, backing]:
 				if n.get_parent():
 					n.get_parent().remove_child(n)
 			remove_child(stage)
@@ -97,11 +110,12 @@ func open(w: int, x: float) -> void:
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
-		for n: Node in [items, plane, trail, fx, shadow, guide]:
+		for n: Node in [items, plane, trail, fx, shadow, guide, backing]:
 			stage.add_child(n)
 	else:
 		gen = LevelGen.new(w)                      # fresh coins every throw
 		marks.gen = gen
+	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
 	place(x)
 	_snap = true
 
@@ -198,7 +212,7 @@ func on_screen(p: Vector2) -> Vector2:
 
 func _over_plane(px: Vector2) -> bool:
 	var h := get_viewport().get_visible_rect().size.y
-	return on_screen(held).distance_to(px) < maxf(h * (0.16 if touch else 0.13), 60.0)
+	return on_screen(held).distance_to(px) < maxf(h * (0.16 if touch else 0.13), 60.0) * lerpf(1.0, big, 0.4)
 
 
 func hovering() -> bool:
@@ -217,15 +231,22 @@ func grab(px: Vector2) -> void:
 	grabbed.emit()
 
 
+## Seconds on the wall clock. Tests that run faster than real time set their own.
+var test_clock := -1.0
+
+func _now() -> float:
+	return test_clock if test_clock >= 0.0 else Time.get_ticks_usec() * 1e-6
+
+
 func _sample(px: Vector2) -> void:
-	_samples.append(Vector3(px.x, px.y, Time.get_ticks_usec() * 1e-6))
+	_samples.append(Vector3(px.x, px.y, _now()))
 	if _samples.size() > 60:
 		_samples.pop_front()
 
 
 ## How the hand was moving just now, in screen heights per second, y up.
 func _hand_speed() -> Vector2:
-	var now := Time.get_ticks_usec() * 1e-6
+	var now := _now()
 	var pts := _samples.filter(func(s: Vector3) -> bool: return now - s.z <= WINDOW)
 	if pts.size() < 2:
 		# very low frame rates: fall back to the last two
@@ -334,6 +355,15 @@ func _process(real_dt: float) -> void:
 		var p := Vector2(session.view_x(), session.view_y()) + _off if mode == Mode.FLIGHT or mode == Mode.STILL else held
 		plane.position = Vector3(p.x, p.y, 0.0)
 		stage.plane_at = p
+		backing.position = Vector3(p.x, p.y, -1.6 * plane.scale.x)
+		backing.rotation.z = plane.body.rotation.z
+		backing.scale = Vector3.ONE * plane.scale.x * (_cam.z / 50.0 if mode == Mode.FLIGHT else 1.0)
+		_back = move_toward(_back, 0.0 if mode == Mode.OFF else (0.50 if mode != Mode.FLIGHT else 0.34), real_dt * 0.8)
+		(backing.material_override as ShaderMaterial).set_shader_parameter("dark", _back)
+		backing.visible = _back > 0.01 and plane.visible
+		if mode != Mode.OFF:
+			var k := lerpf(plane.scale.x, big, 1.0 - exp(-real_dt * 7.0))
+			plane.scale = Vector3.ONE * (k if absf(k - big) > 0.002 else big)
 		var tail := p - Vector2(cos(plane.body.rotation.z), sin(plane.body.rotation.z)) * 0.9 * (1.0 if session.dir > 0.0 else -1.0)
 		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT, dt)
 		_shade(p)
@@ -631,10 +661,10 @@ func _wish() -> Vector4:
 		var g := gen.terrain.height(p.x, s.clock)
 		var h := maxf(p.y - g, 0.0)
 		var sp := s.m.speed() if mode == Mode.FLIGHT else 0.0
-		var d := 50.0 + clampf(h - 7.0, 0.0, 60.0) * 0.95 + clampf(sp - 13.0, 0.0, 30.0) * 0.75
+		var d := 45.0 + clampf(h - 6.0, 0.0, 60.0) * 0.98 + clampf(sp - 13.0, 0.0, 30.0) * 0.80
 		if mode == Mode.STILL:
-			d = 42.0
-		d = _aspect_dist(minf(d, 132.0), 34.0)
+			d = 36.0
+		d = _aspect_dist(minf(d, 132.0), 30.0)
 		var H := d * vh
 		var W := H * stage.aspect
 		var ahead := W * (0.17 + 0.05 * clampf((sp - 12.0) / 20.0, 0.0, 1.0)) * s.dir
@@ -644,7 +674,7 @@ func _wish() -> Vector4:
 		y = maxf(y, p.y - H * 0.16)                     # never lose it off the top
 		var tilt := lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0))
 		return Vector4(p.x + ahead, y, d, tilt)
-	var d := _aspect_dist(48.0, 32.0)
+	var d := _aspect_dist(41.0, 28.0)
 	var H := d * vh
 	var W := H * stage.aspect
 	var g := gen.ground(_anchor.x)

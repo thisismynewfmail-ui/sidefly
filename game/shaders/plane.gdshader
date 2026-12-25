@@ -18,7 +18,9 @@ uniform vec4 flap_col = vec4(0.91, 0.22, 0.18, 1.0);
 uniform vec4 tip_col = vec4(0.98, 0.95, 0.86, 1.0);
 uniform sampler2D front : filter_linear_mipmap_anisotropic;
 uniform sampler2D back : filter_linear_mipmap_anisotropic;
+uniform sampler2D blank : filter_linear_mipmap_anisotropic; // the front page before anybody wrote on it
 uniform sampler2D fibre : repeat_enable, filter_linear_mipmap;
+uniform float written = 1.0;                                // how much of the letter is on the page yet
 uniform float foil = 0.0;                                   // metallic papers
 uniform float glow = 0.0;
 uniform vec4 glow_col = vec4(1.0, 0.8, 0.3, 1.0);
@@ -118,6 +120,12 @@ void fragment() {
 		ALBEDO = flat_col.rgb;
 	} else {
 		vec3 col = face > 0.0 ? texture(front, UV).rgb : texture(back, UV).rgb;
+		if (written < 1.0 && face > 0.0 && UV.x > 0.137) {
+			float line = UV.y < 0.158 ? 0.0 : floor((UV.y - 0.158) / 0.0727) + 1.0;
+			float at = (line + (UV.x - 0.14) / 0.86) / 11.6;
+			at = UV.x > 0.68 && UV.y > 0.76 ? 0.97 : at;
+			col = mix(col, texture(blank, UV).rgb, step(written, at));
+		}
 		if (part > 0.25 && part < 0.75) { col = flap_col.rgb; }
 		if (part > 0.75) { col = tip_col.rgb; }
 		col = linear(col);

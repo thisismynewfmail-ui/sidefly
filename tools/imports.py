@@ -58,9 +58,11 @@ slices/vertical=4
 '''
 
 
-def put(path, text):
-    if not os.path.exists(path + ".import"):
-        open(path + ".import", "w").write(text)
+def put(path, text, must=None):
+    """Write settings where there are none, or where the ones there lack something."""
+    f = path + ".import"
+    if not os.path.exists(f) or must and must not in open(f).read():
+        open(f, "w").write(text)
 
 
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.glb"))):
@@ -68,3 +70,6 @@ for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.glb"))):
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.webp")) + glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
     put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel)
+# pictures that are drawn at many sizes: smaller copies keep them calm
+for p in sorted(glob.glob(os.path.join(ROOT, "papers", "*.webp")) + glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):
+    put(p, TEX % os.path.relpath(p, ROOT), "mipmaps/generate=true")

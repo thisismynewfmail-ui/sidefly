@@ -21,7 +21,7 @@ var fx: Fx
 var cast: District                       ## the district's own script knows how its residents behave
 var actors: Array[Actor] = []
 var airs: Array[Node3D] = []             ## updrafts and the like
-var _signs: Array[Label3D] = []
+var _signs: Array[Node3D] = []           ## enamel plates with the distance, on the front of the street
 var _best: Node3D
 
 
@@ -47,17 +47,29 @@ func setup(s: Stage, g: LevelGen, f: Fx) -> void:
 			var c: Array = room[a.kind]
 			stage.city.keep_clear(a.x + float(c[0]), a.x + float(c[1]))
 	for n in 14:
-		var l := Label3D.new()
-		l.font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
-		l.font_size = 120
-		l.pixel_size = 0.0125
-		l.modulate = Color(0.13, 0.09, 0.06, 0.86)
-		l.outline_size = 0
-		l.position.z = 3.06
-		l.render_priority = 12
-		l.visible = false
-		add_child(l)
-		_signs.append(l)
+		_signs.append(_plate())
+
+
+func _plate() -> Node3D:
+	var n := MeshInstance3D.new()
+	n.mesh = QuadMesh.new()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/plaque.gdshader")
+	m.set_shader_parameter("fibre", load("res://assets/tex/fibre.png"))
+	m.render_priority = 11
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visible = false
+	var l := Label3D.new()
+	l.font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
+	l.font_size = 96
+	l.outline_size = 0
+	l.modulate = Color(0.98, 0.97, 0.90)
+	l.position.z = 0.02
+	l.render_priority = 12
+	n.add_child(l)
+	add_child(n)
+	return n
 
 
 func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
@@ -106,23 +118,31 @@ func show_view(cx: float, hw: float, dt: float) -> void:
 	_show_best(cx, hw)
 
 
-## Distances stencilled on the front of the street.
+## Distances, screwed to the front edge of the street. Over water they hang on nothing, so the harbour has its buoys.
 func _show_signs(cx: float, hw: float) -> void:
-	var step := 25.0 if hw < 60.0 else 50.0
+	var step := 25.0 if hw < 52.0 else (50.0 if hw < 95.0 else 100.0)
 	var first := ceili((cx - hw) / step) * step
+	var k := clampf(hw / 36.0, 1.0, 2.2)              # from far away they grow, so they stay readable
 	for i in _signs.size():
-		var l := _signs[i]
+		var n := _signs[i] as MeshInstance3D
 		var x := first + i * step
-		if x > cx + hw or x < 0.0 or x > gen.length or stage.terrain.water:
-			l.visible = false
+		n.visible = x <= cx + hw and x >= 0.0 and x <= gen.length and not stage.terrain.water
+		if not n.visible:
 			continue
-		l.visible = true
-		l.text = "%d" % int(x)
+		var l := n.get_child(0) as Label3D
+		var txt := Ui.num(int(x))
 		var big := fmod(x, 100.0) < 0.5
-		l.font_size = 150 if big else 84
-		l.position.x = x
-		l.position.y = gen.ground(x) - (1.02 if big else 1.0)
-		l.rotation.z = atan(gen.terrain.slope(x))
+		var h := (1.30 if big else 0.98) * k
+		if l.text != txt or absf((n.mesh as QuadMesh).size.y - h - 0.5) > 0.04:
+			l.text = txt
+			l.pixel_size = h * 0.0078
+			var w := maxf(l.font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x * l.pixel_size + 1.55 * h, 1.9 * h)
+			(n.mesh as QuadMesh).size = Vector2(w + 0.5, h + 0.5)
+			var m := n.material_override as ShaderMaterial
+			m.set_shader_parameter("size", Vector2(w + 0.5, h + 0.5))
+			m.set_shader_parameter("col", Color("17459c") if big else Color("2b3354"))
+		n.position = Vector3(x, gen.ground(x) - 0.95 - 0.35 * (k - 1.0), 3.10)
+		n.rotation.z = atan(gen.terrain.slope(x))
 
 
 ## A pennant where your best throw would come down from here.

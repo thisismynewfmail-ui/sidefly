@@ -1,0 +1,287 @@
+class_name TitleScreen
+extends Control
+## The way in. No picture of the game: the real street, the real letter, waiting. Throw it, or press the red button.
+
+signal play_pressed
+signal want(what: String)                     ## logbook, papers, map, settings
+
+const ZDIST := 66.0
+const TUNE := [0, 0, 4, 4, 5, 5, 4]           ## C C G G A A G
+
+var play: Play
+var letters: Lettering
+var go: Btn
+var small: Array[Btn] = []
+var on := false
+var covered := false                          ## a menu is open over it
+var idle := 0.0
+var asleep := false
+var gift := false                             ## late December
+var _dim := 0.0
+var _t := 0.0
+var _hint := 0.0
+var _heard: Array[int] = []
+var _snow := 0.0
+var _zs: Array[Dictionary] = []
+var _was := Vector2.ZERO
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	letters = Lettering.new()
+	letters.rung.connect(_rung)
+	go = Btn.make("Play", Vector2(400, 140), Pal.RED, "play", 76)
+	go.k = 1.0
+	go.pressed.connect(func() -> void:
+		if on: play_pressed.emit())
+	add_child(go)
+	for q: Array in [["book", "logbook", "Logbook"], ["hangar", "papers", "Papers"], ["map", "map", "Map"], ["gear", "settings", "Settings"], ["full", "full", "Full screen"]]:
+		var b := Btn.make_round(q[0], 96.0, Pal.BLUE)
+		b.tip = q[2]
+		b.pressed.connect(func() -> void: _small(q[1]))
+		b.set_meta("what", q[1])
+		add_child(b)
+		small.append(b)
+
+
+func _small(what: String) -> void:
+	idle = 0.0
+	if what == "full":
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	want.emit(what)
+
+
+## Hang the letters over the place where the plane lies. cut: be there at once, no glide.
+func open(cut := false) -> void:
+	on = true
+	visible = true
+	covered = false
+	idle = 0.0
+	asleep = false
+	_t = 0.0
+	_heard.clear()
+	if letters.get_parent() != play.stage:
+		if letters.get_parent():
+			letters.get_parent().remove_child(letters)
+		play.stage.add_child(letters)
+	_layout()
+	play.focus = _focus()
+	play.focus_rate = 2.2
+	play.big = 2.3
+	play.stage.late = 1.0
+	play.stage.dim = 0.70
+	play.stage.moon.glow = 0.50
+	play.stage.moon.shine = 1.75
+	play.stage.moon_near = _focus().z + 13.0
+	if cut:
+		play.camera_from(_focus())
+		play.stage.moon_now(_moon())
+	else:
+		play.stage.moon_view = _moon()
+	letters.come()
+	go.text = "Play" if Game.fresh else "Fly on"
+	go.enabled = true
+	var d := Time.get_date_dict_from_system()
+	gift = d.month == 12 and d.day >= 18
+	Audio.play_song("title")
+	Audio.mix(1.0, 0.0, 0.35)
+
+
+func close() -> void:
+	on = false
+	letters.leave()
+	play.stage.moon_view = Vector3.ZERO
+	play.stage.late = 0.0
+	play.stage.dim = 1.0
+	play.stage.moon.glow = 0.42
+	play.stage.moon.shine = 0.9
+	play.big = Play.SIZE
+	play.focus = null
+
+
+func _tall() -> bool:
+	return size.x < size.y * 1.05
+
+
+func _moon() -> Vector3:
+	return Vector3(0.63, 0.30, 0.47) if not _tall() else Vector3(0.36, 0.20, 0.24)
+
+
+func _focus() -> Vector4:
+	var a := play.stage.aspect if play.stage.aspect > 0.0 else 1.78
+	var d := maxf(ZDIST, 36.0 / (2.0 * Stage.HALF * a))
+	var H := 2.0 * Stage.HALF * d
+	var x := play.held.x if play.mode == Play.Mode.OFF else play._anchor.x
+	var g := play.gen.ground(x)
+	return Vector4(x + H * a * (0.23 if not _tall() else 0.16), g + H * 0.375, d, 0.02)
+
+
+func _layout() -> void:
+	var s := size
+	var f := _focus()
+	var a := s.x / maxf(s.y, 1.0)
+	var hh := (f.z - Lettering.Z) * Stage.HALF
+	var hw := hh * a
+	var cy := f.y - Lettering.Z * tan(0.02)
+	if not _tall():
+		var box := Rect2(f.x - hw * 0.93, cy - hh * 0.10, hw * 1.36, hh * 0.98)
+		letters.arrange(box, true, cy + hh)
+	else:
+		var box := Rect2(f.x - hw * 0.92, cy + hh * 0.36, hw * 1.84, hh * 0.52)
+		letters.arrange(box, true, cy + hh)
+	go.size = Vector2(400, 140) if not _tall() else Vector2(minf(s.x - 120.0, 560.0), 170)
+	var n := small.size()
+	if _tall():
+		go.position = Vector2((s.x - go.size.x) * 0.5, s.y - 400.0)
+		var gap := minf(136.0, (s.x - 80.0) / n)
+		for i in n:
+			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 170.0)
+	else:
+		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 78.0)
+		for i in n:
+			small[i].position = Vector2(go.position.x - 40.0 - (n - i) * 122.0, go.position.y + 28.0)
+	small[2].visible = Game.d.unlocked > 0
+	if not small[2].visible:
+		for i in 2:
+			small[i].position.x += 122.0 if not _tall() else 0.0
+
+
+func _wall(px: Vector2) -> Vector2:
+	var cam := play.stage.cam
+	var o := cam.project_ray_origin(px)
+	var n := cam.project_ray_normal(px)
+	var t := (Lettering.Z - o.z) / n.z
+	return Vector2(o.x + n.x * t, o.y + n.y * t)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not on or covered:
+		return
+	if e is InputEventMouseMotion:
+		if e.relative.length() > 1.0:
+			idle = 0.0
+		var i := letters.at(_wall(e.position))
+		if i != letters.hot:
+			letters.hot = i
+			if i >= 0:
+				letters.all[i].v += clampf(e.relative.x * 0.012, -0.5, 0.5)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		idle = 0.0
+		var i := letters.at(_wall(e.position))
+		if i >= 0 and play.mode != Play.Mode.HELD:
+			letters.ring(i)
+			var q := letters.all[i]
+			play.fx.burst(Vector3(q.home.x, q.home.y - 4.0 * letters.s, Lettering.Z + 1.5), Color("ffe08a"), 7, 7.0)
+			get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed:
+		idle = 0.0
+		if not e.echo and (e.is_action("skip") and not e.is_action("pause")):
+			get_viewport().set_input_as_handled()
+			play_pressed.emit()
+
+
+func _rung(i: int) -> void:
+	_heard.append(i)
+	while _heard.size() > TUNE.size():
+		_heard.pop_front()
+	if _heard == TUNE and not Game.d.album.has("tune"):
+		Game.award("tune")
+		Game.find_paper("sheet")
+		for q in letters.all:
+			q.v += 1.4 * (1.0 if q.i % 2 else -1.0)
+			q.lit = 1.0
+			play.fx.confetti(Vector3(q.home.x, q.home.y - 3.0, Lettering.Z + 1.5), 10, 9.0)
+		for k in 8:
+			await get_tree().create_timer(0.11).timeout
+			letters.all[k].lit = 1.0
+			Audio.sfx("bell", 0.6, pow(2.0, Lettering.SCALE[k] / 12.0), 0.0)
+
+
+func _process(dt: float) -> void:
+	_dim = move_toward(_dim, 1.0 if on and not covered else 0.0, dt * 3.5)
+	visible = _dim > 0.001 or on
+	if letters.is_inside_tree():
+		letters.tick(dt)
+	if not visible:
+		return
+	_t += dt
+	if on:
+		_layout()
+		play.focus = _focus()
+		play.stage.moon_view = _moon()
+	var show_ := Ui.ease_out(clampf((_t - 0.9) * 1.6, 0.0, 1.0)) * _dim
+	go.modulate.a = show_
+	go.pull = 1.0 if _t > 3.0 else 0.0
+	for b in small:
+		b.modulate.a = show_
+		b.pull = 0.0
+	small[0].pull = 1.0 if Game.news("album:") + Game.news("charm:") + Game.news("letter:") + Game.news("crane:") > 0 else 0.0
+	small[1].pull = 1.0 if Game.news("paper:") > 0 else 0.0
+	_hint = move_toward(_hint, 1.0 if on and not covered and play.mode == Play.Mode.READY and _t > 2.0 and not asleep else 0.0, dt * 3.0)
+	if on and not covered:
+		idle += dt
+		if idle > 28.0 and not asleep:
+			asleep = true
+			Game.award("nap")
+		elif idle < 1.0:
+			asleep = false
+	if gift and on:
+		_fall(dt)
+	_sleep(dt)
+	queue_redraw()
+
+
+## Late December: it snows the holes from a hole punch, and a sheet of gift wrap lies under the tree.
+func _fall(dt: float) -> void:
+	if _t > 2.5 and not covered and Game.d.throws_total >= 3:      # not before somebody knows what papers are for
+		Game.find_paper("gift")
+	_snow += dt * 26.0
+	var c := play.camera_now()
+	var hw := play.stage.half_width_at(0.0)
+	while _snow > 1.0:
+		_snow -= 1.0
+		var z := randf_range(-16.0, 9.0)
+		play.fx.put(Fx.PUFF if randf() < 0.3 else Fx.SEED, Vector3(c.x + randf_range(-1.1, 1.2) * hw, c.y + c.z * 0.30, z), Vector3(randf_range(-1.6, 0.4), randf_range(-3.4, -2.2), 0), randf_range(0.10, 0.22), 9.0, Color("fbfaf5"), 0.15, 0.0, 0.0, randf_range(-1, 1))
+
+
+func _sleep(dt: float) -> void:
+	if asleep and on:
+		if _zs.is_empty() or _zs[-1].t > 0.9:
+			_zs.append({"t": 0.0, "side": randf_range(-1, 1)})
+	for i in range(_zs.size() - 1, -1, -1):
+		_zs[i].t += dt
+		if _zs[i].t > 3.4:
+			_zs.remove_at(i)
+
+
+func _draw() -> void:
+	if play == null or play.stage == null:
+		return
+	var here := play.on_screen(play.held)
+	for z in _zs:
+		var u: float = z.t / 3.4
+		var p := here + Vector2(50.0 + 90.0 * u + 26.0 * sin(u * 7.0 + z.side), -40.0 - 210.0 * u)
+		Ui.say(self, Ui.BIG, "z", p, int(34 + 46 * u), Color(1, 1, 1, (1.0 - u) * minf(u * 6.0, 1.0)), 0.5, 10, Color(0.07, 0.05, 0.16, 0.8 * (1.0 - u)))
+	if _hint > 0.0:
+		var t := "or just throw it"
+		var a := _hint * _dim
+		var w := Ui.width(Ui.HAND, t, 44)
+		var c := here + Vector2(-70.0 - w, 128.0)
+		var back := 1.0
+		if c.x < 24.0:
+			c.x = 24.0
+		Ui.say(self, Ui.HAND, t, c, 44, Color(1.0, 0.97, 0.88, a), 0.0, 11, Color(0.07, 0.05, 0.16, 0.85 * a))
+		# a small arrow, drawn by hand
+		var pts := PackedVector2Array()
+		for i in 13:
+			var u := i / 12.0
+			pts.append(c + Vector2(w + 14.0, 4.0) + Vector2(54.0 * u, -52.0 * u * u) * back)
+		draw_polyline(pts, Color(0.07, 0.05, 0.16, 0.8 * a), 11.0, true)
+		draw_polyline(pts, Color(1.0, 0.97, 0.88, a), 5.0, true)
+		var e := pts[-1]
+		for q: Vector2 in [Vector2(-22, 6), Vector2(2, 24)]:
+			draw_line(e, e + q, Color(1.0, 0.97, 0.88, a), 5.0, true)

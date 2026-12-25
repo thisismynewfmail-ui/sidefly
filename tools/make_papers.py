@@ -10,7 +10,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "game", "assets", "fonts")
 OUT = os.path.join(HERE, "..", "game", "assets", "papers")
-TEX = os.path.join(HERE, "..", "game", "assets", "tex")
 os.makedirs(OUT, exist_ok=True)
 W, H = 1024, 1448
 RED, BLUE, INK, PAPER = "#e8392e", "#1f5fbf", "#1b2a49", "#fbfaf5"
@@ -23,7 +22,7 @@ def font(name, size):
 HAND = lambda s: font("GochiHand-Regular", s)
 DISP = lambda s: font("Shrikhand-Regular", s)
 COND = lambda s: font("BarlowCondensed-Bold", s)
-pat = Image.open(os.path.join(TEX, "patterns.webp"))
+pat = Image.open(os.path.join(HERE, "..", "art", "patterns.webp"))
 SHEET_INK = np.asarray(pat).astype(np.float32) / 255
 
 
@@ -74,10 +73,15 @@ def moon_doodle(d, x, y, r, col="#e0a92e"):
         d.ellipse([x + s * r * .32 - 6, y - r * .2 - 9, x + s * r * .32 + 6, y - r * .2 + 9], fill=col)
 
 
-def letter():
+def blank():
     f = printed(PAPER, 1, 420, 0.9)
+    ImageDraw.Draw(f).line([(128, 0), (128, H)], fill="#f2a59c", width=4)
+    return f
+
+
+def letter():
+    f = blank()
     d = ImageDraw.Draw(f)
-    d.line([(128, 0), (128, H)], fill="#f2a59c", width=4)
     d.text((168, 92), "Dear Moon,", font=HAND(104), fill=BLUE)
     y = 262
     for t in ("how are you? I am fine.", "I can see you from my bed.", "Can you see me too?", "Is it cold up there?", "I drew you a blanket.", "If you get this letter", "please write back.", "I will leave the", "window open."):
@@ -323,6 +327,7 @@ for name, fn in (("letter", letter), ("homework", homework), ("kraft", kraft), (
     for side, im in (("front", f), ("back", b)):
         im.convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "%s_%s.webp" % (name, side)), quality=88, method=6)
     made.append((f, b))
+blank().convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "letter_blank.webp"), quality=88, method=6)
 print("papers", len(made), sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT) if x.endswith(".webp")) // 1024, "KB")
 if len(sys.argv) > 1:
     pv = Image.new("RGB", (14 * 130, 2 * 184))

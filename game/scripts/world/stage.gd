@@ -27,6 +27,17 @@ var skyline: Skyline
 var water: Node3D                  ## a district by the sea brings its own
 var sky: ShaderMaterial
 var env: Environment
+var moon: Moon
+var moon_view := Vector3.ZERO     ## screen x, y and size of the Moon while a scene wants it somewhere special
+var moon_doze := 1.0
+var moon_near := 0.0              ## then it hangs this far from the camera, in front of the towers, like the letters
+var late := 0.0                   ## 1: however far you are, it is the middle of the night
+var dim := 1.0                    ## house lights: below 1 the city steps back behind what is in front
+var watch_letter := true
+var _moon_v := Vector3.ZERO
+var _moon_k := 0.0
+var _late := 0.0
+var _dim := 1.0
 var _sky_node: MeshInstance3D
 var _zones: Array = []
 var _shake := Vector2.ZERO
@@ -118,12 +129,64 @@ func setup(world_index: int, at_x := 0.0) -> void:
 		water.setup(look.water, terrain)
 	skyline = Skyline.new()
 	add_child(skyline)
+	moon = Moon.new()
+	add_child(moon)
+	moon.capped = Game.d.album.has("sun")
+	moon_doze = [1.0, 0.95, 0.9, 0.82, 0.74, 0.62, 0.12][mini(world_index, 6)] if not Game.d.finished else 0.1
 	apply_zone(0.0)
 	skyline.setup(city, look, world_index)
 
 
 func half_width_at(z: float) -> float:
 	return (view.z - z) * HALF * aspect
+
+
+## The Moon keeps its corner of the sky and grows with every district. On the last road the painted one turns into the
+## real one, hanging behind the gate.
+func _show_moon(dt: float) -> void:
+	var f := clampf(view.x / length if length < 1e6 else 0.5, 0.0, 1.0)
+	var w := float(mini(world, 5)) + f
+	var r := [0.165, 0.20, 0.24, 0.29, 0.35, 0.43, 0.56][int(w)] as float
+	r = lerpf(r, [0.20, 0.24, 0.29, 0.35, 0.43, 0.56, 0.56][int(w)], fposmod(w, 1.0))
+	r *= 1.0 + 0.12 * clampf(plane_at.y / 60.0, 0.0, 1.0)
+	var wide := clampf((aspect - 0.6) / 1.0, 0.0, 1.0)
+	var at := Vector2(lerpf(0.42, 0.62 - 0.05 * f, wide), 0.40 + 0.28 * tan(pitch) / HALF)
+	var far := 2100.0
+	if world == 5:
+		var goal := cam.global_transform.affine_inverse() * Vector3(length + 70.0, 62.0, -60.0)
+		var d := maxf(-goal.z, 1.0)
+		var there := Vector2(goal.x / (d * HALF * aspect), goal.y / (d * HALF))
+		var k := smoothstep(9.0, 1.3, there.x / at.x)
+		at = Vector2(minf(at.x, there.x), lerpf(at.y, there.y, k))
+		r = lerpf(r, 50.0 / (d * HALF), k)
+		far = exp(lerpf(log(far), log(d), k))
+	if moon_view != Vector3.ZERO or _moon_k > 0.0:
+		_moon_k = move_toward(_moon_k, 1.0 if moon_view != Vector3.ZERO else 0.0, dt * 0.8)
+		if moon_view != Vector3.ZERO:
+			_moon_v = moon_view
+		var u := smoothstep(0.0, 1.0, _moon_k)
+		at = at.lerp(Vector2(_moon_v.x, _moon_v.y), u)
+		r = lerpf(r, _moon_v.z, u)
+		if moon_near > 0.0:
+			far = exp(lerpf(log(far), log(moon_near), clampf(u * 1.6 - 0.6, 0.0, 1.0)))
+	moon.hang(cam, aspect, at, r, far)
+	var p := cam.unproject_position(Vector3(plane_at.x, plane_at.y, 0.0))
+	var s := get_viewport().get_visible_rect().size
+	var to := Vector2(p.x / s.x * 2.0 - 1.0, 1.0 - p.y / s.y * 2.0) - at
+	moon.gaze = to / maxf(to.length(), 0.6) if watch_letter else moon.gaze
+	moon.doze = moon_doze * (1.0 - 0.55 * smoothstep(0.55, 0.9, wonder))
+	moon.tick(dt)
+	sky.set_shader_parameter("moon", at)
+	sky.set_shader_parameter("moon_size", r)
+
+
+## Take the Moon to its title place without the slow glide.
+func moon_now(v: Vector3) -> void:
+	_late = late
+	_dim = dim
+	moon_view = v
+	_moon_v = v
+	_moon_k = 1.0
 
 
 ## Bump the camera. 1 is a proper thump.
@@ -154,7 +217,10 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 		if front >= edge - 9.0:
 			front = minf(front + dt * 30.0, edge + 60.0)
 	_last_x = x
-	apply_zone(clampf(x / length if length < 1e6 else fposmod(x, Looks.STRETCH) / Looks.STRETCH, 0.0, 1.0))
+	_late = move_toward(_late, late, dt * 0.45)
+	_dim = lerpf(_dim, dim, 1.0 - exp(-dt * 2.5))
+	var f := clampf(x / length if length < 1e6 else fposmod(x, Looks.STRETCH) / Looks.STRETCH, 0.0, 1.0)
+	apply_zone(lerpf(f, 1.0, smoothstep(0.0, 1.0, _late)))
 	city.show_view(x, half_width_at, dt)
 	if water:
 		water.show_view(x, half_width_at, dt)
@@ -167,6 +233,7 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 	RenderingServer.global_shader_parameter_set("g_beat", beat)
 	sky.set_shader_parameter("aspect", aspect)
 	sky.set_shader_parameter("horizon", tan(tilt) / HALF - 0.10)
+	_show_moon(dt)
 
 
 ## Light for a place in the world, blended between the zones of the look.
@@ -192,9 +259,9 @@ func apply_zone(f: float) -> void:
 		var l := c.srgb_to_linear()
 		return Vector4(l.r * m, l.g * m, l.b * m, m)
 	var g := RenderingServer.global_shader_parameter_set
-	g.call("g_key", lin.call(mixc.call("key"), mixf.call("key_m")))
-	g.call("g_sky", lin.call(mixc.call("amb"), mixf.call("amb_m")))
-	g.call("g_street", lin.call(mixc.call("street"), mixf.call("street_m")))
+	g.call("g_key", lin.call(mixc.call("key"), mixf.call("key_m") * _dim))
+	g.call("g_sky", lin.call(mixc.call("amb"), mixf.call("amb_m") * _dim))
+	g.call("g_street", lin.call(mixc.call("street"), mixf.call("street_m") * _dim))
 	var fg: Vector4 = lin.call(mixc.call("fog"), 1.0)
 	fg.w = mixf.call("fog_a")
 	var f2: Vector4 = lin.call(mixc.call("fog2"), 1.0)

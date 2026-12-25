@@ -71,6 +71,34 @@ static func for_power(id: String) -> Dictionary:
 	return {"title": q.name, "text": q.text, "pic": "pw_" + id, "ink": q.ink, "tip": q.get("tip", ""), "kicker": "You found"}
 
 
+const THROW := {"title": "Throwing", "kicker": "The basics", "ink": "red", "pic": "hand_grab",
+	"text": "Grab the letter, pull back a little, swing forward and let go while your hand is still moving. The faster the swing, the harder the throw.",
+	"tip": "The dotted line shows the best angle. A full swing along it is a crisp throw: faster, and worth extra coins."}
+const LAND := {"title": "Your journey", "kicker": "The basics", "ink": "blue", "pic": "plane_letter",
+	"text": "The letter stays where it lands, and the next throw starts there. Metres and coins fill your purse; every third throw the workshop opens.",
+	"tip": "Fewer throws across a district earn a better postal class."}
+const STALL := {"title": "Stalling", "kicker": "Too steep, too slow", "ink": "red", "pic": "g_down",
+	"text": "Pull up too hard and the wings lose their grip on the air. Let go of W, dip the nose with S, and fly on once you are fast again.",
+	"touch": "Pull up too hard and the wings lose their grip on the air. Let go, slide down to dip the nose, and fly on once you are fast again."}
+
+
+## Every card met so far, for the handbook.
+static func known() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [THROW, LAND]
+	for u in Upgrades.LIST:
+		if Game.level(u.id) > 0:
+			out.append(for_upgrade(u.id))
+			if u.id == "steer":
+				out.append(STALL)
+	for id: String in Powers.LIST:
+		if Game.d.seen.has("pw_" + id):
+			out.append(for_power(id))
+	for id: String in Powers.PLACES:
+		if Game.d.seen.has("pl_" + id):
+			out.append(for_power(id))
+	return out
+
+
 func open(d: Dictionary) -> void:
 	if on:
 		_queue.append(d)
@@ -113,13 +141,18 @@ func _layout() -> void:
 	if _keys().size() > 0:
 		h += 104.0
 	if String(data.get("tip", "")) != "":
-		h += 74.0
+		h += maxf(74.0, Ui.lines(Ui.HAND, String(data.tip), _tip_width(w), 34).size() * 34.0 + 14.0)
 	if tall:
 		h += 190.0
 	board.size = Vector2(w, h)
 	board.home = Vector2((s.x - w) * 0.5, maxf(70.0, (s.y - h) * 0.42))
 	(board.get_child(0) as Control).size = board.size
 	ok.position = Vector2(w - ok.size.x - 54.0, h - 62.0)
+
+
+## The tip keeps clear of the button in the corner.
+func _tip_width(w: float) -> float:
+	return w - 116.0 if w < 760.0 else w - ok.size.x - 54.0 - 58.0 - 30.0
 
 
 func _keys() -> Array:
@@ -221,7 +254,7 @@ class Face extends Control:
 				kx += Ui.say(self, Ui.TEXT, k[1], Vector2(kx, y), 32, ink) + 34.0
 			y += 44.0
 		if String(d.get("tip", "")) != "":
-			Ui.write(self, Ui.HAND, d.tip, Rect2(58.0, y + 12.0, w - 116.0 - (0.0 if tall else 200.0), 90), 34, Color("a02818"), HORIZONTAL_ALIGNMENT_LEFT, 1.0)
+			Ui.write(self, Ui.HAND, d.tip, Rect2(58.0, y + 12.0, o._tip_width(w), 90), 34, Color("a02818"), HORIZONTAL_ALIGNMENT_LEFT, 1.0)
 
 
 ## A wooden hand shows how to throw, over and over, until the player does it.

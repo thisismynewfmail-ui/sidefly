@@ -21,6 +21,7 @@ var sound := "click"
 var pull := 0.0                    ## 0..1: gently asks to be pressed
 var hold := false                  ## stays down: for tabs and switches
 var angle := 0.0                   ## stuck on a little crooked
+var tip := ""                      ## what a round one is for, on a strip of tape above it
 
 var _hover := 0.0
 var _down := 0.0
@@ -177,6 +178,11 @@ func _draw() -> void:
 		if sub != "":
 			Ui.say(self, Ui.TEXT, sub, Vector2(0, y + font_size * 0.52), int(font_size * 0.56), Color(ink, 0.85), 0.5)
 	draw_set_transform(Vector2.ZERO)
+	if tip != "" and _hover > 0.02:
+		var tw := Ui.width(Ui.BOLD, tip, 32) + 44.0
+		var q := Rect2(w * 0.5 - tw * 0.5, -66.0 - 6.0 * _hover, tw, 48.0)
+		Ui.nine(self, "tape", q, Color(1, 1, 1, _hover), 1.0)
+		Ui.say(self, Ui.BOLD, tip, q.get_center(), 32, Color(Pal.INK, _hover), 0.5)
 
 
 func _disc(id: String, r: Rect2, c: Color) -> void:

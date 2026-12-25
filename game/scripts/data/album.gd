@@ -52,7 +52,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "nap", "name": "Do Not Disturb", "text": "Let the plane fall asleep.", "hint": "Do nothing, properly.", "coins": 100, "secret": true},
 	{"id": "cranes1", "name": "Paper Trail", "text": "Find a golden crane.", "hint": "Something golden is hiding.", "coins": 200, "secret": true},
 	{"id": "cranes18", "name": "A Wish", "text": "Find all eighteen golden cranes.", "hint": "Keep folding.", "coins": 50000, "secret": true},
-	{"id": "letter", "name": "Dear Moon", "text": "Read the whole letter.", "hint": "Pieces of it blew away.", "coins": 25000, "secret": true},
+	{"id": "letter", "name": "The Second Page", "text": "Find every scrap of the second page.", "hint": "The wind took the second page.", "coins": 25000, "secret": true},
 ]
 
 

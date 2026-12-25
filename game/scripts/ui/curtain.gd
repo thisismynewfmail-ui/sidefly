@@ -57,19 +57,17 @@ func _place() -> void:
 	_tape.position = Vector2(hw - 75.0, -40.0)
 
 
-## Shut the box, do what has to be done in the dark, open it.
+## Shut the box, do what has to be done in the dark, open it. Returns when it is open wide enough to click through.
 func swap(what: Callable, tape := true) -> void:
 	if busy:
 		what.call()
 		return
 	busy = true
 	Audio.sfx("fold", 0.6)
-	var tw := create_tween()
-	tw.tween_method(_set_p, 0.0, 1.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _move(1.0, 0.24 * (1.0 - _p), Tween.TRANS_QUAD, Tween.EASE_IN)
 	Audio.sfx("stamp", 0.25, 0.7)
 	if tape:
-		tw = create_tween()
+		var tw := create_tween()
 		tw.tween_method(_set_t, 0.0, 1.0, 0.10)
 		await tw.finished
 	await what.call()
@@ -78,10 +76,7 @@ func swap(what: Callable, tape := true) -> void:
 	_set_t(0.0)
 	if tape:
 		Audio.sfx("peel", 0.6)
-	tw = create_tween()
-	tw.tween_method(_set_p, 1.0, 0.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await tw.finished
-	busy = false
+	await _open(0.30)
 
 
 func shut() -> void:
@@ -91,9 +86,23 @@ func shut() -> void:
 func open() -> void:
 	busy = true
 	Audio.sfx("peel", 0.5)
-	var tw := create_tween()
-	tw.tween_method(_set_p, 1.0, 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	await _open(0.45)
+
+
+var _tw: Tween
+
+func _move(to: float, secs: float, trans: Tween.TransitionType, easing: Tween.EaseType) -> void:
+	if _tw:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_method(_set_p, _p, to, maxf(secs, 0.01)).set_trans(trans).set_ease(easing)
+	await _tw.finished
+
+
+func _open(secs: float) -> void:
+	_move(0.0, secs, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+	while _p > 0.30:                          # what is behind can already be clicked; a new swap may start any time
+		await get_tree().process_frame
 	busy = false
 
 

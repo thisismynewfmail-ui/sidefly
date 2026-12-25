@@ -29,7 +29,7 @@ var _shown := ""
 var _next_name := ""
 var _foot_y := 0.0
 var _note: Control
-var _first := false                      ## the very first visit: everything is new, so nothing says so
+var first_visit := false                      ## the very first visit: everything is new, so nothing says so
 
 
 func _init() -> void:
@@ -68,7 +68,7 @@ func open() -> void:
 	_t = 0.0
 	_coins.clear()
 	balance = Game.coins()
-	_first = Game.first_time("shop")
+	first_visit = Game.first_time("shop")
 	for c in cells:
 		c.queue_free()
 	cells.clear()
@@ -108,7 +108,7 @@ func _cell(u: Dictionary, locked: bool) -> void:
 	c.def = u
 	c.locked = locked
 	c.lean = randf_range(-0.022, 0.022)
-	c.fresh = not locked and not _first and not Game.d.seen.has("sale_" + String(u.id))
+	c.fresh = not locked and not first_visit and not Game.d.seen.has("sale_" + String(u.id))
 	c.wait = 0.25 + 0.035 * cells.size()
 	sheet.add_child(c)
 	cells.append(c)

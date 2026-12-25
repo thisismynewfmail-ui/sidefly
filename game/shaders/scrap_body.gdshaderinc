@@ -11,6 +11,7 @@ uniform vec4 road = vec4(0.0);       // a1, k1, a2, k2
 uniform vec4 road2 = vec4(0.0);      // p1, p2, length, 1 on water
 uniform float watch = 1.0;
 uniform float doze = 0.0;            // eyelids: 0 awake, 1 fast asleep
+uniform vec3 gaze = vec3(0.0);       // a look to follow instead of the letter: x, y, how much
 uniform float haze = 1.0;
 uniform float lift = 0.0;            // things to pick up carry a little extra light
 uniform vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
@@ -182,6 +183,7 @@ vec3 eyeball(vec2 p, vec3 iris, vec2 mid, float seed, vec3 key, vec3 amb) {
 	vec2 look = to / max(far, 0.001) * (0.50 * far / (far + 9.0));
 	vec2 idle = vec2(noise1(g_time * 0.7 + id * 20.0) - 0.5, noise1(g_time * 0.6 + id * 50.0) - 0.5) * 0.7;
 	look = mix(idle, look, smoothstep(170.0, 90.0, far) * watch);
+	look = mix(look, gaze.xy + 0.06 * idle, gaze.z);
 	look += 0.015 * vec2(hash1(floor(g_time * 7.0) + id), hash1(floor(g_time * 6.0) - id));
 	vec3 g = normalize(vec3(look, sqrt(max(1.0 - dot(look, look), 0.05))));
 	float a = acos(clamp(dot(n, g), -1.0, 1.0));

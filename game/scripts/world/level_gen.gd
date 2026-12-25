@@ -295,6 +295,16 @@ const LETTERS := [
 ]
 
 
+## What the logbook already has does not hang in the sky again.
+func forget(cranes: Array, letters: Array, charms: Array) -> void:
+	items = items.filter(func(it: Item) -> bool:
+		match it.kind:
+			&"crane": return not cranes.has(it.v)
+			&"letter": return not letters.has(it.v)
+			&"charm": return not charms.has(Charms.LIST[it.v].id)
+		return true)
+
+
 func _place_secrets() -> void:
 	for i in 3:
 		var c: Array = CRANES[index][i]

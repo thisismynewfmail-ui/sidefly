@@ -1,0 +1,168 @@
+extends RefCounted
+## Steps: [wait, s]  [until, STATE, most seconds]  [mode, MODE, most seconds]  [shot]  [say]
+##        [btn, "words on it"]  [click, x, y]  [press, x, y]  [move, x, y, s]  [let]      (positions in shares of the window)
+##        [tap, key]  [down, key]  [up, key]
+##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
+
+const DT := 1.0 / 30.0
+var tree: SceneTree
+var main: Node
+var out := ""
+var mouse := Vector2.ZERO
+var held := 0
+var t := 0.0
+var shots := 0
+
+
+func send(e: InputEvent) -> void:
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func to_window(p: Vector2) -> Vector2:
+	return p * Vector2(DisplayServer.window_get_size())
+
+
+func mouse_to(p: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = to_window(p)
+	e.global_position = e.position
+	e.relative = e.position - to_window(mouse)
+	e.button_mask = held
+	mouse = p
+	Input.warp_mouse(e.position)
+	send(e)
+
+
+func button(p: Vector2, down: bool) -> void:
+	held = MOUSE_BUTTON_MASK_LEFT if down else 0
+	var e := InputEventMouseButton.new()
+	e.position = to_window(p)
+	e.global_position = e.position
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.button_mask = held
+	send(e)
+
+
+func key(name_: String, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = OS.find_keycode_from_string(name_)
+	e.physical_keycode = e.keycode
+	e.pressed = down
+	send(e)
+
+
+func frame(draw := false) -> void:
+	RenderingServer.render_loop_enabled = draw
+	t += DT
+	main.play.test_clock = t
+	await tree.process_frame
+
+
+func click(p: Vector2) -> void:
+	mouse_to(p)
+	await frame()
+	button(p, true)
+	await frame()
+	button(p, false)
+	await frame()
+
+
+func middle(c: Control) -> Vector2:
+	return tree.root.get_final_transform() * c.get_global_transform_with_canvas() * (c.size * 0.5) / Vector2(DisplayServer.window_get_size())
+
+
+func find_btn(n: Node, words: String) -> Control:
+	for c in n.get_children(true):
+		if c is Control and not (c as Control).is_visible_in_tree():
+			continue
+		if c is Btn and String(c.text) == words and c.enabled:
+			return c
+		var f := find_btn(c, words)
+		if f: return f
+	return null
+
+
+func resolve(path: String) -> Array:
+	var o: Object = main
+	var parts := path.split(".")
+	for i in parts.size() - 1:
+		o = o.get(parts[i])
+	return [o, parts[-1]]
+
+
+func run(t_: SceneTree, prefix: String, steps: Array) -> void:
+	tree = t_
+	out = prefix
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	tree.root.add_child(main)
+	tree.current_scene = main
+	while not main.started:
+		await tree.process_frame
+	for q: Array in steps:
+		match String(q[0]):
+			"wait":
+				var end := t + float(q[1])
+				while t < end: await frame()
+			"until", "mode":
+				var end := t + (float(q[2]) if q.size() > 2 else 30.0)
+				var is_now := func() -> bool:
+					return (main.Now.keys()[main.now] if q[0] == "until" else Play.Mode.keys()[main.play.mode]) == q[1]
+				while not is_now.call() and t < end: await frame()
+				if not is_now.call(): print("NOT REACHED ", q[1], " ", main.describe())
+			"shot":
+				await frame(true)
+				await RenderingServer.frame_post_draw
+				tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+				print("shot %d t %.1f %s" % [shots, t, main.describe()])
+				shots += 1
+			"say": print("t %.1f %s" % [t, main.describe()])
+			"under":                                             # what a click here would hit
+				mouse_to(Vector2(q[1], q[2]))
+				await frame()
+				await frame()
+				var c := tree.root.gui_get_hovered_control()
+				print("under the mouse: ", c.get_path() if c else "nothing")
+			"btn":
+				var b := find_btn(main, q[1])
+				if b == null: print("NO BUTTON ", q[1], " ", main.describe())
+				else:
+					await click(middle(b))
+			"click": await click(Vector2(q[1], q[2]))
+			"press":
+				mouse_to(Vector2(q[1], q[2]))
+				await frame()
+				button(mouse, true)
+			"let": button(mouse, false)
+			"move":
+				var a := mouse
+				var f := 0.0
+				while f < 1.0:
+					f = minf(f + DT / float(q[3]), 1.0)
+					mouse_to(a.lerp(Vector2(q[1], q[2]), f))
+					await frame()
+			"tap":
+				key(q[1], true)
+				await frame()
+				key(q[1], false)
+				await frame()
+			"down": key(q[1], true)
+			"up": key(q[1], false)
+			"buy":
+				var c: Control = main.shop._find(q[1])
+				await click(middle(c))
+				if main.shop.chosen != q[1]: print("the mouse is over ", main.shop.chosen, " instead of ", q[1])
+			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
+			"put": main.play.place(q[1])
+			"call":
+				var r := resolve(q[1])
+				(r[0] as Object).callv(r[1], q.slice(2))
+				await frame()
+			"set":
+				var r := resolve(q[1])
+				(r[0] as Object).set(r[1], q[2])
+				await frame()
+			_: print("UNKNOWN STEP ", q)
+	print("SHOTS ", shots)
+	tree.quit()
