@@ -58,6 +58,7 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 	terrain = t
 	length = t.length
 	pavement.water = t.water
+	pavement.pull = float(Worlds.get_def(world_index).gravity)
 	if not t.water:
 		_shades = Shades.new(t, true)
 		add_child(_shades)

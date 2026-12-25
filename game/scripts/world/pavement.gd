@@ -36,6 +36,7 @@ class Thing:
 var things := {}                         ## Vector3i(lane, block, number) -> Thing
 var near: Array[Thing] = []              ## those in view, from left to right
 var water := false
+var pull := 1.0                          ## how heavy everything is here
 var clacks := PackedVector2Array()       ## where something came down in this picture, and how hard
 var rustles := PackedVector2Array()      ## where leaves rustled, and how much
 
@@ -166,9 +167,9 @@ func step(dt: float) -> void:
 ## A box stands on its base until something lifts it onto an edge. Then it comes back, and every time it lands flat it
 ## loses some of its swing.
 func _box(t: Thing, h: float) -> void:
-	var hold := G * sin(maxf(atan2((t.p.foot.y - t.p.foot.x) * 0.5, t.p.h * 0.5) - absf(t.a), 0.05)) * 0.9
+	var hold := G * pull * sin(maxf(atan2((t.p.foot.y - t.p.foot.x) * 0.5, t.p.h * 0.5) - absf(t.a), 0.05)) * 0.9
 	if t.y > 0.0 or t.v > 0.0:                         # in the air nothing holds it
-		t.v -= G * 1.6 * h
+		t.v -= G * pull * 1.6 * h
 		t.y += t.v * h
 		t.a += t.w * h
 		if t.y <= 0.0:

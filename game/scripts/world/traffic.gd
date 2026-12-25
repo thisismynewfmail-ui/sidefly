@@ -176,7 +176,12 @@ func show_view(cx: float, half: Callable, dt: float) -> void:
 func road(l: Lane) -> Callable:
 	if l.water:
 		return func(x: float) -> float: return l.y + terrain.height(x, Stage.now)
-	return func(x: float) -> float: return l.y + terrain.height(x)
+	return func(x: float) -> float: return l.y + terrain.height(x) + _joint(x)
+
+
+## The street is laid board by board, the rails piece by piece: every twelve metres a joint that everybody feels in the springs.
+static func _joint(x: float) -> float:
+	return 0.032 * maxf(1.0 - absf(fposmod(x, 12.0) - 6.0) / 0.4, 0.0)
 
 
 ## What carries a flyer: a road that is not there, never quite level.
