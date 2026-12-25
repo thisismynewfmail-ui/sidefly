@@ -1,0 +1,12 @@
+# Godot
+.godot/
+*.translation
+# Python / Blender
+__pycache__/
+*.blend1
+*.blend2
+# build output
+/build/
+/art/out/
+/audio/out/
+.DS_Store
