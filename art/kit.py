@@ -1,14 +1,15 @@
-"""Papercraft kit: everything in the game's worlds is cut, folded and rolled from these few shapes.
+"""The scrap kit: every building, creature and gadget in the city is cut, stacked, taped and bolted from these.
 
-Blender axes while modelling: X right, Z up, the audience sits at -Y. The glTF exporter turns that into
-Godot's X right, Y up, audience at +Z.
+Blender axes while modelling: X right, Z up, the audience sits at -Y. The glTF exporter turns that into Godot's
+X right, Y up, audience at +Z. One unit is one metre in the game; the plane is about 1.4 long.
 
 Every face carries
-  * a flat paper colour       (colour attribute "Color", rgb)
-  * a print pattern index     (colour attribute "Color", alpha = index / 32): newsprint, ruled lines, ...
-  * pattern UVs in metres     (UV map "pattern")
-  * light atlas UVs           (UV map "light", unwrapped later)
-Cut edges are always the white core of the sheet: that edge is the look of this game.
+  * its own colour               (colour attribute "Color", rgb, linear)
+  * a material number            (same attribute, alpha = number / 32)
+  * material UVs in metres       (UV map "pattern"), or 0..1 / -1..1 coordinates for screens and eyes
+  * light atlas UVs              (UV map "light", made by bake.py)
+Cut edges and glowing things stay out of the light atlas: the shader lights them by formula.
+Glow cards (the soft light around a tube) are a second mesh, drawn additively.
 """
 import math
 import os
@@ -18,15 +19,18 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-CORE = "#fffdf6"      # the inside of a sheet of paper
-T = 0.05              # default sheet thickness in metres
+# tileable materials, same order as tools/make_materials.py
+CARD, EDGE, PAPER, WOOD, DENIM, TARTAN, KNIT, TIN, FOIL, PLASTIC, PCB, BUBBLE, NEWS, STRIPE, TAPE, CORK = range(16)
+# drawn by the shader
+NEON, EYE, WINDOW, SCREEN, LED, EQ, GLASS, PAINT, PULSE = range(16, 25)
+EMIT = (NEON, WINDOW, SCREEN, LED, EQ, PULSE)
 
-# Print patterns, shared with shaders/paper.gdshaderinc and tools/make_textures.py
-PLAIN, RULED, GRID, NEWS, HALFTONE, CORRUGATED, KRAFT, SEIGAIHA, ASANOHA, BLUE_GRID, STARS, WOOD, SHEET, CHECK, WINDOW, TAPE = range(16)
+KRAFT, KRAFT2, KRAFT3 = "#c9955f", "#b07d4b", "#8f6238"
+INK, WHITE, CREAM = "#17142b", "#f7f3ea", "#f0dfc0"
+PINK, CYAN, AMBER, LIME, VIOLET, REDN, BLUEN, ICE = "#ff2f8e", "#19e3ff", "#ffa51f", "#a8ff3a", "#9a4dff", "#ff3b30", "#2f7bff", "#d8f6ff"
 
 
 def lin(hexcol):
-    """sRGB hex to linear rgb, which is what glTF vertex colours are."""
     h = hexcol.lstrip("#")
     out = []
     for i in (0, 2, 4):
@@ -36,7 +40,6 @@ def lin(hexcol):
 
 
 def shade(hexcol, f):
-    """Lighter (f > 1) or darker (f < 1) version of a paper colour, still hex."""
     h = hexcol.lstrip("#")
     v = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
     v = [c * f if f <= 1 else 255 - (255 - c) / f for c in v]
@@ -50,21 +53,28 @@ def mix(a, b, t):
 
 
 class Piece:
-    """A growing mesh. Methods return self so shapes chain; at() and friends move only what was added last."""
+    """A growing mesh. Methods return self so calls chain; move() and friends act on what was added last."""
 
     def __init__(self, seed=1):
-        self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.float_color.new("Color")
-        self.uv = self.bm.loops.layers.uv.new("pattern")
         self.rng = random.Random(seed)
+        self.bm, self.col, self.uv, self.edge = self._mesh()
+        self.gm, self.gcol, self.guv, _ = self._mesh()
         self.last = []
+        self.glast = []
 
-    # --- low level ---------------------------------------------------------------------------
-    def _paint(self, faces, color, pattern=PLAIN, scale=1.0, axes=None):
+    @staticmethod
+    def _mesh():
+        bm = bmesh.new()
+        return bm, bm.loops.layers.float_color.new("Color"), bm.loops.layers.uv.new("pattern"), bm.faces.layers.int.new("edge")
+
+    # --- low level --------------------------------------------------------------------------------
+    def _paint(self, faces, color, mat=CARD, scale=1.0, axes=None, edge=False):
         c = lin(color)
-        rgba = (c[0], c[1], c[2], pattern / 32.0)
+        rgba = (c[0], c[1], c[2], mat / 32.0)
         for f in faces:
+            f.normal_update()
             n = f.normal
+            f[self.edge] = 1 if (edge or mat in EMIT or mat == EYE) else 0
             for l in f.loops:
                 l[self.col] = rgba
                 p = l.vert.co
@@ -75,82 +85,107 @@ class Piece:
                 else:
                     l[self.uv].uv = (p.x * scale, p.y * scale)
 
+    def _face(self, vs, color, mat, uvs=None, edge=False):
+        f = self.bm.faces.new(vs)
+        c = lin(color)
+        f[self.edge] = 1 if (edge or mat in EMIT or mat == EYE) else 0
+        for i, l in enumerate(f.loops):
+            l[self.col] = (c[0], c[1], c[2], mat / 32.0)
+            if uvs:
+                l[self.uv].uv = uvs[i]
+        return f
+
     def _begin(self):
-        return set(self.bm.verts)
+        return set(self.bm.verts), set(self.gm.verts)
 
     def _end(self, before):
-        self.last = [v for v in self.bm.verts if v not in before]
+        self.last = [v for v in self.bm.verts if v not in before[0]]
+        self.glast = [v for v in self.gm.verts if v not in before[1]]
         return self
 
-    # --- moving the last thing added ------------------------------------------------------------
+    def mark(self):
+        """Remember this moment; group(mark) then moves everything added since as one."""
+        return self._begin()
+
+    def group(self, before):
+        return self._end(before)
+
+    # --- moving the last thing added ------------------------------------------------------------------
+    def warp(self, fn):
+        for v in self.last + self.glast:
+            v.co = Vector(fn(v.co.x, v.co.y, v.co.z))
+        return self
+
     def move(self, x=0, y=0, z=0):
-        bmesh.ops.translate(self.bm, verts=self.last, vec=(x, y, z))
+        d = Vector((x, y, z))
+        for v in self.last + self.glast:
+            v.co += d
         return self
 
     def turn(self, deg, axis="Z", about=(0, 0, 0)):
-        bmesh.ops.rotate(self.bm, verts=self.last, cent=about, matrix=Matrix.Rotation(math.radians(deg), 3, axis))
+        m = Matrix.Rotation(math.radians(deg), 3, axis)
+        c = Vector(about)
+        for v in self.last + self.glast:
+            v.co = c + m @ (v.co - c)
         return self
 
-    def size(self, sx=1, sy=1, sz=1, about=(0, 0, 0)):
+    def size(self, sx=1, sy=None, sz=None, about=(0, 0, 0)):
+        sy = sx if sy is None else sy
+        sz = sx if sz is None else sz
         c = Vector(about)
-        for v in self.last:
+        for v in self.last + self.glast:
             d = v.co - c
             v.co = c + Vector((d.x * sx, d.y * sy, d.z * sz))
         return self
 
-    def warp(self, fn):
+    def dent(self, amount=0.05):
+        """Nothing in this city is quite straight."""
+        r = self.rng
         for v in self.last:
-            v.co = Vector(fn(v.co.x, v.co.y, v.co.z))
+            v.co += Vector((r.uniform(-1, 1), r.uniform(-1, 1) * 0.4, r.uniform(-1, 1))) * amount
         return self
 
-    def wobble(self, amount=0.01):
-        """Nobody cuts perfectly straight."""
-        for v in self.last:
-            v.co += Vector((self.rng.uniform(-1, 1), self.rng.uniform(-1, 1) * 0.3, self.rng.uniform(-1, 1))) * amount
-        return self
-
-    # --- shapes -------------------------------------------------------------------------------------
-    def sheet(self, outline, color, back=None, t=T, holes=(), pattern=PLAIN, scale=1.0, core=CORE, bend=None, sub=0.0):
-        """A cut sheet standing upright in the XZ plane, facing the audience. bend(x, z) -> y offset."""
+    # --- boards --------------------------------------------------------------------------------------
+    def sheet(self, outline, color=KRAFT, t=1.0, mat=CARD, scale=1.0, holes=(), edge_col=None, layers=1, back=False, flat_edge=False):
+        """A board standing upright in XZ: front face at y = 0 towards the audience, t thick, corrugated cut edge."""
         before = self._begin()
-        loops = [outline] + list(holes)
+        rings = []
         edges = []
-        for pts in loops:
+        for pts in [outline] + list(holes):
             vs = [self.bm.verts.new((p[0], 0, p[1])) for p in pts]
+            rings.append(vs)
             edges += [self.bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
         res = bmesh.ops.triangle_fill(self.bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0, -1, 0))
         faces = [g for g in res["geom"] if isinstance(g, bmesh.types.BMFace)]
         if holes:
             faces = self._drop_holes(faces, holes)
-        if sub > 0:
-            self._grid_cut(faces, sub)
-            faces = [f for f in self.bm.faces if all(v not in before for v in f.verts)]
         for f in faces:
             f.normal_update()
             if f.normal.y > 0:
                 f.normal_flip()
-        ext = bmesh.ops.extrude_face_region(self.bm, geom=faces, use_keep_orig=True)
-        new_faces = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMFace)]
-        new_verts = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
-        bmesh.ops.translate(self.bm, verts=new_verts, vec=(0, t, 0))
-        mine = [f for f in self.bm.faces if all(v not in before for v in f.verts)]
-        fset, bset = set(faces), set(new_faces)
-        for f in new_faces:
-            f.normal_update()
-            if f.normal.y < 0:
-                f.normal_flip()
-        sides = [f for f in mine if f not in fset and f not in bset]
-        for f in mine:
-            f.normal_update()
-        bmesh.ops.recalc_face_normals(self.bm, faces=mine)
-        self._paint(fset, color, pattern, scale, "xz")
-        self._paint(bset, back or color, pattern, scale, "xz")
-        self._paint(sides, core)
-        self._end(before)
-        if bend:
-            for v in self.last:
-                v.co.y += bend(v.co.x, v.co.z)
-        return self
+        self._paint(faces, color, mat, scale, "xz")
+        if t > 0:
+            ec = edge_col or shade(color, 0.92)
+            corr = t >= 0.22 and mat == CARD and not flat_edge
+            for k, vs in enumerate(rings):
+                n = len(vs)
+                area = sum(vs[i].co.x * vs[(i + 1) % n].co.z - vs[(i + 1) % n].co.x * vs[i].co.z for i in range(n))
+                order = vs if (area > 0) == (k == 0) else vs[::-1]        # solid on the left
+                back_v = [self.bm.verts.new((v.co.x, t, v.co.z)) for v in order]
+                run = 0.0
+                for i in range(n):
+                    j = (i + 1) % n
+                    l = (order[j].co - order[i].co).length
+                    if corr:
+                        u0, u1 = run * layers / t * 0.25, (run + l) * layers / t * 0.25
+                        uv = ((u0, 0), (u0, layers), (u1, layers), (u1, 0))
+                    else:
+                        uv = ((run * scale, 0), (run * scale, t * scale), ((run + l) * scale, t * scale), ((run + l) * scale, 0))
+                    self._face((order[i], back_v[i], back_v[j], order[j]), ec, EDGE if corr else (mat if mat != CARD else PAPER), uv, edge=True)
+                    run += l
+                if back and k == 0 and not holes:
+                    self._face(back_v if area > 0 else back_v[::-1], shade(color, 0.8), mat, [(v.co.x * scale, v.co.z * scale) for v in (back_v if area > 0 else back_v[::-1])])
+        return self._end(before)
 
     def _drop_holes(self, faces, holes):
         def inside(pt, poly):
@@ -170,104 +205,92 @@ class Piece:
             bmesh.ops.delete(self.bm, geom=drop, context="FACES_ONLY")
         return keep
 
-    def _grid_cut(self, faces, step):
-        verts = {v for f in faces for v in f.verts}
-        xs = [v.co.x for v in verts]
-        zs = [v.co.z for v in verts]
-        for axis, lo, hi in ((0, min(xs), max(xs)), (2, min(zs), max(zs))):
-            n = int((hi - lo) / step)
-            for i in range(1, n + 1):
-                p = [0, 0, 0]
-                p[axis] = lo + (hi - lo) * i / (n + 1)
-                nrm = [0, 0, 0]
-                nrm[axis] = 1
-                live = {v for v in verts if v.is_valid}
-                geom = [f for f in self.bm.faces if all(v in live for v in f.verts)]
-                geom += list({e for f in geom for e in f.edges}) + list({v for f in geom for v in f.verts})
-                r = bmesh.ops.bisect_plane(self.bm, geom=geom, plane_co=p, plane_no=nrm)
-                verts |= {g for g in r["geom"] if isinstance(g, bmesh.types.BMVert)}
-                verts |= {g for g in r["geom_cut"] if isinstance(g, bmesh.types.BMVert)}
+    def decal(self, outline, color, mat=PAINT, scale=1.0, y=-0.03):
+        """Paint, paper or tape lying on a face at y."""
+        self.sheet(outline, color, t=0, mat=mat, scale=scale)
+        return self.move(0, y, 0)
 
-    def box(self, w, d, h, color, side=None, top=None, pattern=PLAIN, scale=1.0, taper=1.0):
-        """Folded box standing on z = 0, centred on x and y. Fold lines stay sharp."""
+    def box(self, w, d, h, color=KRAFT, mat=CARD, scale=1.0, side=None, top=None, taper=1.0, trim=0.0, bottom=False):
+        """A box standing on z = 0, centred on x and y. trim draws worn, lighter fold lines."""
         before = self._begin()
-        x, y = w / 2, d / 2
-        k = taper
+        x, y, k = w / 2, d / 2, taper
         v = [self.bm.verts.new(p) for p in (
             (-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0), (-x * k, -y * k, h), (x * k, -y * k, h), (x * k, y * k, h), (-x * k, y * k, h))]
-        front = self.bm.faces.new((v[0], v[1], v[5], v[4]))
-        right = self.bm.faces.new((v[1], v[2], v[6], v[5]))
-        backf = self.bm.faces.new((v[2], v[3], v[7], v[6]))
-        left = self.bm.faces.new((v[3], v[0], v[4], v[7]))
-        lid = self.bm.faces.new((v[4], v[5], v[6], v[7]))
-        for f in (front, right, backf, left, lid):
-            f.normal_update()
-        self._paint((front, backf), color, pattern, scale)
-        self._paint((right, left), side or shade(color, 0.86), pattern, scale)
-        self._paint((lid,), top or shade(color, 1.25), PLAIN, scale)
+        quads = [((0, 1, 5, 4), color), ((1, 2, 6, 5), side or shade(color, 0.88)), ((3, 0, 4, 7), side or shade(color, 0.88)), ((4, 5, 6, 7), top or shade(color, 1.12))]
+        if bottom:
+            quads.append(((3, 2, 1, 0), shade(color, 0.7)))
+        for q, c in quads:
+            f = self.bm.faces.new([v[i] for i in q])
+            self._paint((f,), c, mat, scale)
+        if trim > 0:
+            for s in (-1, 1):
+                self._quad((s * x - (trim if s > 0 else 0), -y - 0.02, 0), (trim, 0, 0), (0, 0, h), shade(color, 1.45), PAPER)
+            self._quad((-x, -y - 0.02, h - trim), (w, 0, 0), (0, 0, trim), shade(color, 1.6), PAPER)
+            self._quad((x + 0.02, -y, h - trim), (0, d, 0), (0, 0, trim), shade(color, 1.3), PAPER)
         return self._end(before)
 
-    def roof(self, w, d, h, color, over=0.25, t=0.06, pattern=PLAIN, scale=1.0):
-        """Folded gable roof, ridge along Y, white fold edge."""
+    def _quad(self, o, a, b, color, mat, scale=1.0, uv=None):
+        o, a, b = Vector(o), Vector(a), Vector(b)
+        vs = [self.bm.verts.new(p) for p in (o, o + a, o + a + b, o + b)]
+        f = self.bm.faces.new(vs)
+        self._paint((f,), color, mat, scale)
+        if uv:
+            for l, q in zip(f.loops, uv):
+                l[self.uv].uv = q
+        return f
+
+    def panel(self, w, h, mat, color, x=0.0, y=0.0, z=0.0, uv=None, scale=1.0, side=False):
+        """One flat rectangle facing the audience (or to the right). uv: 'unit' gives 0..1, else metres."""
         before = self._begin()
-        x, y = w / 2 + over, d / 2 + over
-        drop = over * h / (w / 2)
-        prof = [(-x, -drop), (0, h), (x, -drop), (x, -drop - t * 1.3), (0, h - t * 1.6), (-x, -drop - t * 1.3)]
-        a = [self.bm.verts.new((p[0], -y, p[1])) for p in prof]
-        b = [self.bm.verts.new((p[0], y, p[1])) for p in prof]
-        quads = []
-        n = len(prof)
-        for i in range(n):
-            j = (i + 1) % n
-            quads.append(self.bm.faces.new((a[i], b[i], b[j], a[j])))
-        ends = [self.bm.faces.new((a[0], a[1], a[4], a[5])), self.bm.faces.new((a[1], a[2], a[3], a[4])),
-                self.bm.faces.new((b[5], b[4], b[1], b[0])), self.bm.faces.new((b[4], b[3], b[2], b[1]))]
-        bmesh.ops.recalc_face_normals(self.bm, faces=quads + ends)
-        self._paint(quads[:2], color, pattern, scale, "yz")
-        self._paint(quads[3:5], shade(color, 0.7))
-        self._paint([quads[2], quads[5]] + ends, CORE)
+        a, b = ((w, 0, 0), (0, 0, h)) if not side else ((0, w, 0), (0, 0, h))
+        o = (x - w / 2, y, z) if not side else (x, y - w / 2, z)
+        q = ((0, 0), (1, 0), (1, 1), (0, 1)) if uv == "unit" else (((0, 0), (w * scale, 0), (w * scale, h * scale), (0, h * scale)) if uv is None else uv)
+        self._quad(o, a, b, color, mat, scale, q)
         return self._end(before)
 
-    def cone(self, r, h, color, n=10, r2=0.0, base=False, pattern=PLAIN, scale=1.0, two_tone=0.0, fringe=0.0):
-        """Rolled cone or tube standing on z = 0. two_tone alternates facets like a folded fan."""
+    def windows(self, w, h, x=0.0, y=0.0, z=0.0, cell=(1.8, 2.2), glow=AMBER, side=False):
+        """A field of windows cut into a wall; the shader decides who is home."""
+        nx, nz = max(1, round(w / cell[0])), max(1, round(h / cell[1]))
+        k = self.rng.randint(0, 40)
+        return self.panel(w, h, WINDOW, glow, x, y, z, ((k, 0), (k + nx, 0), (k + nx, nz), (k, nz)), side=side)
+
+    def tube(self, r, h, color=KRAFT, n=12, r2=None, mat=CARD, scale=1.0, lid=None, axis="Z", open_=False, smooth_uv=True):
+        """Rolled tube or cone along an axis, standing on 0."""
         before = self._begin()
-        ring = []
-        for i in range(n):
-            a = math.tau * (i + 0.5) / n
-            z = -fringe if (fringe and i % 2) else 0.0
-            ring.append(self.bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)))
-        faces = []
-        if r2 <= 0:
+        r2 = r if r2 is None else r2
+        a = [self.bm.verts.new((math.cos(math.tau * (i + 0.5) / n) * r, math.sin(math.tau * (i + 0.5) / n) * r, 0)) for i in range(n)]
+        if r2 <= 1e-4:
             tip = self.bm.verts.new((0, 0, h))
             for i in range(n):
-                faces.append(self.bm.faces.new((ring[i], ring[(i + 1) % n], tip)))
+                self._face((a[i], a[(i + 1) % n], tip), color, mat, ((i * r * math.tau / n * scale, 0), ((i + 1) * r * math.tau / n * scale, 0), ((i + 0.5) * r * math.tau / n * scale, h * scale)))
         else:
-            top = [self.bm.verts.new((math.cos(math.tau * (i + 0.5) / n) * r2, math.sin(math.tau * (i + 0.5) / n) * r2, h)) for i in range(n)]
+            b = [self.bm.verts.new((math.cos(math.tau * (i + 0.5) / n) * r2, math.sin(math.tau * (i + 0.5) / n) * r2, h)) for i in range(n)]
             for i in range(n):
                 j = (i + 1) % n
-                faces.append(self.bm.faces.new((ring[i], ring[j], top[j], top[i])))
-            lid = self.bm.faces.new(top)
-            lid.normal_update()
-            self._paint((lid,), shade(color, 1.2))
-        for i, f in enumerate(faces):
-            f.normal_update()
-            self._paint((f,), shade(color, 1 - two_tone) if i % 2 else color, pattern, scale)
-        if base:
-            f = self.bm.faces.new(list(reversed(ring)))
-            f.normal_update()
-            self._paint((f,), shade(color, 0.7))
-        return self._end(before)
+                u0, u1 = i * r * math.tau / n * scale, (i + 1) * r * math.tau / n * scale
+                self._face((a[i], a[j], b[j], b[i]), color, mat, ((u0, 0), (u1, 0), (u1, h * scale), (u0, h * scale)))
+            if not open_:
+                f = self.bm.faces.new(b)
+                self._paint((f,), lid or shade(color, 1.1), mat, scale)
+        self._end(before)
+        for v in self.last:
+            pass
+        if axis == "Y":      # facing the audience: the far end is the lid
+            self.turn(90, "X")
+        elif axis == "X":
+            self.turn(90, "Y")
+        return self
 
-    def tube(self, r, h, color, n=10, **kw):
-        return self.cone(r, h, color, n=n, r2=r, **kw)
+    def disc(self, r, t, color=KRAFT, n=28, mat=CARD, scale=1.0, hole=0.0, edge_col=None, cx=0, cz=0):
+        return self.sheet(circle(r, n, cx, cz), color, t=t, mat=mat, scale=scale, holes=[circle(hole, max(10, n // 2), cx, cz)] if hole else (), edge_col=edge_col)
 
-    def ball(self, r, color, n=12, rings=8, pattern=PLAIN, scale=1.0, two_tone=0.0, squash=1.0):
-        """Papier-mache ball, or a paper lantern when two_tone is set."""
+    def ball(self, r, color, n=14, rings=9, mat=PAPER, scale=1.0, squash=1.0, stripes=None, z0=0.0, z1=1.0):
+        """Papier-mache ball; stripes = second colour; z0..z1 keeps only a slice (0 top, 1 bottom)."""
         before = self._begin()
         rows = []
         for j in range(rings + 1):
-            p = math.pi * j / rings
-            if j in (0, rings):
+            p = math.pi * (z0 + (z1 - z0) * j / rings)
+            if math.sin(p) < 1e-4:
                 rows.append([self.bm.verts.new((0, 0, r * math.cos(p) * squash))])
             else:
                 rows.append([self.bm.verts.new((math.cos(math.tau * i / n) * r * math.sin(p), math.sin(math.tau * i / n) * r * math.sin(p), r * math.cos(p) * squash)) for i in range(n)])
@@ -276,143 +299,440 @@ class Piece:
                 k = (i + 1) % n
                 a, b = rows[j], rows[j + 1]
                 if len(a) == 1:
-                    f = self.bm.faces.new((a[0], b[i], b[k]))
+                    vs = (a[0], b[i], b[k])
                 elif len(b) == 1:
-                    f = self.bm.faces.new((a[i], b[0], a[k]))
+                    vs = (a[i], b[0], a[k])
                 else:
-                    f = self.bm.faces.new((a[i], b[i], b[k], a[k]))
-                f.normal_update()
-                self._paint((f,), shade(color, 1 - two_tone) if i % 2 else color, pattern, scale)
+                    vs = (a[i], b[i], b[k], a[k])
+                f = self.bm.faces.new(vs)
+                self._paint((f,), stripes if (stripes and i % 2) else color, mat, scale)
         return self._end(before)
 
-    def strip(self, pts, width, color, t=0.03, back=None, pattern=PLAIN, scale=1.0):
-        """A folded strip of paper: a polyline in XZ, `width` deep along Y. Tape, ribbons, accordions."""
+    def stick(self, a, b, r, color=KRAFT2, n=6, mat=CARD, r2=None, scale=1.0):
+        """A straw, pencil, rod or cable between two points."""
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        self.tube(r, d.length, color, n=n, r2=r if r2 is None else r2, mat=mat, scale=scale)
+        q = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+        for v in self.last:
+            v.co = q @ v.co + a
+        return self
+
+    def cable(self, a, b, sag, r=0.12, color=INK, n=10, mat=PLASTIC):
+        """A hanging cable."""
+        a, b = Vector(a), Vector(b)
         before = self._begin()
-        w = width / 2
+        pts = [a.lerp(b, i / n) - Vector((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+        for p, q in zip(pts, pts[1:]):
+            self.stick(p, q, r, color, n=4, mat=mat)
+        return self._end(before)
+
+    def strip(self, pts, width, color=KRAFT, t=0.3, mat=CARD, scale=1.0, y=0.0):
+        """A folded strip of board: a polyline in XZ, `width` deep. Awnings, ramps, accordions."""
+        before = self._begin()
         out = []
         for i, p in enumerate(pts):
             a = Vector(pts[max(i - 1, 0)])
             b = Vector(pts[min(i + 1, len(pts) - 1)])
             d = (b - a).normalized()
-            nrm = Vector((-d.y, d.x)) * t
+            nr = Vector((-d.y, d.x)) * t
             q = Vector(p)
-            out.append([self.bm.verts.new((q.x, -w, q.y)), self.bm.verts.new((q.x, w, q.y)),
-                        self.bm.verts.new((q.x + nrm.x, -w, q.y + nrm.y)), self.bm.verts.new((q.x + nrm.x, w, q.y + nrm.y))])
-        top, bot, side = [], [], []
-        for a, b in zip(out, out[1:]):
-            top.append(self.bm.faces.new((a[2], b[2], b[3], a[3])))
-            bot.append(self.bm.faces.new((a[0], a[1], b[1], b[0])))
-            side.append(self.bm.faces.new((a[0], b[0], b[2], a[2])))
-            side.append(self.bm.faces.new((a[1], a[3], b[3], b[1])))
-        side.append(self.bm.faces.new((out[0][0], out[0][2], out[0][3], out[0][1])))
-        side.append(self.bm.faces.new((out[-1][0], out[-1][1], out[-1][3], out[-1][2])))
-        bmesh.ops.recalc_face_normals(self.bm, faces=top + bot + side)
-        self._paint(top, color, pattern, scale)
-        self._paint(bot, back or shade(color, 0.85), pattern, scale)
-        self._paint(side, CORE)
+            out.append((self.bm.verts.new((q.x, y, q.y)), self.bm.verts.new((q.x, y + width, q.y)), self.bm.verts.new((q.x + nr.x, y, q.y + nr.y)), self.bm.verts.new((q.x + nr.x, y + width, q.y + nr.y))))
+        run = 0.0
+        for i, (a, b) in enumerate(zip(out, out[1:])):
+            l = (b[0].co - a[0].co).length
+            u0, u1 = run / t * 0.25, (run + l) / t * 0.25
+            self._face((a[0], b[0], b[2], a[2]), shade(color, 0.95), EDGE if t >= 0.22 else PAPER, ((u0, 0), (u1, 0), (u1, 1), (u0, 1)), edge=True)
+            s = 1.0 if i % 2 == 0 else 0.86
+            f = self.bm.faces.new((a[2], b[2], b[3], a[3]))
+            self._paint((f,), shade(color, s), mat, scale)
+            f = self.bm.faces.new((a[1], b[1], b[0], a[0]))
+            self._paint((f,), shade(color, s * 0.8), mat, scale)
+            run += l
+        e = out[-1]
+        f = self.bm.faces.new((e[0], e[1], e[3], e[2]))
+        self._paint((f,), color, mat, scale, edge=True)
         return self._end(before)
 
-    def stick(self, a, b, r, color, n=6):
-        """A rolled paper stick between two points in space."""
+    # --- fixings ------------------------------------------------------------------------------------------
+    def tape(self, a, b, w=1.0, color="#d9b382", y=-0.04, mat=TAPE):
+        """A strip of tape from a to b on a face at y, ends cut with a zigzag."""
         a, b = Vector(a), Vector(b)
-        d = b - a
-        self.cone(r, d.length, color, n=n, r2=r * 0.92)
-        q = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
-        bmesh.ops.rotate(self.bm, verts=self.last, cent=(0, 0, 0), matrix=q)
-        bmesh.ops.translate(self.bm, verts=self.last, vec=a)
+        d = (b - a).normalized()
+        n = Vector((-d.y, d.x)) * w / 2
+        k = 5
+        zig = lambda c, s: [c + n * (1 - 2 * i / k) + d * s * (w * 0.10 if i % 2 else 0) for i in range(k + 1)]
+        pts = zig(a, -1) + zig(b, 1)[::-1]
+        return self.decal([(p.x, p.y) for p in pts], color, mat, 1.0, y)
+
+    def stitch(self, pts, y=-0.05, color=CREAM, dash=0.55, gap=0.4, w=0.10, closed=True):
+        """Running stitch along a line."""
+        before = self._begin()
+        n = len(pts)
+        run = 0.0
+        for i in range(n if closed else n - 1):
+            a, b = Vector(pts[i]), Vector(pts[(i + 1) % n])
+            l = (b - a).length
+            if l < 1e-6:
+                continue
+            d = (b - a) / l
+            s = -run % (dash + gap)
+            while s < l - 0.05:
+                p, q = a + d * s, a + d * min(s + dash, l)
+                m = Vector((-d.y, d.x)) * w / 2
+                self._quad((p.x - m.x, y, p.y - m.y), (q.x - p.x, 0, q.y - p.y), (m.x * 2, 0, m.y * 2), color, PAPER)
+                s += dash + gap
+            run += l
+        self._end(before)
+        for f in {f for v in self.last for f in v.link_faces}:
+            f.normal_update()
+            if f.normal.y > 0:
+                f.normal_flip()
         return self
 
-    def text(self, body, size, color, t=0.04, font="Shrikhand-Regular", x=0.0, z=0.0, res=3):
-        """Letters cut from paper, centred on x, standing on z."""
-        cu = bpy.data.curves.new("txt", "FONT")
-        cu.body = body
-        cu.size = size
-        cu.extrude = t / 2
-        cu.resolution_u = res
-        cu.align_x = "CENTER"
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "fonts", font + ".ttf")
-        cu.font = bpy.data.fonts.load(path, check_existing=True)
-        ob = bpy.data.objects.new("txt", cu)
-        bpy.context.scene.collection.objects.link(ob)
-        dg = bpy.context.evaluated_depsgraph_get()
-        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    def bolt(self, x, z, r=0.4, y=0.0, color="#8d93a3"):
+        """Hex bolt on a washer, facing the audience."""
+        before = self._begin()
+        self.sheet(circle(r * 1.5, 14, x, z), shade(color, 0.72), t=r * 0.25, mat=TIN).move(0, y - r * 0.25, 0)
+        self.sheet(circle(r, 6, x, z, a0=self.rng.uniform(0, 1)), color, t=r * 0.6, mat=TIN).move(0, y - r * 0.8, 0)
+        self.sheet(rect(r * 1.3, r * 0.22, x, z - r * 0.11), INK, t=0, mat=PAINT).move(0, y - r * 0.82, 0)
+        return self.group(before)
+
+    def chain(self, a, b, r=0.35, color="#9aa0ad"):
+        a, b = Vector(a), Vector(b)
+        before = self._begin()
+        n = max(2, int((b - a).length / (r * 2.3)))
+        for i in range(n):
+            c = a.lerp(b, (i + 0.5) / n)
+            if i % 2 == 0:
+                self.sheet(circle(r * 1.35, 12, sq=1.0), color, t=r * 0.34, mat=TIN, holes=[circle(r * 0.85, 10)]).size(0.72, 1, 1).move(c.x, c.y, c.z)
+            else:
+                self.box(r * 0.36, r * 1.2, r * 2.7, color, mat=TIN).move(c.x, c.y, c.z - r * 1.35)
+        return self.group(before)
+
+    def eye(self, x, z, r, y=0.0, iris="#e23b2e", rim=INK, n=20):
+        """A googly eye. It watches the plane, and it blinks."""
+        before = self._begin()
+        self.sheet(circle(r * 1.22, n, x, z), rim, t=r * 0.30, mat=PLASTIC).move(0, y - r * 0.30, 0)
+        rows = 3
+        c = lin(iris)
+        prev = None
+        for j in range(rows + 1):
+            a = (j / rows) * 1.25
+            rr, yy = r * math.sin(a) / math.sin(1.25), y - r * 0.30 - r * 0.55 * (math.cos(a) - math.cos(1.25))
+            ring = [self.bm.verts.new((x + math.cos(math.tau * i / n) * rr, yy, z + math.sin(math.tau * i / n) * rr)) for i in range(n)] if j else [self.bm.verts.new((x, yy, z))]
+            if prev:
+                for i in range(n):
+                    k = (i + 1) % n
+                    vs = (prev[0], ring[i], ring[k]) if len(prev) == 1 else (prev[i], ring[i], ring[k], prev[k])
+                    f = self.bm.faces.new(vs)
+                    f[self.edge] = 1
+                    for l in f.loops:
+                        l[self.col] = (c[0], c[1], c[2], EYE / 32.0)
+                        l[self.uv].uv = ((l.vert.co.x - x) / r, (l.vert.co.z - z) / r)
+            prev = ring
+        return self.group(before)
+
+    def mouth(self, x, z, w, h, y=0.0, teeth=6, open_=0.6, fill="#d2213c"):
+        """Painted mouth with paper teeth."""
+        before = self._begin()
+        o = smooth([(x - w / 2, z), (x - w * 0.42, z + h * 0.5), (x, z + h * 0.62), (x + w * 0.42, z + h * 0.5), (x + w / 2, z), (x + w * 0.3, z - h * 0.42), (x, z - h * 0.5), (x - w * 0.3, z - h * 0.42)], 2)
+        cx, cz = x, z
+        big = [(cx + (p[0] - cx) * 1.10, cz + (p[1] - cz) * 1.22) for p in o]
+        self.sheet(big, INK, t=0.12, mat=PAPER).move(0, y - 0.12, 0)
+        self.sheet(o, fill, t=0, mat=PAPER).move(0, y - 0.14, 0)
+        for up in (1, -1):
+            for i in range(teeth):
+                u = (i + 0.5) / teeth * 2 - 1
+                tx = x + u * w * 0.40
+                top = z + (h * 0.56 if up > 0 else -h * 0.44) * math.sqrt(max(0.05, 1 - (u * 0.92) ** 2))
+                tw, th = w * 0.40 / teeth * 1.72, h * 0.30 * (1 - 0.25 * abs(u))
+                r_ = [(tx - tw / 2, top), (tx + tw / 2, top), (tx + tw * 0.42, top - up * th), (tx - tw * 0.42, top - up * th)]
+                self.sheet(r_ if up < 0 else r_[::-1], WHITE, t=0.10, mat=PLASTIC).move(0, y - 0.26, 0)
+        return self.group(before)
+
+    def text(self, body, size, color, t=0.3, font="BarlowCondensed-Bold", x=0.0, y=0.0, z=0.0, res=2, mat=PAPER, edge_col=None):
+        """Letters cut from board, centred on x, standing on z, facing the audience."""
+        ob = _text_object(body, size, font, res, t / 2)
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         bpy.data.objects.remove(ob)
         before = self._begin()
         fb = set(self.bm.faces)
         self.bm.from_mesh(me)
         bpy.data.meshes.remove(me)
         self._end(before)
-        for v in self.last:   # font lies in XY: stand it up, facing -Y
-            v.co = Vector((v.co.x + x, -v.co.z, v.co.y + z))
+        for v in self.last:
+            v.co = Vector((v.co.x + x, -v.co.z + y, v.co.y + z))
         faces = [f for f in self.bm.faces if f not in fb]
         for f in faces:
             f.normal_update()
-        front = [f for f in faces if abs(f.normal.y) > 0.9]
-        self._paint(front, color)
-        self._paint([f for f in faces if abs(f.normal.y) <= 0.9], CORE)
+        self._paint([f for f in faces if abs(f.normal.y) > 0.9], color, mat)
+        self._paint([f for f in faces if abs(f.normal.y) <= 0.9], edge_col or shade(color, 0.6), mat, edge=True)
         return self
 
-    def add(self, other, x=0, y=0, z=0, s=1.0, rz=0.0, mirror=False):
-        """Glue a copy of another piece on."""
-        me = bpy.data.meshes.new("tmp")
-        other.bm.to_mesh(me)
+    # --- light ----------------------------------------------------------------------------------------------
+    def neon(self, pts, color, r=0.22, y=0.0, closed=False, glow=5.5, clips=True, core=None):
+        """A glowing tube along a line in XZ (or 3D points), with its soft light around it."""
         before = self._begin()
-        self.bm.from_mesh(me)
-        bpy.data.meshes.remove(me)
-        self._end(before)
-        if mirror:
-            for v in self.last:
-                v.co.x = -v.co.x
-            bmesh.ops.reverse_faces(self.bm, faces=list({f for v in self.last for f in v.link_faces}))
-        return self.size(s, s, s).turn(rz, "Z").move(x, y, z)
+        P = [Vector((p[0], y, p[1])) if len(p) == 2 else Vector(p) for p in pts]
+        n = len(P)
+        tang = []
+        for i in range(n):
+            a = P[(i - 1) % n] if (closed or i > 0) else P[i]
+            b = P[(i + 1) % n] if (closed or i < n - 1) else P[i]
+            tang.append((b - a).normalized())
+        c = lin(core or color)
+        k = 6
+        rings = []
+        for p, d in zip(P, tang):
+            up = Vector((0, -1, 0))
+            if abs(d.dot(up)) > 0.95:
+                up = Vector((0, 0, 1))
+            s = d.cross(up).normalized()
+            q = s.cross(d).normalized()
+            rings.append([self.bm.verts.new(p + (s * math.cos(math.tau * j / k) + q * math.sin(math.tau * j / k)) * r) for j in range(k)])
+        run = 0.0
+        for i in range(n if closed else n - 1):
+            a, b = rings[i], rings[(i + 1) % n]
+            l = (P[(i + 1) % n] - P[i]).length
+            for j in range(k):
+                m = (j + 1) % k
+                f = self.bm.faces.new((a[j], a[m], b[m], b[j]))
+                f.normal_update()
+                mid = (P[i] + P[(i + 1) % n]) / 2
+                if f.normal.dot(f.calc_center_median() - mid) < 0:
+                    f.normal_flip()
+                f[self.edge] = 1
+                for lo in f.loops:
+                    lo[self.col] = (c[0], c[1], c[2], NEON / 32.0)
+                    lo[self.uv].uv = (run if lo.vert in a else run + l, j / k)
+            run += l
+        if glow > 0:
+            self._glow(P, tang, lin(color), r * glow, closed)
+        return self._end(before)
 
-    # --- finish ----------------------------------------------------------------------------------------
+    def _glow(self, P, tang, c, g, closed):
+        """A flat card around the tube. uv.y runs -1..1 across; the shader makes the falloff."""
+        n = len(P)
+        rows = []
+        for p, d in zip(P, tang):
+            s = Vector((d.z, 0, -d.x))
+            s = s.normalized() if s.length > 0.05 else Vector((1, 0, 0))
+            q = p + Vector((0, -0.10, 0))
+            rows.append((self.gm.verts.new(q - s * g), self.gm.verts.new(q), self.gm.verts.new(q + s * g)))
+
+        def face(vs, vv):
+            f = self.gm.faces.new(vs)
+            f.normal_update()
+            if f.normal.y > 0:
+                f.normal_flip()
+            look = dict(zip(vs, vv))
+            for l in f.loops:
+                l[self.gcol] = (c[0], c[1], c[2], 1.0)
+                l[self.guv].uv = look[l.vert]
+        for i in range(n if closed else n - 1):
+            a, b = rows[i], rows[(i + 1) % n]
+            face((a[0], b[0], b[1], a[1]), ((0, -1), (0, -1), (0, 0), (0, 0)))
+            face((a[1], b[1], b[2], a[2]), ((0, 0), (0, 0), (0, 1), (0, 1)))
+        if not closed:
+            for i, s in ((0, -1), (n - 1, 1)):
+                a = rows[i]
+                d = tang[i] * s
+                cen = a[1]
+                arc = []
+                for j in range(1, 5):
+                    ang = math.pi * j / 5 - math.pi / 2
+                    side = (a[2].co - a[1].co)
+                    arc.append(self.gm.verts.new(a[1].co + d * g * math.cos(ang) + side * math.sin(ang)))
+                fan = [a[0]] + arc + [a[2]]
+                for u, v in zip(fan, fan[1:]):
+                    face((cen, u, v), ((0, 0), (0, -1), (0, 1)))
+
+    def halo(self, x, z, r, color, y=-0.2, n=16, power=1.0):
+        """Round glow, for bulbs and lamps."""
+        before = self._begin()
+        c = [k * power for k in lin(color)]
+        cen = self.gm.verts.new((x, y, z))
+        ring = [self.gm.verts.new((x + math.cos(math.tau * i / n) * r, y, z + math.sin(math.tau * i / n) * r)) for i in range(n)]
+        for i in range(n):
+            f = self.gm.faces.new((cen, ring[i], ring[(i + 1) % n]))
+            f.normal_update()
+            if f.normal.y > 0:
+                f.normal_flip()
+            for l in f.loops:
+                l[self.gcol] = (c[0], c[1], c[2], 1.0)
+                l[self.guv].uv = (0, 0) if l.vert == cen else (0, 1)
+        return self._end(before)
+
+    def bulb(self, x, z, r, color=AMBER, y=0.0, glow=4.0):
+        before = self._begin()
+        self.ball(r, color, n=10, rings=6, mat=NEON).move(x, y, z)
+        self.halo(x, z, r * glow, color, y - r)
+        return self.group(before)
+
+    def neon_text(self, body, size, color, x=0.0, y=0.0, z=0.0, r=0.16, font="Shrikhand-Regular", glow=5.0, res=2):
+        """A sign: tubes bent along the outline of each letter."""
+        ob = _text_object(body, size, font, res, 0.0, fill="NONE")
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(ob)
+        before = self._begin()
+        nxt = {}
+        for e in me.edges:
+            a, b = e.vertices
+            nxt.setdefault(a, []).append(b)
+            nxt.setdefault(b, []).append(a)
+        seen = set()
+        for s in list(nxt):
+            if s in seen:
+                continue
+            loop = [s]
+            seen.add(s)
+            cur = s
+            while True:
+                step = [q for q in nxt[cur] if q not in seen]
+                if not step:
+                    break
+                cur = step[0]
+                seen.add(cur)
+                loop.append(cur)
+            pts = [me.vertices[i].co for i in loop]
+            if len(pts) > 2:
+                self.neon([(p.x + x, p.y + z) for p in pts], color, r=r, y=y, closed=True, glow=glow)
+        bpy.data.meshes.remove(me)
+        return self.group(before)
+
+    # --- joining ----------------------------------------------------------------------------------------------
+    def add(self, other, x=0, y=0, z=0, s=1.0, rz=0.0, ry=0.0, mirror=False):
+        """Glue a copy of another piece on."""
+        before = self._begin()
+        for src, dst in ((other.bm, self.bm), (other.gm, self.gm)):
+            me = bpy.data.meshes.new("tmp")
+            src.to_mesh(me)
+            fb = set(dst.faces)
+            dst.from_mesh(me)
+            bpy.data.meshes.remove(me)
+            if mirror:
+                new = [f for f in dst.faces if f not in fb]
+                for v in {v for f in new for v in f.verts}:
+                    v.co.x = -v.co.x
+                bmesh.ops.reverse_faces(dst, faces=new)
+        self._end(before)
+        if s != 1.0:
+            self.size(s)
+        if ry:
+            self.turn(ry, "Y")
+        if rz:
+            self.turn(rz, "Z")
+        return self.move(x, y, z)
+
+    # --- finish ---------------------------------------------------------------------------------------------------
     def build(self, name, weight=1.0, cull=True):
-        """cull drops faces the audience can never see: half the atlas, half the triangles."""
-        me = bpy.data.meshes.new(name)
+        """cull drops faces the audience can never see. Returns (object, glow object or None)."""
         self.bm.normal_update()
         if cull:
-            gone = [f for f in self.bm.faces if f.normal.y > 0.55]
+            gone = [f for f in self.bm.faces if f.normal.y > 0.35]
             bmesh.ops.delete(self.bm, geom=gone, context="FACES")
-        bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 4])
-        self.bm.normal_update()
-        self.bm.to_mesh(me)
-        self.bm.free()
-        ob = bpy.data.objects.new(name, me)
-        bpy.context.scene.collection.objects.link(ob)
-        ob["weight"] = weight
-        for p in me.polygons:
-            p.use_smooth = False
-        me.color_attributes.active_color = me.color_attributes["Color"]
-        me.color_attributes.render_color_index = me.color_attributes.find("Color")
-        return ob
+        out = []
+        for bm, suffix in ((self.bm, ""), (self.gm, "__glow")):
+            if not bm.faces:
+                out.append(None)
+                bm.free()
+                continue
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+            bm.normal_update()
+            me = bpy.data.meshes.new(name + suffix)
+            bm.to_mesh(me)
+            bm.free()
+            ob = bpy.data.objects.new(name + suffix, me)
+            bpy.context.scene.collection.objects.link(ob)
+            ob["weight"] = weight
+            me.color_attributes.active_color = me.color_attributes["Color"]
+            me.color_attributes.render_color_index = me.color_attributes.find("Color")
+            out.append(ob)
+        return out[0], out[1]
 
 
-# --- outlines --------------------------------------------------------------------------------------------
+def _text_object(body, size, font, res, extrude, fill="BOTH"):
+    cu = bpy.data.curves.new("txt", "FONT")
+    cu.body = body
+    cu.size = size
+    cu.extrude = extrude
+    cu.resolution_u = res
+    cu.fill_mode = fill
+    cu.align_x = "CENTER"
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "fonts", font + ".ttf")
+    cu.font = bpy.data.fonts.load(path, check_existing=True)
+    ob = bpy.data.objects.new("txt", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+# --- outlines ------------------------------------------------------------------------------------------------------
 def rect(w, h, x=0.0, z=0.0):
+    """Centred on x, standing on z."""
     return [(x - w / 2, z), (x + w / 2, z), (x + w / 2, z + h), (x - w / 2, z + h)]
+
+
+def rrect(w, h, r, x=0.0, z=0.0, n=4):
+    """Rounded rectangle, centred on x, standing on z."""
+    out = []
+    for cx, cz, a0 in ((x + w / 2 - r, z + r, -90), (x + w / 2 - r, z + h - r, 0), (x - w / 2 + r, z + h - r, 90), (x - w / 2 + r, z + r, 180)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            out.append((cx + math.cos(a) * r, cz + math.sin(a) * r))
+    return out
+
+
+def chamfer(w, h, c, x=0.0, z=0.0):
+    a, b = w / 2, h
+    return [(x + p, z + q) for p, q in ((-a + c, 0), (a - c, 0), (a, c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, c))]
 
 
 def circle(r, n=24, cx=0.0, cz=0.0, a0=0.0, sq=1.0):
     return [(cx + math.cos(a0 + math.tau * i / n) * r, cz + math.sin(a0 + math.tau * i / n) * r * sq) for i in range(n)]
 
 
+def arc(r, a0, a1, n=16, cx=0.0, cz=0.0):
+    return [(cx + math.cos(math.radians(a0 + (a1 - a0) * i / n)) * r, cz + math.sin(math.radians(a0 + (a1 - a0) * i / n)) * r) for i in range(n + 1)]
+
+
 def scallop(r, bumps, depth, per=5, cx=0.0, cz=0.0, rng=None, sq=1.0):
-    """Cloudy, leafy edge: a ring of round bumps."""
     pts = []
     n = bumps * per
     jit = [1 + (rng.uniform(-0.10, 0.10) if rng else 0) for _ in range(bumps)]
     for i in range(n):
         a = math.tau * i / n
         b = i / per
-        k = abs(math.sin(math.pi * b))
-        rr = (r + depth * (k - 0.5)) * jit[int(b) % bumps]
+        rr = (r + depth * (abs(math.sin(math.pi * b)) - 0.5)) * jit[int(b) % bumps]
         pts.append((cx + math.cos(a) * rr, cz + math.sin(a) * rr * sq))
+    return pts
+
+
+def cog(r, teeth, depth, cx=0.0, cz=0.0, a0=0.0):
+    pts = []
+    for i in range(teeth):
+        for k, rr in ((-0.32, r - depth), (-0.18, r), (0.18, r), (0.32, r - depth)):
+            a = a0 + math.tau * (i + k) / teeth
+            pts.append((cx + math.cos(a) * rr, cz + math.sin(a) * rr))
     return pts
 
 
 def star(r1, r2, n=5, cx=0.0, cz=0.0, a0=math.pi / 2):
     return [(cx + math.cos(a0 + math.pi * i / n) * (r1 if i % 2 == 0 else r2), cz + math.sin(a0 + math.pi * i / n) * (r1 if i % 2 == 0 else r2)) for i in range(2 * n)]
+
+
+def dome(circles, n=72, base=0.0, foot=0.10):
+    """Upper envelope of a row of circles on a flat base: clouds, smoke, foam."""
+    lo = min(x - math.sqrt(max(r * r - (z - base) ** 2, 0)) for x, z, r in circles)
+    hi = max(x + math.sqrt(max(r * r - (z - base) ** 2, 0)) for x, z, r in circles)
+    pts = []
+    for i in range(n + 1):
+        x = lo + (hi - lo) * (0.5 - 0.5 * math.cos(math.pi * i / n))
+        top = max((z + math.sqrt(max(r * r - (x - cx) ** 2, 0)) for cx, z, r in circles if abs(x - cx) <= r), default=base)
+        pts.append((x, max(top, base)))
+    pts.append((hi - foot, base - foot))
+    pts.append((lo + foot, base - foot))
+    return pts[::-1]
 
 
 def smooth(pts, times=2):
@@ -428,24 +748,24 @@ def smooth(pts, times=2):
     return pts
 
 
-def torn(pts, rng, amount=0.05, step=0.18):
-    """Rough up an outline the way tearing does."""
+def inset(pts, d):
+    """Shrink a roughly convex outline towards its middle by d."""
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
     out = []
-    n = len(pts)
-    for i in range(n):
-        a, b = Vector(pts[i]), Vector(pts[(i + 1) % n])
-        d = b - a
-        k = max(1, int(d.length / step))
-        nrm = Vector((-d.y, d.x)).normalized() if d.length > 0 else Vector((0, 0))
-        for j in range(k):
-            p = a + d * (j / k)
-            if j or True:
-                p = p + nrm * rng.uniform(-amount, amount)
-            out.append((p.x, p.y))
+    for x, z in pts:
+        l = math.hypot(x - cx, z - cz)
+        k = max(0.05, (l - d) / l) if l else 1
+        out.append((cx + (x - cx) * k, cz + (z - cz) * k))
     return out
 
 
-# --- scene ---------------------------------------------------------------------------------------------------
+def shift(pts, x=0.0, z=0.0, s=1.0, deg=0.0):
+    c, k = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return [((p[0] * c - p[1] * k) * s + x, (p[0] * k + p[1] * c) * s + z) for p in pts]
+
+
+# --- scene -----------------------------------------------------------------------------------------------------------
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -456,29 +776,54 @@ def reset():
     return sc
 
 
-def paper_material(name="Paper", grain=True):
-    """Vertex-coloured paper for baking and for stills."""
+def scrap_material(name="Scrap", emission=6.0):
+    """Vertex colour; faces whose material number is a light give off light."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
-    col = nt.nodes.new("ShaderNodeVertexColor")
+    N = nt.nodes.new
+    out, diff, emit, col, mixs = N("ShaderNodeOutputMaterial"), N("ShaderNodeBsdfDiffuse"), N("ShaderNodeEmission"), N("ShaderNodeVertexColor"), N("ShaderNodeMixShader")
     col.layer_name = "Color"
-    nt.links.new(bsdf.outputs[0], out.inputs[0])
-    nt.links.new(col.outputs[0], bsdf.inputs[0])
-    if grain:
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        nz = nt.nodes.new("ShaderNodeTexNoise")
-        nz.inputs["Scale"].default_value = 28.0
-        nz.inputs["Detail"].default_value = 8.0
-        bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.10
-        bump.inputs["Distance"].default_value = 0.02
-        nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
-        nt.links.new(nz.outputs[0], bump.inputs["Height"])
-        nt.links.new(bump.outputs[0], bsdf.inputs["Normal"])
+    mul = N("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = 32.0
+    nt.links.new(col.outputs[1], mul.inputs[0])
+    total = None
+    for i, e in ((NEON, 1.0), (WINDOW, 0.10), (SCREEN, 0.25), (LED, 0.4), (EQ, 0.35), (PULSE, 0.6)):
+        cmp_ = N("ShaderNodeMath")
+        cmp_.operation = "COMPARE"
+        cmp_.inputs[1].default_value = float(i)
+        cmp_.inputs[2].default_value = 0.4
+        nt.links.new(mul.outputs[0], cmp_.inputs[0])
+        k = N("ShaderNodeMath")
+        k.operation = "MULTIPLY"
+        k.inputs[1].default_value = e
+        nt.links.new(cmp_.outputs[0], k.inputs[0])
+        if total is None:
+            total = k
+        else:
+            a = N("ShaderNodeMath")
+            a.operation = "ADD"
+            nt.links.new(total.outputs[0], a.inputs[0])
+            nt.links.new(k.outputs[0], a.inputs[1])
+            total = a
+    st = N("ShaderNodeMath")
+    st.name = "Power"
+    st.operation = "MULTIPLY"
+    st.inputs[1].default_value = emission
+    nt.links.new(total.outputs[0], st.inputs[0])
+    nt.links.new(col.outputs[0], diff.inputs[0])
+    nt.links.new(col.outputs[0], emit.inputs[0])
+    nt.links.new(st.outputs[0], emit.inputs[1])
+    on = N("ShaderNodeMath")
+    on.operation = "GREATER_THAN"
+    on.inputs[1].default_value = 0.0
+    nt.links.new(total.outputs[0], on.inputs[0])
+    nt.links.new(on.outputs[0], mixs.inputs[0])
+    nt.links.new(diff.outputs[0], mixs.inputs[1])
+    nt.links.new(emit.outputs[0], mixs.inputs[2])
+    nt.links.new(mixs.outputs[0], out.inputs[0])
     return m
 
 
@@ -503,6 +848,7 @@ def daylight(sun_dir=(-0.55, -0.75, 1.0), sun=3.0, sun_col="#fff1d8", sky_col="#
 def camera(loc, look, lens=50, ortho=None):
     sc = bpy.context.scene
     c = bpy.data.cameras.new("Cam")
+    c.clip_end = 4000
     o = bpy.data.objects.new("Cam", c)
     sc.collection.objects.link(o)
     o.location = loc

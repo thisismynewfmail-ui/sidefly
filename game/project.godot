@@ -49,3 +49,30 @@ textures/vram_compression/import_etc2_astc=false
 textures/canvas_textures/default_texture_filter=2
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.105882, 0.164706, 0.286275, 1)
+
+[shader_globals]
+
+g_time={
+"type": "float",
+"value": 0.0
+}
+g_cam={
+"type": "vec4",
+"value": Vector4(0, 5, 15, 28)
+}
+g_fog={
+"type": "vec4",
+"value": Vector4(0.8, 0.9, 0.95, 0.85)
+}
+g_fog_k={
+"type": "vec4",
+"value": Vector4(30, 0.008, 0, 0)
+}
+g_sun={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+g_wind={
+"type": "vec4",
+"value": Vector4(0.3, 0.3, 1.3, 0)
+}
