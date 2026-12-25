@@ -34,7 +34,7 @@ class Prop:
 	var pm: MultiMesh
 	var buf := PackedFloat32Array()
 	var n := 0
-	var foot := Vector2.ZERO         ## where it touches the ground; measured when somebody pushes it for the first time
+	var foot := Vector2.ZERO         ## where it touches the ground, left and right; only for what stands on the pavement
 
 
 var props := {}                      ## name -> Prop
@@ -77,6 +77,9 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 		l.step = d.get("step", 96.0)
 		l.d = d
 		l.loose = l.kind == "props" and l.z > -12.0
+		if l.loose:
+			for k: String in d.names:            # measured now, not when the first of them comes into view
+				props[k].foot = Pavement.stand(props[k].mesh, props[k])
 		lanes.append(l)
 		n += 1
 	for d: Dictionary in look.get("traffic", []):

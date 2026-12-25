@@ -63,8 +63,6 @@ func place(key: Vector3i, p: City.Prop, i: int, at: Transform3D, seed_: float) -
 		t.kind = 1 if is_stem(p.name) else (2 if water else 0)
 		t.loose = LOOSE.any(func(k: String) -> bool: return p.name.contains(k))
 		things[key] = t
-	if p.foot == Vector2.ZERO:
-		p.foot = _foot(p)
 	t.i = i
 	near.append(t)
 
@@ -230,11 +228,11 @@ func _show(t: Thing) -> void:
 
 
 ## How wide it stands: the lowest hand's breadth of the shape.
-func _foot(p: City.Prop) -> Vector2:
+static func stand(mesh: Mesh, p: City.Prop) -> Vector2:
 	var l := INF
 	var r := -INF
-	for i in p.mesh.get_surface_count():
-		for v: Vector3 in p.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+	for i in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 			if v.y < 0.3:
 				l = minf(l, v.x)
 				r = maxf(r, v.x)

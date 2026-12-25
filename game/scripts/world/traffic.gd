@@ -66,6 +66,11 @@ func setup(look: Dictionary, t: Terrain, s: int) -> void:
 	on_ground(t)
 	for d: Dictionary in look.get("road", []):
 		_lane(d)
+	if shades:
+		for l in lanes:                        # look under every floor now, not when the first of them drives by
+			for u in l.units:
+				for g in u.rigs:
+					_tube(g.def.body)
 
 
 func _lane(d: Dictionary) -> void:
