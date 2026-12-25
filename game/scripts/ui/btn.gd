@@ -39,6 +39,7 @@ static func make(p_text: String, p_size: Vector2, p_col := Pal.RED, p_icon := ""
 	b.size = p_size
 	b.col = p_col
 	b.icon = p_icon
+	b.sound = "back" if p_icon in ["back", "close"] else "click"
 	b.font_size = p_font_size
 	return b
 
@@ -46,6 +47,7 @@ static func make(p_text: String, p_size: Vector2, p_col := Pal.RED, p_icon := ""
 static func make_round(p_icon: String, d: float, p_col := Pal.BLUE) -> Btn:
 	var b := Btn.new()
 	b.icon = p_icon
+	b.sound = "back" if p_icon in ["back", "close"] else "click"
 	b.size = Vector2(d, d)
 	b.custom_minimum_size = b.size
 	b.col = p_col

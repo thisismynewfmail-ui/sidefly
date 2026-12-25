@@ -95,6 +95,7 @@ func _ready() -> void:
 	rules.toasts = toasts
 	_wire()
 	get_window().size_changed.connect(_fit)
+	get_window().size_changed.connect(_unseen)
 	Game.settings_changed.connect(_quality)
 	_fit()
 	_quality()
@@ -104,6 +105,8 @@ func _ready() -> void:
 	title.open(true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await Warm.all(play.stage.cam)
+	await _warm_cast()
 	var t0 := Time.get_ticks_msec()
 	while not play.stage.skyline.ready_() and Time.get_ticks_msec() - t0 < 4000:
 		await get_tree().process_frame
@@ -174,8 +177,8 @@ func _fit() -> void:
 
 func _quality() -> void:
 	match String(Game.setting("quality")):
-		"high": get_viewport().scaling_3d_scale = 1.0
-		"low": get_viewport().scaling_3d_scale = 0.6
+		"high": _sharpness(1.0)
+		"low": _sharpness(0.6)
 
 
 ## Keep it smooth: fewer pixels in the city when the machine is short of breath. The interface always stays sharp.
@@ -187,15 +190,27 @@ func _breathe(dt: float) -> void:
 	_fast_for = _fast_for + dt if _ms < 17.6 else 0.0
 	var v := get_viewport()
 	if _slow_for > 0.9 and v.scaling_3d_scale > 0.5:
-		v.scaling_3d_scale = maxf(v.scaling_3d_scale - 0.12, 0.5)
+		_sharpness(maxf(v.scaling_3d_scale - 0.12, 0.5))
 		_slow_for = 0.0
 		_ms = 17.0
 		_quick_fail += 1
 	elif _fast_for > 7.0 and v.scaling_3d_scale < 1.0 and _quick_fail < 5:
-		v.scaling_3d_scale = minf(v.scaling_3d_scale + 0.08, 1.0)
+		_sharpness(minf(v.scaling_3d_scale + 0.08, 1.0))
 		_fast_for = 0.0
 
 var _quick_fail := 0
+
+
+## New buffers: the first picture drawn into them has no light in it, so nobody gets to see that one.
+func _sharpness(v: float) -> void:
+	if is_equal_approx(get_viewport().scaling_3d_scale, v):
+		return
+	get_viewport().scaling_3d_scale = v
+	_unseen()
+
+
+func _unseen() -> void:
+	RenderingServer.force_draw(false, 0.0)
 
 
 # --- every frame ---------------------------------------------------------------------------------------------------------------------
@@ -300,10 +315,7 @@ func _to_title() -> void:
 	gesture.on = false
 	Game.save()
 	await curtain.swap(func() -> void:
-		await _unpack(Game.d.world, Game.d.x[Game.d.world])
-		_leave_rooms()
-		play.open(Game.d.world, Game.d.x[Game.d.world])
-		_show_street()
+		await _lay_out()
 		now = Now.TITLE
 		title.open(true))
 
@@ -318,6 +330,25 @@ func _street() -> void:
 	_fumbles = 0
 	Audio.play_song(play.district)
 	play.plane.set_paper(Game.d.paper)
+
+
+## Everything out of the box and the street in its place, where the letter lies.
+func _lay_out() -> void:
+	await _unpack(Game.d.world, Game.d.x[Game.d.world])
+	_leave_rooms()
+	play.open(Game.d.world, Game.d.x[Game.d.world])
+	_show_street()
+	await _warm_cast()
+
+
+## Some residents bring shaders of their own.
+func _warm_cast() -> void:
+	var c: Object = play.marks.cast
+	if c and c.has_method("shaders") and not _warmed.has(play.district):
+		_warmed[play.district] = true
+		await Warm.these(play.stage.cam, c.call("shaders"))
+
+var _warmed := {}
 
 
 func _show_street() -> void:
@@ -335,10 +366,7 @@ func _leave_rooms() -> void:
 
 func _to_street() -> void:
 	await curtain.swap(func() -> void:
-		await _unpack(Game.d.world, Game.d.x[Game.d.world])
-		_leave_rooms()
-		play.open(Game.d.world, Game.d.x[Game.d.world])
-		_show_street()
+		await _lay_out()
 		_street())
 
 

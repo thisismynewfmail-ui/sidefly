@@ -57,11 +57,25 @@ func key(name_: String, down: bool) -> void:
 	send(e)
 
 
+## With HITCH=40 in the environment every picture that takes longer than 40 ms to work out is reported (without drawing it).
 func frame(draw := false) -> void:
 	RenderingServer.render_loop_enabled = draw
 	t += DT
 	main.play.test_clock = t
+	var t0 := Time.get_ticks_usec()
 	await tree.process_frame
+	var ms := (Time.get_ticks_usec() - t0) * 0.001
+	if _hitch > 0.0 and not draw:
+		var k: String = main.Now.find_key(main.now)
+		if k == "STREET": k += " " + str(Play.Mode.find_key(main.play.mode))
+		if main.fortune.phase != 0: k = "BOOTH"
+		var a: Array = _cost.get(k, [0, 0.0])
+		_cost[k] = [a[0] + 1, a[1] + ms]
+	if _hitch > 0.0 and ms > _hitch and not draw:
+		print("HITCH %4d ms at %6.2f s  %s%s" % [int(ms), t, main.Now.find_key(main.now), "  (box shut)" if main.curtain.busy else ""])
+
+var _cost := {}
+var _hitch := float(OS.get_environment("HITCH")) if OS.has_environment("HITCH") else 0.0
 
 
 func click(p: Vector2) -> void:
@@ -247,5 +261,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				(r[0] as Object).set(r[1], q[2])
 				await frame()
 			_: print("UNKNOWN STEP ", q)
+	for k: String in _cost:
+		print("COST %-16s %6.2f ms a frame, %d frames" % [k, _cost[k][1] / _cost[k][0], _cost[k][0]])
 	print("SHOTS ", shots)
 	tree.quit()

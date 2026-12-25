@@ -169,6 +169,11 @@ static func book_x(world: int, x: float) -> float:
 	return world * PAGE + (PAGE - RUN) * 0.5 + RUN * f
 
 
+## And back: metres into a district.
+static func metres(world: int, bx: float) -> float:
+	return clampf((bx - world * PAGE - (PAGE - RUN) * 0.5) / RUN, 0.0, 1.0) * float(Worlds.get_def(world).length)
+
+
 ## Set everything as it is now. unlocked and at: before a change is played, they may lag behind the save.
 func prepare(world: int, x: float, unlocked: int) -> void:
 	token.set_paper(Game.d.paper)

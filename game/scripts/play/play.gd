@@ -530,10 +530,22 @@ func _effects(dt: float) -> void:
 	if m.height < 1.4 and sp > 7.0 and s.phase == FlightSession.Phase.AIR and Stage.now - _last_puff > 0.07:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 1.2 * s.dir, p.y - m.height + 0.1, 0.4), 1, 2.0, _dust(), 0.7)
+	if m.height < 3.4 and sp > 7.5 and Stage.now - _honked > 3.2 and s.phase == FlightSession.Phase.AIR:
+		for c in stage.city.on_road:                         # somebody down there has the right of way
+			if absf(c - p.x) < 5.0:
+				_honked = Stage.now
+				Audio.sfx("horn", 0.38, fx.r(0.86, 1.22))
+				break
 	if s.phase == FlightSession.Phase.GROUND and m.touching and sp > 2.5 and Stage.now - _last_puff > 0.045:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 0.7 * s.dir, p.y - 0.2, 0.4), 1, 2.0 + sp * 0.15, _dust(), 0.6)
 		Audio.sfx("slide", clampf(sp / 26.0, 0.05, 0.4), 0.9 + sp * 0.02, 0.10)
+
+
+var _honked := -9.0
+
+## Voices of the ones you meet. The rest is told by the fanfare.
+const VOICES := {&"scarecrow": "robot", &"ufo": "ufo", &"cat": "purr", &"whale": "spout"}
 
 
 func _dust() -> Color:
@@ -613,8 +625,13 @@ func _react(e: Dictionary) -> void:
 			_slow_t = 0.25
 			_slow = 0.3
 			stage.shake(0.5)
-			Audio.sfx("secret")
-			Audio.duck(0.5)
+			Audio.sfx("secret", 0.8 if VOICES.has(StringName(e.what)) else 1.0)
+			if VOICES.has(StringName(e.what)):
+				Audio.sfx(VOICES[StringName(e.what)])
+			Audio.duck(0.6)
+		&"whale_rise":
+			Audio.sfx("whale", 0.9)
+			Audio.duck(0.4)
 		&"bird":
 			var at_ := Vector3(e.x, e.y, 0.3)
 			fx.put(Fx.RING, at_, Vector3.ZERO, 3.6, 0.40, Color("cdb0ff"), 0.9)
@@ -645,6 +662,7 @@ func _react(e: Dictionary) -> void:
 			_rest.gate = e.kind == &"gate"
 			if e.kind == &"gate":
 				fx.confetti(p, 90, 20.0)
+				Audio.sfx("confetti", 0.8)
 				stage.shake(0.8)
 				_slow_t = 0.35
 				_slow = 0.2

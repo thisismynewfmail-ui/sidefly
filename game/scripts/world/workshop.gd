@@ -133,6 +133,7 @@ func celebrate(id: String, levels: Dictionary) -> void:
 	var col: Color = {"red": Pal.RED, "blue": Color("5aa0ff"), "gold": Pal.GOLD, "mint": Pal.MINT}.get(String(Upgrades.get_def(id).get("ink", "red")), Pal.RED)
 	fx.burst(at, col, 26, 26.0)
 	fx.confetti(at, 34, 20.0)
+	Audio.sfx("confetti", 0.45)
 	fx.scraps(at, Vector3(-12, 6, 0), 18, [Pal.PAPER, col, Color("d9b98a")], 0.5)
 
 

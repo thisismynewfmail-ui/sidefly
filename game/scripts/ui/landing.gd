@@ -145,6 +145,7 @@ func _process(dt: float) -> void:
 			sign_.knock(-0.55)
 			_flash = 1.0
 			hud.play.fx.confetti(Vector3(hud.play.stage.plane_at.x, hud.play.stage.plane_at.y + 3.0, 1.0), 60, 13.0)
+			Audio.sfx("confetti", 0.7)
 			hud.play.stage.shake(0.35)
 	if _done_count and info.gate and _medal_t < 1.0:
 		var before := _medal_t

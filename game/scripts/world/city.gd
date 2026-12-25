@@ -35,6 +35,7 @@ class Prop:
 var props := {}                      ## name -> Prop
 var lanes: Array[Lane] = []
 var traffic: Array[Dictionary] = []
+var on_road := PackedFloat32Array()              ## where the cars are right now
 var seed_ := 1
 var terrain: Terrain
 var length := 1000.0
@@ -292,6 +293,7 @@ func _add_traffic(d: Dictionary) -> void:
 func _drive(cx: float, half: Callable, _dt: float) -> void:
 	var now: float = Stage.now
 	var used := {}
+	on_road.clear()
 	for t in traffic:
 		var p: Prop = props[t.prop]
 		if not used.has(t.prop):
@@ -305,6 +307,7 @@ func _drive(cx: float, half: Callable, _dt: float) -> void:
 			var y: float = t.y + c.y
 			if t.road:
 				y += terrain.height(x, now)
+				on_road.append(x)
 			if t.bob:
 				y += sin(now * 1.7 + c.seed * 20.0) * t.bob
 			var b := Basis.from_scale(Vector3(t.s if c.v > 0 else -t.s, t.s, t.s))

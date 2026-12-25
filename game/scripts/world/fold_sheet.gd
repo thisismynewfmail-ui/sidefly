@@ -110,7 +110,7 @@ func start(id: String, amount: String, px := 640.0) -> void:
 
 ## Print it again: another amount, another postmark, a stamp on its way down.
 func redraw() -> void:
-	look.queue_redraw()
+	look.refresh()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE        # the property never falls back by itself
 
 
@@ -342,9 +342,26 @@ class Leaf extends Control:
 	var tone := Color("e8a83a")
 	var folds := 0
 	var stamp := 1.0                         ## 0 in the air, 1 dry
-	var _pat: ImageTexture
+	var _front: ColorRect                    ## the page itself, plain paper until the first fold
+	var _behind: ColorRect
+	var _ink: Control                        ## what is written on it
 
 	const PAPER := {"gold": Color("e9a92c"), "blue": Color("3f7fd8"), "mint": Color("2bb79a"), "red": Color("e8543f"), "violet": Color("8b57e0")}
+
+	func _init() -> void:
+		_front = _waves()
+		_behind = _waves()
+		_ink = Control.new()
+		_ink.draw.connect(_write)
+		add_child(_ink)
+
+	func _waves() -> ColorRect:
+		var r := ColorRect.new()
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/waves.gdshader")
+		r.material = m
+		add_child(r)
+		return r
 
 	func set_fortune(p_id: String, p_amount: String) -> void:
 		id = p_id
@@ -352,55 +369,40 @@ class Leaf extends Control:
 		folds = 0
 		stamp = 1.0
 		tone = PAPER.get(String(Fortunes.get_def(id).get("ink", "gold")), PAPER.gold)
-		queue_redraw()
+		var h := size.y * 0.5
+		for r: ColorRect in [_front, _behind]:
+			r.position = Vector2(0, 0 if r == _front else h)
+			r.size = Vector2(size.x, h)
+			var m := r.material as ShaderMaterial
+			m.set_shader_parameter("tone", tone)
+			m.set_shader_parameter("area", r.size)
+			m.set_shader_parameter("d", 64.0 * size.x / 640.0)
+		refresh()
 
-	func _draw() -> void:
+	## Only the ink is drawn again, the pattern stays as it is.
+	func refresh() -> void:
+		_front.visible = folds > 0
+		_ink.queue_redraw()
+
+	func _write() -> void:
 		if id == "" or size.x < 100.0:
 			return
-		var w := size.x
-		var h := size.y * 0.5
-		var u := w / 640.0
-		_pattern(Rect2(0, h, w, h), u)
+		var r := Rect2(0, 0, size.x, size.y * 0.5)
+		var u := size.x / 640.0
 		if folds == 0:
-			_sheet(Rect2(0, 0, w, h), u)
+			_sheet(r, u)
 		else:
-			_pattern(Rect2(0, 0, w, h), u)
-			_label(Rect2(0, 0, w, h), u)
-
-	## Waves on waves, as on the paper cranes are folded from.
-	func _pattern(r: Rect2, u: float) -> void:
-		draw_rect(r, tone)
-		var d := 64.0 * u
-		var rows := int(r.size.y / (d * 0.25)) + 3
-		var cols := int(r.size.x / d) + 2
-		for j in rows:
-			for i in cols:
-				var c := r.position + Vector2((i + (0.5 if j % 2 else 0.0)) * d, j * d * 0.25)
-				if c.y - d * 0.5 > r.end.y:
-					continue
-				_fan(c, d * 0.5, r, tone.lerp(Color.WHITE, 0.10))
-				_fan(c, d * 0.42, r, tone.darkened(0.16))
-				_fan(c, d * 0.33, r, tone.lerp(Color("fff3d6"), 0.62))
-				_fan(c, d * 0.24, r, tone)
-				_fan(c, d * 0.14, r, tone.lerp(Color("fff3d6"), 0.72))
-
-	func _fan(c: Vector2, ra: float, r: Rect2, col: Color) -> void:
-		var pts := PackedVector2Array()
-		for i in 13:
-			var q := c + Vector2.from_angle(PI + PI * i / 12.0) * ra
-			pts.append(Vector2(clampf(q.x, r.position.x, r.end.x), clampf(q.y, r.position.y, r.end.y)))
-		if absf(pts[0].x - pts[12].x) > 1.0 and pts[6].y < r.end.y - 0.5 and pts[0].y > r.position.y + 0.5:
-			draw_colored_polygon(pts, col)
+			_label(r, u)
 
 	## The first page: what the flap said, with everything that belongs on a proper fortune.
 	func _sheet(r: Rect2, u: float) -> void:
-		draw_rect(r, Color("fbf3df"))
-		draw_rect(r.grow(-16.0 * u), tone, false, 7.0 * u)
-		draw_rect(r.grow(-27.0 * u), Color(tone, 0.55), false, 2.5 * u)
+		_ink.draw_rect(r, Color("fbf3df"))
+		_ink.draw_rect(r.grow(-16.0 * u), tone, false, 7.0 * u)
+		_ink.draw_rect(r.grow(-27.0 * u), Color(tone, 0.55), false, 2.5 * u)
 		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 			var c := r.position + Vector2(30, 30) * u + q * (r.size - Vector2(60, 60) * u)
-			draw_circle(c, 19.0 * u, Color("fbf3df"))
-			Ui.pic(self, "crane", c, 46.0 * u)
+			_ink.draw_circle(c, 19.0 * u, Color("fbf3df"))
+			Ui.pic(_ink, "crane", c, 46.0 * u)
 		_words(r, u, 1.0)
 
 	func _label(r: Rect2, u: float) -> void:
@@ -409,12 +411,12 @@ class Leaf extends Control:
 		var q := clampf(stamp * 3.2, 0.0, 1.0)
 		var k := lerpf(1.7, 1.0, q * q) * (1.0 + 0.05 * exp(-stamp * 8.0) * sin(stamp * 34.0))
 		var box := Rect2(-248.0 * u, -168.0 * u, 496.0 * u, 336.0 * u)
-		draw_set_transform(r.get_center(), 0.0, Vector2.ONE * k)
-		draw_colored_polygon(Ui.rounded(Rect2(box.position + Vector2(5, 9) * u, box.size), 26.0 * u), Color(0, 0, 0, 0.28 * q))
-		draw_colored_polygon(Ui.rounded(box, 26.0 * u), Color(0.984, 0.953, 0.875, q))
-		draw_polyline(_closed(Ui.rounded(box.grow(-11.0 * u), 18.0 * u)), Color(tone, q), 5.0 * u, true)
+		_ink.draw_set_transform(r.get_center(), 0.0, Vector2.ONE * k)
+		_ink.draw_colored_polygon(Ui.rounded(Rect2(box.position + Vector2(5, 9) * u, box.size), 26.0 * u), Color(0, 0, 0, 0.28 * q))
+		_ink.draw_colored_polygon(Ui.rounded(box, 26.0 * u), Color(0.984, 0.953, 0.875, q))
+		_ink.draw_polyline(_closed(Ui.rounded(box.grow(-11.0 * u), 18.0 * u)), Color(tone, q), 5.0 * u, true)
 		_words(box, u, q)
-		draw_set_transform(Vector2.ZERO)
+		_ink.draw_set_transform(Vector2.ZERO)
 
 	func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 		pts.append(pts[0])
@@ -426,18 +428,18 @@ class Leaf extends Control:
 		var pic := (232.0 if folds == 0 else 206.0) * u
 		var at := Vector2(r.position.x + r.size.x * 0.255, c.y - 6.0 * u)
 		if id == "birds" or id == "light":                      # pale things on pale paper need a field of colour
-			draw_circle(at, pic * 0.46, Color(tone, 0.92 * a))
-			draw_arc(at, pic * 0.42, 0.0, TAU, 48, Color(1, 1, 1, 0.6 * a), 3.0 * u, true)
-		Ui.pic(self, String(f.get("pic", "coin")), at + Vector2(4, 7) * u, pic, Color(tone.darkened(0.6), 0.35 * a))
-		Ui.pic(self, String(f.get("pic", "coin")), at, pic, Color(1, 1, 1, a))
+			_ink.draw_circle(at, pic * 0.46, Color(tone, 0.92 * a))
+			_ink.draw_arc(at, pic * 0.42, 0.0, TAU, 48, Color(1, 1, 1, 0.6 * a), 3.0 * u, true)
+		Ui.pic(_ink, String(f.get("pic", "coin")), at + Vector2(4, 7) * u, pic, Color(tone.darkened(0.6), 0.35 * a))
+		Ui.pic(_ink, String(f.get("pic", "coin")), at, pic, Color(1, 1, 1, a))
 		var x := r.position.x + r.size.x * 0.685
 		var room := r.size.x * 0.47
 		var fs := int(150.0 * u)
 		while Ui.width(Ui.BIG, amount, fs) > room and fs > 12:
 			fs -= 2
-		Ui.say(self, Ui.BIG, amount, Vector2(x, c.y - (26.0 if folds == 0 else 20.0) * u), fs, Color(tone.darkened(0.42), a), 0.5)
+		Ui.say(_ink, Ui.BIG, amount, Vector2(x, c.y - (26.0 if folds == 0 else 20.0) * u), fs, Color(tone.darkened(0.42), a), 0.5)
 		var name_ := String(f.get("name", ""))
 		var ns := int(48.0 * u)
 		while Ui.width(Ui.HAND, name_, ns) > room and ns > 10:
 			ns -= 1
-		Ui.say(self, Ui.HAND, name_, Vector2(x, c.y + 76.0 * u), ns, Color(Pal.INK, a), 0.5)
+		Ui.say(_ink, Ui.HAND, name_, Vector2(x, c.y + 76.0 * u), ns, Color(Pal.INK, a), 0.5)

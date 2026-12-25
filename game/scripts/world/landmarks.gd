@@ -118,6 +118,7 @@ func show_view(cx: float, hw: float, dt: float) -> void:
 			a.play.call(a, dt)
 	_show_signs(cx, hw)
 	_show_best(cx, hw)
+	_show_pins(cx, hw)
 
 
 ## Distances, screwed to the front edge of the street. Over water they hang on nothing, so the harbour has its buoys.
@@ -145,6 +146,28 @@ func _show_signs(cx: float, hw: float) -> void:
 			m.set_shader_parameter("col", Color("17459c") if big else Color("2b3354"))
 		n.position = Vector3(x, gen.ground(x) - 0.95 - 0.35 * (k - 1.0), 3.10)
 		n.rotation.z = atan(gen.terrain.slope(x))
+
+
+## A paper pin wherever the letter has come down on this crossing.
+func _show_pins(cx: float, hw: float) -> void:
+	var at: Array = Game.d.pins[mini(gen.index, 6)]
+	var n := 0
+	for x: float in at:
+		if absf(x - cx) > hw + 2.0 or session and (absf(x - session.x0) < 1.5 or not session.active() and absf(x - session.world_x()) < 2.0):
+			continue                                                # not where the letter itself is lying
+		if n >= _pins.size():
+			var p := ItemKit.node("it_peg")
+			add_child(p)
+			_pins.append(p)
+		var q := _pins[n]
+		q.visible = true
+		q.position = Vector3(x, gen.ground(x), 0.9)
+		q.rotation = Vector3(0.0, 0.0, atan(gen.terrain.slope(x)) * 0.5 + 0.10 * sin(x * 7.0))
+		n += 1
+	for i in range(n, _pins.size()):
+		_pins[i].visible = false
+
+var _pins: Array[Node3D] = []
 
 
 ## A pennant where your best throw would come down from here.
