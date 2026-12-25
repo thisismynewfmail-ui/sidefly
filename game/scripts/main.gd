@@ -34,9 +34,7 @@ var _wait := 0.0                         ## how long the letter has been lying t
 var _cards := 0                          ## help cards shown in this flight
 var _keys: Array[int] = []
 var _back := Now.STREET                  ## where the map or a menu returns to
-var _ms := 16.0
-var _slow_for := 0.0
-var _fast_for := 0.0
+var breath := Breath.new()
 
 
 func _ready() -> void:
@@ -97,8 +95,8 @@ func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	get_window().size_changed.connect(_unseen)
 	Game.settings_changed.connect(_quality)
+	breath.share = clampf(float(Game.setting("sharp")), 0.5, 1.0)
 	_fit()
-	_quality()
 	curtain.shut()
 	await _unpack(Game.d.world, Game.d.x[Game.d.world])
 	play.open(Game.d.world, Game.d.x[Game.d.world])
@@ -191,34 +189,24 @@ func _fit() -> void:
 	var w := Vector2(get_window().size)
 	var s := minf(w.x / 1920.0, w.y / 1080.0)
 	get_window().content_scale_factor = clampf(13.0 / (28.0 * maxf(s, 0.01)), 1.0, 2.0)
+	breath.window(w)
+	_quality()
 
 
 func _quality() -> void:
 	match String(Game.setting("quality")):
 		"high": _sharpness(1.0)
 		"low": _sharpness(0.6)
+		"auto": _sharpness(breath.share)
 
 
-## Keep it smooth: fewer pixels in the city when the machine is short of breath. The interface always stays sharp.
+## Keep it smooth: fewer pixels in the city when the machine is short of breath.
 func _breathe(dt: float) -> void:
-	_long = _long + 1 if dt > 0.25 else 0                     # one long picture is a hiccup, several are a slow machine
-	if Game.setting("quality") != "auto" or curtain.busy or not started or dt > 0.25 and _long < 4:
-		return
-	_ms = lerpf(_ms, minf(dt, 0.4) * 1000.0, 0.05 if dt < 0.1 else 0.3)
-	_slow_for = _slow_for + dt if _ms > 21.0 else 0.0
-	_fast_for = _fast_for + dt if _ms < 17.6 else 0.0
-	var v := get_viewport()
-	if _slow_for > 0.9 and v.scaling_3d_scale > 0.5:
-		_sharpness(maxf(v.scaling_3d_scale - (0.12 if _ms < 40.0 else 0.25), 0.5))
-		_slow_for = 0.0
-		_ms = 17.0
-		_quick_fail += 1
-	elif _fast_for > 7.0 and v.scaling_3d_scale < 1.0 and _quick_fail < 5:
-		_sharpness(minf(v.scaling_3d_scale + 0.08, 1.0))
-		_fast_for = 0.0
-
-var _quick_fail := 0
-var _long := 0
+	if Game.setting("quality") != "auto" or curtain.busy or not started:
+		breath.pause()
+	elif breath.took(dt):
+		Game.d.set.sharp = breath.share                          # the next evening starts with what this machine can do
+		_sharpness(breath.share)
 
 
 ## New buffers: the first picture drawn into them has no light in it, so nobody gets to see that one.

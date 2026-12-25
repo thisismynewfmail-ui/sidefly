@@ -467,7 +467,11 @@ class Note extends Control:
 
 	func _draw() -> void:
 		if of._next_name != "":
-			Ui.say(self, Ui.HAND, "more stamps in %s!" % of._next_name, size * 0.5, 36, Color("3a2413"), 0.5)
+			var s := "more stamps in %s!" % of._next_name
+			var fs := 36
+			while Ui.width(Ui.HAND, s, fs) > size.x - 120.0 and fs > 22:          # between the screws
+				fs -= 1
+			Ui.say(self, Ui.HAND, s, size * 0.5, fs, Color("3a2413"), 0.5)
 
 
 ## What the chosen stamp does, before and after.
