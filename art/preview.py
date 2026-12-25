@@ -1,48 +1,54 @@
-"""Line up a world's props for a look.  blender -b -P preview.py -- meadow out.png [samples] [names...]"""
+"""Line up a district's props for a look.  blender -b --factory-startup -P preview.py -- boxtown out.png [samples] [names...]"""
 import importlib
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
+t0 = time.time()
 args = sys.argv[sys.argv.index("--") + 1:]
 mod = importlib.import_module(args[0])
-samples = int(args[2]) if len(args) > 2 else 32
+samples = int(args[2]) if len(args) > 2 else 24
 only = args[3:]
 reset()
-mat = paper_material()
-x = 0.0
-row = 0
-z = 0.0
-objs = []
-width = 0.0
+mat = scrap_material()
+ROW, DEPTH = float(os.environ.get("ROW", "120")), float(os.environ.get("DEPTH", "0"))
+x = z = row_h = width = 0.0
+total = 0
 for name, fn, weight in mod.PROPS:
     if only and name not in only:
         continue
-    ob = fn().build(name, weight)
+    ob, gl = fn().build(name, weight)
     ob.data.materials.append(mat)
-    b = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
-    x0, x1 = min(v.x for v in b), max(v.x for v in b)
-    z0 = min(v.z for v in b)
-    if x + (x1 - x0) > float(os.environ.get("ROW", "44")):
+    if gl:
+        bpy.data.objects.remove(gl)
+    b = [Vector(c) for c in ob.bound_box]
+    x0, x1, z0, z1 = min(v.x for v in b), max(v.x for v in b), min(v.z for v in b), max(v.z for v in b)
+    if x + (x1 - x0) > ROW and x > 0:
         x = 0
-        row += 1
-    ob.location = (x - x0, row * float(os.environ.get("DEPTH", "9")), max(0, -z0 + 0.3) if z0 < -0.2 else 0)
-    x += (x1 - x0) + 0.8
+        z += row_h + 3
+        row_h = 0
+    ob.location = (x - x0, 0, z - z0)
+    x += (x1 - x0) + 2.0
     width = max(width, x)
-    objs.append(ob)
-    print("PROP", name, "tris", sum(len(p.vertices) - 2 for p in ob.data.polygons), "size %.1f x %.1f" % (x1 - x0, max(v.z for v in b) - z0))
-bpy.ops.mesh.primitive_plane_add(size=400)
+    row_h = max(row_h, z1 - z0)
+    tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    total += tris
+    print("PROP %-16s tris %5d  %.1f x %.1f  base %.1f" % (name, tris, x1 - x0, z1 - z0, z0))
+print("TOTAL TRIS", total, "%.1fs" % (time.time() - t0))
+bpy.ops.mesh.primitive_plane_add(size=600, location=(width / 2, 12, 0), rotation=(math.pi / 2, 0, 0))
 fl = bpy.context.object
-fm = bpy.data.materials.new("floor")
+fm = bpy.data.materials.new("back")
 fm.use_nodes = True
-fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin(getattr(mod, "FLOOR", "#8fce62")), 1)
+fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin("#5a5480"), 1)
 fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
 fl.data.materials.append(fm)
-daylight()
-rows = row + 1
-d = float(os.environ.get("DEPTH", "9"))
-camera((width / 2, -46, 13 + rows * 4), (width / 2, rows * d * 0.42, 2.5), lens=36 * 44 / width)
-asp = float(os.environ.get("ASPECT", "0.5"))
-still(args[1], 1700, int(1700 * asp), samples)
+daylight(sun=2.6, sky=0.45, sky_col="#9fb4ff", soft=2.5)
+H = z + row_h
+asp = (H + 4) / (width + 4)
+c = camera((width / 2, -300, H / 2 + 14), (width / 2, 0, H / 2), lens=36 * 300 / (width + 4) * min(1, 1))
+W = int(os.environ.get("W", "1800"))
+still(args[1], W, int(W * asp), samples)
+print("RENDERED %.1fs" % (time.time() - t0))

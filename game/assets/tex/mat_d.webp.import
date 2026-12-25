@@ -2,16 +2,16 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://qxw8tr445vm2"
-path="res://.godot/imported/patterns.webp-1a888d5205955728e10c3a185bf9042d.ctexarray"
+uid="uid://coi4y2g42x2u1"
+path="res://.godot/imported/mat_d.webp-aeba49b200a18807cb76cfbecaf080ce.ctexarray"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tex/patterns.webp"
-dest_files=["res://.godot/imported/patterns.webp-1a888d5205955728e10c3a185bf9042d.ctexarray"]
+source_file="res://assets/tex/mat_d.webp"
+dest_files=["res://.godot/imported/mat_d.webp-aeba49b200a18807cb76cfbecaf080ce.ctexarray"]
 
 [params]
 

@@ -74,8 +74,10 @@ def pack(rects, pad):
     return best[0], best[1], turned
 
 
-def atlas(meshes, uvs, uses, density, pad):
-    """Lay every island of every mesh into one unit square. uvs are arrays (loops, 2), edited in place."""
+def atlas(meshes, uvs, uses, density, pad, thin=0.0):
+    """Lay every island of every mesh into one unit square. uvs are arrays (loops, 2), edited in place.
+
+    thin: smallest width of an island in the finished atlas; slivers are stretched to it so they catch some light."""
     items = []
     rects = []
     for m, me in enumerate(meshes):
@@ -99,8 +101,15 @@ def atlas(meshes, uvs, uses, density, pad):
             uv[idx] = q - lo
             ext = q.max(0) - lo
             items.append((m, idx))
-            rects.append((float(ext[0]), float(ext[1])))
+            rects.append((max(float(ext[0]), 1e-6), max(float(ext[1]), 1e-6)))
+    base = list(rects)
     scale, pos, turned = pack(rects, pad)
+    for _ in range(2 if thin else 0):
+        fat = [(max(w, thin / scale), max(h, thin / scale)) for w, h in base]
+        for i, (m, idx) in enumerate(items):
+            uvs[m][idx] *= np.array([fat[i][0] / max(rects[i][0], 1e-9), fat[i][1] / max(rects[i][1], 1e-9)])
+        rects = fat
+        scale, pos, turned = pack(rects, pad)
     for i, (m, idx) in enumerate(items):
         q = uvs[m][idx] * scale
         if turned[i]:

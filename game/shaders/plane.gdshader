@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
 // Folds the letter. See scripts/play/plane_mesh.gd for the sheet and its creases.
-#include "paper.gdshaderinc"
+#include "scrap.gdshaderinc"
 
 uniform float corner : hint_range(0.0, 3.1416) = 3.1416;    // first fold: corners to the middle
 uniform float outer : hint_range(0.0, 3.1416) = 3.1416;     // second fold: slanted edges to the middle
@@ -14,15 +14,15 @@ uniform float elevon = 0.0;                                 // radians, positive
 uniform float flap_brake = 0.0;                             // both halves split, air brake
 uniform float flaps_on = 0.0;
 uniform float tips_on = 0.0;
-uniform vec4 flap_col : source_color = vec4(0.91, 0.22, 0.18, 1.0);
-uniform vec4 tip_col : source_color = vec4(0.98, 0.95, 0.86, 1.0);
-uniform sampler2D front : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D back : source_color, filter_linear_mipmap_anisotropic;
+uniform vec4 flap_col = vec4(0.91, 0.22, 0.18, 1.0);
+uniform vec4 tip_col = vec4(0.98, 0.95, 0.86, 1.0);
+uniform sampler2D front : filter_linear_mipmap_anisotropic;
+uniform sampler2D back : filter_linear_mipmap_anisotropic;
 uniform sampler2D fibre : repeat_enable, filter_linear_mipmap;
 uniform float foil = 0.0;                                   // metallic papers
 uniform float glow = 0.0;
-uniform vec4 glow_col : source_color = vec4(1.0, 0.8, 0.3, 1.0);
-uniform vec4 flat_col : source_color = vec4(0.0);           // a > 0: draw a plain silhouette (shadow, rim)
+uniform vec4 glow_col = vec4(1.0, 0.8, 0.3, 1.0);
+uniform vec4 flat_col = vec4(0.0);           // a > 0: draw a plain silhouette (shadow, rim)
 uniform float grow = 0.0;                                   // centimetres added around the silhouette
 
 const float A = 10.5;
@@ -120,30 +120,34 @@ void fragment() {
 		vec3 col = face > 0.0 ? texture(front, UV).rgb : texture(back, UV).rgb;
 		if (part > 0.25 && part < 0.75) { col = flap_col.rgb; }
 		if (part > 0.75) { col = tip_col.rgb; }
+		col = linear(col);
 		vec4 f = texture(fibre, UV * vec2(1.4, 2.0));
-		col *= 1.0 + (f.r - 0.5) * 0.12 + (f.b - 0.5) * 0.10;
+		col *= 1.0 + (f.r - 0.5) * 0.16 + (f.b - 0.5) * 0.12;
 		vec3 n = normalize(nw);
-		vec3 l = daylit(n);
+		float nl = max(dot(n, LAMP), 0.0);
+		vec3 key = mix(vec3(dot(g_key.rgb, vec3(0.333))), g_key.rgb, 0.7);
+		vec3 l = key * nl * 0.95 + g_sky.rgb * (0.62 + 0.38 * n.y) * 1.25 + g_street.rgb * (0.5 - 0.5 * n.y) * 0.8 + 0.14;
 		// light glows through a single sheet
-		l += vec3(0.30, 0.24, 0.16) * max(dot(-n, SUN_DIR), 0.0) * step(layer, 0.5) * g_sun.rgb;
+		l += key * vec3(0.62, 0.50, 0.32) * max(dot(-n, LAMP), 0.0) * step(layer, 0.5);
 		if (layer < 0.5 && face > 0.0 && part < 0.25) {
 			// shadow of the flap lying on the wing: its edge runs from the centre line to the wing's corner
 			vec2 a = vec2(0.0, L - 1.41421 * A), b = vec2(A, L - A / T22);
 			vec2 ab = normalize(b - a);
 			float d = dot(sheet - a, vec2(ab.y, -ab.x));
 			float under = smoothstep(2.6, 3.1, outer);
-			l *= 1.0 - 0.34 * exp(-abs(d) / 0.55) * under;
+			l *= 1.0 - 0.40 * exp(-abs(d) / 0.55) * under;
 		}
 		if (face > 0.0) {
-			l *= mix(1.0, 0.50, (1.0 - smoothstep(W * 0.55, W * 1.02, u_across)) * smoothstep(0.9, 1.4, half_fold) * wing_fold);
+			l *= mix(1.0, 0.46, (1.0 - smoothstep(W * 0.55, W * 1.02, u_across)) * smoothstep(0.9, 1.4, half_fold) * wing_fold);
 		}
 		col *= l;
+		vec3 v = normalize(CAMERA_POSITION_WORLD - pw);
+		col += g_key.rgb * pow(max(dot(reflect(-v, n), LAMP), 0.0), 14.0) * 0.10;
 		if (foil > 0.0) {
-			vec3 v = normalize(vec3(g_cam.xy, g_cam.w) - pw);
-			float s = pow(max(dot(reflect(-SUN_DIR, n), v), 0.0), 9.0);
+			vec3 r = reflect(-v, n);
 			float band = pow(0.5 + 0.5 * sin(sheet.y * 0.6 + n.x * 9.0 + n.y * 7.0 + g_time * 0.8), 6.0);
-			col += vec3(1.0, 0.85, 0.5) * (s * 0.9 + band * 0.22) * foil;
+			col = mix(col, surroundings(r) * vec3(1.0, 0.72, 0.28) * 1.5 + vec3(1.0, 0.8, 0.4) * band * 0.25, 0.62 * foil);
 		}
-		ALBEDO = mix(col, glow_col.rgb, glow);
+		ALBEDO = finish(mix(col, glow_col.rgb * 1.6, glow));
 	}
 }

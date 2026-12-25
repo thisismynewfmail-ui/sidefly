@@ -1,88 +1,67 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-// Backdrop. The Moon is always there, and every world it is bigger.
-#include "paper.gdshaderinc"
-uniform vec4 col_top : source_color;
-uniform vec4 col_mid : source_color;
-uniform vec4 col_low : source_color;
-uniform vec4 col_sun : source_color;
-uniform vec4 col_moon : source_color = vec4(1.0, 0.97, 0.88, 1.0);
-uniform vec3 sun = vec3(-0.42, 0.52, 0.10);        // x, y in half heights, radius
-uniform vec3 moon = vec3(0.86, 0.66, 0.05);
-uniform float moon_a = 0.5;
-uniform float moon_phase = 0.0;
-uniform float rays = 0.5;
-uniform float stars = 0.0;
-uniform int pat = 0;
-uniform float pat_a = 0.0;
-uniform float horizon = -0.4;
-uniform float aspect = 1.78;
-uniform sampler2DArray patterns : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D fibre : repeat_enable, filter_linear_mipmap;
-varying vec2 q;
+render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, fog_disabled;
+// The backdrop: painted sky with paper grain, stars punched through it, torn tissue clouds and the glow of the lamp.
 
-void vertex() { q = UV * 2.0 - 1.0; q.y = -q.y; q.x *= aspect; }
+#include "scrap.gdshaderinc"
 
-float disc(vec2 p, float r, float px) { return clamp((r - length(p)) / px + 0.5, 0.0, 1.0); }
+uniform vec4 top = vec4(0.05, 0.10, 0.25, 1.0);
+uniform vec4 mid = vec4(0.2, 0.5, 0.6, 1.0);
+uniform vec4 low = vec4(0.9, 0.5, 0.6, 1.0);
+uniform vec4 cloud = vec4(0.4, 0.3, 0.5, 0.5);
+uniform float stars = 0.5;
+uniform float horizon = 0.0;          // where the horizon sits on the screen, -1..1
+uniform float aspect = 1.778;
+uniform vec2 moon = vec2(0.5, 0.5);   // screen position of the Moon
+uniform float moon_size = 0.2;
+uniform sampler2D fibre : filter_linear_mipmap, repeat_enable;
+
+float torn(float x, float s) {
+	return noise1(x * 1.3 + s) * 0.55 + noise1(x * 3.1 + s * 2.0) * 0.28 + noise1(x * 9.0 + s * 3.0) * 0.10 + noise1(x * 31.0) * 0.035;
+}
 
 void fragment() {
-	float px = length(vec2(dFdx(q.x), dFdy(q.x)));
-	vec2 slide = g_cam.xy * vec2(0.0012, 0.004);
-	float v = (q.y - horizon) / (1.0 - horizon);
-	vec3 col = mix(col_low.rgb, col_mid.rgb, smoothstep(0.0, 0.45, v));
-	col = mix(col, col_top.rgb, smoothstep(0.35, 1.15, v));
-	if (rays > 0.0) {
-		vec2 r = q - sun.xy;
-		float a = atan(r.y, r.x) / 6.2831 * 18.0 + g_time * 0.012;
-		float s = smoothstep(0.0, 0.02 + px / max(length(r), 0.1), abs(fract(a) - 0.5) - 0.25);
-		// light adds, it never muddies: screen blend
-		float k = s * rays * 0.20 * exp(-length(r) * 0.55) + rays * 0.60 * exp(-length(r) * 2.4);
-		col = 1.0 - (1.0 - col) * (1.0 - mix(col_sun.rgb, vec3(1.0), 0.25) * k);
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	float h = p.y - horizon;
+	float hx = p.x * aspect;
+	vec3 t_ = linear(top.rgb);
+	vec3 m_ = linear(mid.rgb);
+	vec3 l_ = linear(low.rgb);
+	vec3 c = mix(l_, m_, smoothstep(-0.25, 0.42, h));
+	c = mix(c, t_, smoothstep(0.30, 1.35, h));
+	// grain of the backdrop, sheets pasted side by side
+	float px = g_cam.x * 0.0016;
+	vec2 q = vec2(hx * 0.5 + px, p.y * 0.5);
+	vec4 f = texture(fibre, q * 1.7);
+	c *= 0.965 + 0.07 * f.r + 0.05 * (f.g - 0.5);
+	// stars
+	vec2 sp = vec2(hx + px * 0.6, p.y) * 11.0;
+	vec2 id = floor(sp);
+	vec2 o = vec2(hash2(id), hash2(id + 7.7)) * 0.7 + 0.15;
+	float sh = hash2(id + 3.3);
+	vec2 d = fract(sp) - o;
+	float tw = 0.65 + 0.35 * sin(g_time * (1.0 + sh * 3.0) + sh * 40.0);
+	float st = smoothstep(0.055, 0.02, length(d)) + 0.7 * smoothstep(0.018, 0.0, abs(d.x)) * smoothstep(0.16, 0.0, abs(d.y)) * step(0.86, sh) + 0.7 * smoothstep(0.018, 0.0, abs(d.y)) * smoothstep(0.16, 0.0, abs(d.x)) * step(0.86, sh);
+	c += vec3(1.0, 0.94, 0.80) * st * step(0.62, sh) * tw * stars * smoothstep(-0.05, 0.6, h);
+	// moonlight
+	float md = length((p - moon) * vec2(aspect, 1.0));
+	c += vec3(1.0, 0.93, 0.74) * (0.34 * exp(-md * 2.4) + 0.20 * exp(-md * 7.0 / max(moon_size * 5.0, 0.4))) * (0.35 + 0.65 * stars);
+	// torn tissue clouds, three layers, drifting
+	for (int i = 0; i < 3; i++) {
+		float k = float(i);
+		float x = hx * (0.55 + 0.25 * k) + px * (0.8 + k * 0.7) + g_time * 0.006 * (1.0 + k);
+		float line = 0.30 - 0.20 * k + 0.26 * torn(x, k * 13.0);
+		float e = line - h;
+		float a = smoothstep(-0.004, 0.004, e) * smoothstep(0.42, 0.0, e) * cloud.a * (0.55 + 0.15 * k);
+		vec3 cc = mix(linear(cloud.rgb), l_, 0.22 * k);
+		cc *= 0.94 + 0.14 * f.r;
+		cc += (g_key.rgb * 0.10 + 0.04) * smoothstep(0.022, 0.0, e);
+		c = mix(c, cc, a);
 	}
-	vec2 uv = q * 0.9 + slide;
-	if (pat > 0) {
-		vec4 ink = texture(patterns, vec3(uv * vec2(1.0, -1.0) * 1.5, float(pat)));
-		col = mix(col * mix(vec3(1.0), ink.rgb, pat_a), vec3(1.0), ink.a * pat_a);
-	}
-	if (stars > 0.0) {
-		for (int i = 0; i < 2; i++) {
-			vec2 g = uv * (3.2 + float(i) * 2.7) + float(i) * 7.7;
-			vec2 c = floor(g);
-			float r = h21(c);
-			vec2 o = fract(g) - 0.5 - (vec2(h21(c + 3.1), h21(c + 8.4)) - 0.5) * 0.7;
-			float size = mix(0.018, 0.055, r * r);
-			float tw = 0.6 + 0.4 * sin(g_time * (0.8 + r * 2.0) + r * 60.0);
-			float four = max(0.0, 1.0 - (abs(o.x) * abs(o.y) * 900.0 / (size * 40.0) + length(o) / (size * 2.6)));
-			col += vec3(1.0, 0.93, 0.76) * four * four * tw * stars * step(0.35, r);
-		}
-	}
-	// sun: two discs of paper, one on the other
-	if (sun.z > 0.0) {
-		vec2 s = q - sun.xy;
-		float sh = exp(-max(length(s - vec2(0.012, -0.018)) - sun.z * 1.18, 0.0) / 0.03) * 0.10;
-		col *= 1.0 - sh * g_sun.a;
-		col = mix(col, mix(col_sun.rgb, vec3(1.0), 0.35), disc(s, sun.z * 1.18, px));
-		col *= 1.0 - 0.12 * g_sun.a * exp(-max(length(s - vec2(0.008, -0.012)) - sun.z * 0.9, 0.0) / 0.015) * disc(s, sun.z * 1.18, px);
-		col = mix(col, col_sun.rgb, disc(s, sun.z * 0.90, px));
-	}
-	// moon
-	vec2 m = (q - moon.xy + slide * 0.3) / moon.z;
-	float r = length(m);
-	float body = clamp((1.0 - r) * moon.z / px + 0.5, 0.0, 1.0);
-	vec4 f2 = texture(fibre, m * 0.22 + 0.3);
-	float pits = 0.0;
-	pits += smoothstep(0.30, 0.27, length(m - vec2(-0.35, 0.25)));
-	pits += smoothstep(0.20, 0.17, length(m - vec2(0.30, 0.42)));
-	pits += smoothstep(0.24, 0.21, length(m - vec2(0.22, -0.34)));
-	pits += smoothstep(0.13, 0.10, length(m - vec2(-0.30, -0.45)));
-	pits += smoothstep(0.10, 0.07, length(m - vec2(0.62, 0.02)));
-	vec3 mc = col_moon.rgb * (1.0 - 0.11 * pits) * (1.0 + (f2.g - 0.5) * 0.25);
-	mc *= 0.88 + 0.16 * dot(normalize(vec3(m, 1.0)), vec3(-0.45, 0.6, 0.6));
-	float halo = exp(-max(r - 1.0, 0.0) * 2.2) * 0.30 * moon_a;
-	col = mix(col, col_moon.rgb, halo * (1.0 - body) * (0.25 + 0.75 * stars));
-	col = mix(col, mc, body * moon_a);
-
-	vec4 f = texture(fibre, uv * 0.8);
-	col *= 1.0 + (f.r - 0.5) * 0.09 + (f.g - 0.5) * 0.07 + (f.b - 0.5) * 0.06;
-	ALBEDO = col;
+	// the lamp, somewhere up on the left
+	vec2 l = (p - vec2(-1.15, 1.35)) * vec2(aspect, 1.0);
+	float ang = atan(l.y, l.x);
+	float ray = 0.55 + 0.45 * noise1(ang * 11.0 + g_time * 0.05) * noise1(ang * 29.0 - g_time * 0.03);
+	c += g_key.rgb * 0.075 * ray * exp(-length(l) * 0.75);
+	c = mix(c, mix(g_fog2.rgb, g_fog.rgb, smoothstep(-0.30, 0.1, h)), smoothstep(0.02, -0.30, h) * 0.92);
+	ALBEDO = finish(c * 1.25);
 }

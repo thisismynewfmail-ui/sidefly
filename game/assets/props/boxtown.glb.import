@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dqnd373r8h1vt"
-path="res://.godot/imported/meadow.glb-cbcdc41744a6d2b8cc90da4809e35c88.scn"
+uid="uid://cghaf18l2632g"
+path="res://.godot/imported/boxtown.glb-dd247702e3e25a9549f5dbcda2f95ed7.scn"
 
 [deps]
 
-source_file="res://assets/props/meadow.glb"
-dest_files=["res://.godot/imported/meadow.glb-cbcdc41744a6d2b8cc90da4809e35c88.scn"]
+source_file="res://assets/props/boxtown.glb"
+dest_files=["res://.godot/imported/boxtown.glb-dd247702e3e25a9549f5dbcda2f95ed7.scn"]
 
 [params]
 

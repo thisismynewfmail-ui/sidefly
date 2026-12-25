@@ -2,7 +2,7 @@
 
 mat_a.webp  4 x 4 tiles, albedo: rgb multiplies the piece's own colour, a = white ink mixed in on top
 mat_d.webp  the same tiles, detail: rg = surface normal, b = gloss, a = cavity (dark in the gaps)
-Both import as Texture2DArray. Order: see MATERIALS, shared with art/kit.py and shaders/paper.gdshaderinc.
+Both import as Texture2DArray. Order: see MATERIALS, shared with art/kit.py and shaders/scrap.gdshaderinc.
 """
 import os
 import sys
@@ -50,43 +50,72 @@ big = noise(S, 0, 6, 3, 0.8)
 fl = fibres(520, 5, 0.015, 0.07, 3)
 fd = fibres(520, 6, 0.015, 0.07, 3)
 
-# 0 CARD: kraft liner over 16 flutes, a little warped, flecked with recycled fibre
-fw = xx * 16 + 0.05 * mid
-ridge = 0.5 + 0.5 * np.cos(fw * TAU)
-speck = np.clip(noise(S, 40, 200, 12) - 2.1, 0, 1)
-a = 0.90 + 0.035 * big + 0.020 * fine + 0.045 * (ridge - 0.5) - 0.10 * fd + 0.08 * fl - 0.35 * speck
-put(np.stack([a, a * (0.995 - 0.01 * big), a * (0.98 - 0.02 * big)], 2), ridge * 0.9 + fine * 0.035 + mid * 0.05, 5.0, 0.12 + 0.05 * big)
+# 0 CARD: kraft liner. Fine pressed lines run down it where the flutes sit behind, uneven like real board
+def columns(n, seed, lo, hi):
+    """Per-column random values, smoothly varying downwards a little."""
+    r = np.random.default_rng(seed)
+    v = r.uniform(lo, hi, n)
+    return v[(np.floor(xx * n).astype(int)) % n]
 
-# 1 EDGE: one layer of corrugated board seen from its cut edge, 4 flutes across
+
+fw = xx * 32 + 0.035 * noise(S, 0, 10, 13, 0.6)
+ph = fw % 1.0
+press = np.exp(-((ph - 0.5) / 0.115) ** 2) * columns(32, 4, 0.25, 1.0)          # thin dark lines
+sheen = 0.5 + 0.5 * np.cos((ph - 0.05) * TAU)
+speck = np.clip(noise(S, 40, 200, 12) - 2.1, 0, 1)
+vert = gaussian_filter(np.random.default_rng(14).normal(size=(S, S)), (26, 0.7), mode="wrap")
+vert = (vert - vert.mean()) / vert.std()
+a = 0.925 + 0.030 * big + 0.016 * fine + 0.022 * vert - 0.070 * press + 0.016 * (sheen - 0.5) - 0.07 * fd + 0.055 * fl - 0.35 * speck
+ridge = sheen
+put(np.stack([a, a * (0.992 - 0.012 * big), a * (0.965 - 0.03 * big)], 2), sheen * 0.32 - press * 0.42 + fine * 0.03 + mid * 0.05, 3.2, 0.16 + 0.05 * big)
+
+# 1 EDGE: corrugated board seen from its cut edge. A tile is 6 layer heights square: 4 flutes wide, 6 layers deep,
+# each layer glued on by a slightly different machine
 from scipy.spatial import cKDTree
-ts = np.linspace(-0.2, 1.2, 4200)
-curve = np.stack([ts, 0.5 - 0.375 * np.cos(ts * 4 * TAU)], 1)
-dist = cKDTree(curve).query(np.stack([xx.ravel(), yy.ravel()], 1))[0].reshape(S, S) * S      # pixels
-flute = np.clip((19 + 1.1 * mid - dist) / 2.0, 0, 1)
-liner = np.clip((27 + 2.0 * noise(S, 4, 50, 31, 0.5) - np.minimum(yy, 1 - yy) * S) / 2.0, 0, 1)
+LAYERS = 6
+X, Y = xx * LAYERS, yy * LAYERS
+row = np.clip(Y.astype(int), 0, LAYERS - 1)
+fy = Y - row
+dist = np.zeros((S, S))
+ts = np.linspace(-0.1, 1.1, 9000)
+for k in range(LAYERS):
+    r = np.random.default_rng(30 + k)
+    wob = 0.022 * np.interp(ts % 1, np.arange(14) / 13, r.normal(size=13)[np.r_[0:13, 0]])
+    wave = -np.cos((ts * 4 + r.random()) * TAU)
+    wave = np.sign(wave) * np.abs(wave) ** 0.80                     # crests glued flat against the liner
+    curve = np.stack([ts * LAYERS, 0.5 + 0.375 * wave + wob], 1)
+    m = row == k
+    dist[m] = cKDTree(curve).query(np.stack([X[m], fy[m]], 1))[0]
+fray = noise(S, 10, 90, 31, 0.5)
+flute = np.clip((0.074 + 0.008 * fray - dist) / 0.020, 0, 1)
+liner = np.clip((0.094 + 0.010 * noise(S, 10, 90, 37, 0.5) - np.minimum(fy, 1 - fy)) / 0.018, 0, 1)
 solid = np.maximum(flute, liner)
-depth = np.clip(dist / 95.0, 0, 1)
-hollow = 0.10 + 0.13 * (1 - depth)
-lit = 0.90 + 0.06 * fine + 0.10 * fl - 0.10 * fd
-round_ = np.clip(1 - dist / 19, 0, 1)
-v = hollow * (1 - solid) + solid * lit * (0.80 + 0.20 * np.maximum(round_ ** 0.5, liner))
-warm = np.stack([v, v * (0.90 + 0.10 * solid), v * (0.78 + 0.20 * solid)], 2)
-put(warm, gaussian_filter(solid * 1.0 + round_ * 0.5, 1.3, mode="wrap"), 9.0, 0.06, 0.35 + 0.65 * solid)
+cell = np.clip(np.minimum(dist, np.minimum(fy, 1 - fy)) / 0.30, 0, 1)
+warmth = np.clip(fy * 1.35 - 0.20, 0, 1)
+hollow = 0.05 + 0.16 * (1 - cell) ** 2 + 0.26 * warmth ** 1.8      # light spills onto the floor of each cell
+streaks = gaussian_filter(np.random.default_rng(19).normal(size=(S, S)), (30, 1.6), mode="wrap")
+streaks = (streaks - streaks.mean()) / streaks.std()
+lit = 0.94 + 0.035 * fine + 0.05 * streaks * liner
+v = hollow * (1 - solid) + solid * lit
+col = np.stack([v, v * (0.74 + 0.24 * solid), v * (0.46 + 0.48 * solid)], 2)
+put(col, gaussian_filter(solid, 1.2, mode="wrap"), 3.0, 0.08, 0.66 + 0.34 * solid)
 
 # 2 PAPER
 put(0.955 + 0.016 * fine + 0.02 * big + 0.03 * fl - 0.03 * fd, fine * 0.12 + mid * 0.3, 0.8, 0.14)
 
-# 3 WOOD: three planks
+# 3 WOOD: three planks, grain with dark flecks
 plank = np.floor(yy * 3)
 py = (yy * 3) % 1
-warp = 0.55 * noise(S, 0, 4, 41, 0.6) + 0.18 * noise(S, 3, 14, 42, 0.6)
-rings = 0.5 + 0.5 * np.sin((yy * 24 + warp * 1.5 + plank * 2.7) * TAU)
-streak = gaussian_filter(np.random.default_rng(5).normal(size=(S, S)), (0.7, 30), mode="wrap")
+warp = 0.55 * noise(S, 0, 4, 41, 0.6) + 0.16 * noise(S, 3, 14, 42, 0.6)
+rings = 0.5 + 0.5 * np.sin((yy * 21 + warp * 1.15 + plank * 2.7) * TAU)
+streak = gaussian_filter(np.random.default_rng(5).normal(size=(S, S)), (0.7, 34), mode="wrap")
 streak = (streak - streak.mean()) / streak.std()
+fleck = gaussian_filter(np.random.default_rng(6).normal(size=(S, S)), (0.9, 8), mode="wrap")
+fleck = np.clip(fleck / fleck.std() - 1.25, 0, 1.4)
 gap = np.clip(1.6 - np.minimum(py, 1 - py) * S / 3 / 2.0, 0, 1)
-w = 0.86 - 0.16 * rings ** 2 + 0.055 * streak + np.take([0.05, -0.05, 0.0], plank.astype(int))
-wood = np.stack([w, w * 0.96, w * 0.90], 2) * (1 - 0.65 * gap[..., None])
-put(wood, rings * -0.6 + streak * 0.25 - gap * 4, 2.4, 0.22, 1 - 0.7 * gap)
+w = 0.90 - 0.13 * rings ** 2.2 + 0.065 * streak - 0.30 * fleck + np.take([0.05, -0.07, 0.0], plank.astype(int))
+wood = np.stack([w, w * 0.955, w * 0.885], 2) * (1 - 0.72 * gap[..., None])
+put(wood, rings * -0.5 + streak * 0.22 - fleck * 0.8 - gap * 4, 2.2, 0.26, 1 - 0.7 * gap)
 
 # 4 DENIM: twill
 tw = 0.5 + 0.5 * np.sin((xx * 64 + yy * 64) * TAU)
