@@ -16,11 +16,17 @@ varying flat vec2 v_half;
 varying flat vec4 v_feet;            // where it touches the ground: x of the first, x of the last, how wide each is; how thin the shadow
 varying flat vec4 v_tube;
 
+// The street is laid in straight pieces, three metres each. In a hollow the exact curve would run below them.
+float laid(float x, float ix) {
+	float a = floor(x / 3.0) * 3.0;
+	return mix(street(a, ix, road, road2), street(a + 3.0, ix, road, road2), (x - a) / 3.0);
+}
+
 void vertex() {
 	float ix = MODEL_MATRIX[3].x;
 	vec3 p = VERTEX * mix(1.0, popped(ix), pops);
 	vec4 w = MODEL_MATRIX * vec4(p, 1.0);
-	w.y += street(w.x, ix, road, road2) + 0.035;
+	w.y += laid(w.x, ix) + 0.035;
 	v_w = w.xyz;
 	v_half = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
 	v_p = VERTEX.xz * v_half;
