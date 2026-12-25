@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"class": [0, 0, 0, 0, 0, 0, 0],                         # best postal class
 	"crossed": [0, 0, 0, 0, 0, 0, 0],
 	"world_best": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	"pins": [[], [], [], [], [], [], []],                   # where the letter came down on this crossing
 	"best": 0.0, "far": 0.0, "round": 0, "throws_total": 0, "distance_total": 0.0, "time": 0.0,
 	"levels": {}, "charms": [], "worn": [], "papers": ["letter"], "paper": "letter",
 	"album": [], "letters": [], "cranes": [], "seen": {}, "news": [],
@@ -88,6 +89,7 @@ func load_all() -> void:
 		d[k] = (d[k] as Array).map(func(v: Variant) -> int: return int(v))
 	for k: String in d.levels:
 		d.levels[k] = clampi(int(d.levels[k]), 0, int(Upgrades.get_def(k).get("max", 0)))
+	d.pins = (d.pins as Array).map(func(v: Variant) -> Array: return v if v is Array else [])
 	d.world = clampi(d.world, 0, WORLDS - 1)
 	d.unlocked = clampi(d.unlocked, 0, WORLDS - 1)
 	fresh = d.throws_total == 0
@@ -316,6 +318,10 @@ func finish_throw(s: FlightSession, gate: bool, upside_down: bool, nose_down: bo
 	d.coins_picked += s.coin_count
 	d.round += 1
 	d.x[w] = maxf(float(d.x[w]), s.world_x())
+	if not gate:
+		(d.pins[w] as Array).append(snappedf(s.world_x(), 0.1))
+		while (d.pins[w] as Array).size() > 40:
+			(d.pins[w] as Array).pop_front()
 	if w == 6:
 		d.far = maxf(d.far, d.x[6])
 	d.crisp_run = d.crisp_run + 1 if s.crisp else 0
@@ -358,6 +364,7 @@ func _cross(w: int) -> Dictionary:
 	d.crossed[w] += 1
 	d.x[w] = 0.0
 	d.throws[w] = 0
+	d.pins[w] = []
 	award("world%d" % w)
 	if cls >= 3:
 		award("express")

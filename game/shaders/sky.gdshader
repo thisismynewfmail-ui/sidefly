@@ -13,6 +13,8 @@ uniform float horizon = 0.0;          // where the horizon sits on the screen, -
 uniform float aspect = 1.778;
 uniform vec2 moon = vec2(0.5, 0.5);   // screen position of the Moon
 uniform float moon_size = 0.2;
+uniform float moon_glow = 1.0;
+uniform float lamp = 1.0;             // how much of the lamp's haze hangs in the upper left corner
 uniform sampler2D fibre : filter_linear_mipmap, repeat_enable;
 
 float torn(float x, float s) {
@@ -44,7 +46,7 @@ void fragment() {
 	c += vec3(1.0, 0.94, 0.80) * st * step(0.62, sh) * tw * stars * smoothstep(-0.05, 0.6, h);
 	// moonlight
 	float md = length((p - moon) * vec2(aspect, 1.0));
-	c += vec3(1.0, 0.93, 0.74) * (0.34 * exp(-md * 2.4) + 0.20 * exp(-md * 7.0 / max(moon_size * 5.0, 0.4))) * (0.35 + 0.65 * stars);
+	c += vec3(1.0, 0.93, 0.74) * (0.34 * exp(-md * 2.4) + 0.20 * exp(-md * 7.0 / max(moon_size * 5.0, 0.4))) * (0.35 + 0.65 * stars) * moon_glow;
 	// torn tissue clouds, three layers, drifting
 	for (int i = 0; i < 3; i++) {
 		float k = float(i);
@@ -61,7 +63,7 @@ void fragment() {
 	vec2 l = (p - vec2(-1.15, 1.35)) * vec2(aspect, 1.0);
 	float ang = atan(l.y, l.x);
 	float ray = 0.55 + 0.45 * noise1(ang * 11.0 + g_time * 0.05) * noise1(ang * 29.0 - g_time * 0.03);
-	c += g_key.rgb * 0.075 * ray * exp(-length(l) * 0.75);
+	c += g_key.rgb * 0.075 * lamp * ray * exp(-length(l) * 0.75);
 	c = mix(c, mix(g_fog2.rgb, g_fog.rgb, smoothstep(-0.30, 0.1, h)), smoothstep(0.02, -0.30, h) * 0.92);
 	ALBEDO = finish(c * 1.25);
 }

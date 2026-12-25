@@ -29,10 +29,22 @@ func has(id: String) -> bool:
 	return meshes.has(id)
 
 
+## Materials of its own for something that is dimmed, dyed or put to sleep.
+func own(params: Dictionary) -> Array:
+	var out := []
+	for m: ShaderMaterial in still:
+		var c: ShaderMaterial = m.duplicate()
+		for k: String in params:
+			c.set_shader_parameter(k, params[k])
+		out.append(c)
+	return out
+
+
 ## A node with the piece, its prints and its light. dropping: it falls into place when the city reaches it.
-func piece(id: String, dropping := false) -> Node3D:
+func piece(id: String, dropping := false, mats: Array = []) -> Node3D:
 	var root := Node3D.new()
-	var mats := drop if dropping else still
+	if mats.is_empty():
+		mats = drop if dropping else still
 	var i := 0
 	for tail: String in ["", "__glow", "__print"]:
 		var m: Mesh = meshes.get(id + tail)
