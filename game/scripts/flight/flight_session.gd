@@ -13,9 +13,10 @@ const TRAIN := 14.5                ## how fast it runs on the flat
 const TRAIN_PULL := 3.4            ## what its engine can do, metres per second squared
 const TRAIN_ROOF := 3.4            ## all its roofs are this high above the rails
 const TRAIN_STOP := 9.0            ## it waits with its nose this far beyond the middle of the station
-## Every one of them: how far its middle lies behind the nose of the train, half the distance between its axles, and how far
-## its roof reaches to the back and to the front.
-const TRAIN_CARS := [[3.35, 1.72, -2.92, 2.0], [8.45, 1.2, -2.17, 2.17], [12.80, 1.2, -2.17, 2.17], [17.15, 1.2, -2.17, 2.17], [21.50, 1.2, -2.17, 2.17]]
+## Every one of them: how far its middle lies behind the nose of the train, where its axles are, and how far its roof reaches
+## to the back and to the front.
+const TRAIN_CARS := [[3.35, [-1.72, 0.12, 2.02], -2.92, 2.0], [8.45, [-1.2, 1.2], -2.17, 2.17], [12.80, [-1.2, 1.2], -2.17, 2.17],
+	[17.15, [-1.2, 1.2], -2.17, 2.17], [21.50, [-1.2, 1.2], -2.17, 2.17]]
 
 # The sky is a cloth. Whoever climbs all the way up sees the beam it hangs from, the things the weather is made with,
 # and the Stagehand, who throws letters back into the picture.
@@ -609,11 +610,20 @@ func roof(x: float) -> Dictionary:
 				continue
 			if mid > train_end(s):
 				return {}
-			var half: float = c[1]
-			var y0 := gen.terrain.height(mid - half)
-			var y1 := gen.terrain.height(mid + half)
-			var k := (y1 - y0) / (2.0 * half)
-			return {"v": s.get("v", 0.0), "slope": k, "s": s, "car": i, "top": (y0 + y1) * 0.5 + k * d + TRAIN_ROOF * sqrt(1.0 + k * k)}
+			var axles: Array = c[1]                          # a straight floor on springs over a street that is not straight
+			var n := axles.size()
+			var mx := 0.0
+			var my := 0.0
+			var up := 0.0
+			var wide := 0.0
+			for q: float in axles:
+				mx += q / n
+				my += gen.terrain.height(mid + q) / n
+			for q: float in axles:
+				up += (q - mx) * (gen.terrain.height(mid + q) - my)
+				wide += (q - mx) * (q - mx)
+			var k := up / wide
+			return {"v": s.get("v", 0.0), "slope": k, "s": s, "car": i, "top": my + k * (d - mx) + TRAIN_ROOF * sqrt(1.0 + k * k)}
 	return {}
 
 

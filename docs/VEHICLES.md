@@ -65,7 +65,7 @@ How a loose part moves: `fix`, `spin` (gear turns per metre, idle turns per seco
 lean, nod), `whip` (a rod: hz, damp, len, dir in degrees, wind), `hang` (a pendulum: len, damp, wind), `beat` (jumps with the
 music: by, grow, on), `wag` (amp, hz, phase, mid), `rod` (coupling rod: rr, phase, axle), `coil` (a spring between body and
 axle: axle, long), `brake` (lamp), `beacon` (hz), `peep` (looks out when the letter comes near: up, off). They are explained at
-the top of `rig.gd`. Water: `floats=True`, no wheels, the axles are the two points it floats on, hz around 0.5, damp 0.35.
+the top of `rig.gd`. On rails: `rails=True` (they hold the wheels down as well, so nothing takes off over a crest). Water: `floats=True`, no wheels, the axles are the two points it floats on, hz around 0.5, damp 0.35.
 
 ## Lanes (`look()` in `game/scripts/world/districts/<id>.gd`)
 

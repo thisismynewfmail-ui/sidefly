@@ -971,7 +971,7 @@ PROPS = [
 ]
 _BODIES = ("mv_coupe", "mv_van", "mv_scoot", "mv_turn", "mv_taxi", "mv_bus", "mv_limo", "mv_loco", "mv_wag_a", "mv_wag_b", "mv_wag_tail")
 AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in _BODIES)
-_TRAIN = dict(axles=[(-1.2, 0.62), (1.2, 0.62)], wheels="mv_w_train", track=(0.12, 2.25), hz=4.2, damp=0.45, cg=0.5, belly=0.75, nose=2.0, tail=-2.0, high=ROOF)
+_TRAIN = dict(axles=[(-1.2, 0.62), (1.2, 0.62)], wheels="mv_w_train", track=(0.12, 2.25), hz=4.2, damp=0.45, cg=0.5, rails=True, belly=0.75, nose=2.0, tail=-2.0, high=ROOF)
 _PEOPLE = [("mv_reel", (-0.80, 0.30, 2.41), "spin", dict(gear=0.20)), ("mv_reel", (0.80, 0.30, 2.41), "spin", dict(gear=0.26)),
            ("mv_rider", (-0.06, 0.62, 2.02), "bob", dict(hz=2.4, damp=0.2, far=0.12, lean=0.8, nod=0.05))]
 RIGS = {
@@ -1023,7 +1023,7 @@ RIGS = {
                  parts=[("mv_speaker", (0, 0, -1.86), "hang", dict(len=1.9, damp=0.5, wind=0.35)), ("mv_prop", (-1.72, 0, 1.35), "spin", dict(idle=5.3)), ("mv_prop", (1.72, 0, 1.35), "spin", dict(idle=-5.7))]),
     # the 4:15. It does not run in a lane; mixtape.gd takes it out of the station
     "loco": dict(body="mv_loco", nose=3.35, tail=-2.75, high=ROOF, axles=[(-1.72, 0.80), (0.12, 0.80), (2.02, 0.62)], wheels=["mv_w_drive", "mv_w_drive", "mv_w_train"], track=(0.12, 2.25),
-                 hz=4.0, damp=0.45, cg=0.5, belly=0.95, belly_nose=0.20, puff=(2.28, 1.18, 4.3), chimney=True,
+                 hz=4.4, damp=0.45, cg=0.35, rails=True, belly=0.95, belly_nose=0.45, puff=(2.28, 1.18, 4.3), chimney=True,
                  parts=[("mv_rod", (0, -0.20, 0), "rod", dict(axle=0, rr=0.40)), ("mv_spool", (-1.72, 0.85, 2.02), "bob", dict(hz=2.2, damp=0.2, far=0.14, lean=0.8, nod=0.06)),
                         ("mv_brake", (-2.66, -0.06, 2.15), "brake")]),
     "wag_a": dict(_TRAIN, body="mv_wag_a", parts=_PEOPLE),

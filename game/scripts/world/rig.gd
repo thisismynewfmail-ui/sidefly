@@ -68,6 +68,7 @@ var _ends := PackedVector2Array()        ## the lowest points of nose and tail
 var _r0 := PackedFloat32Array()           ## the road under every axle and both ends, as this picture begins
 var _r1 := PackedFloat32Array()           ## and as it ends
 var _give := 0.3                          ## how far a wheel hangs down when there is no road under it
+var _rails := false                       ## on rails, which hold it down as well
 var _fresh := true
 
 
@@ -91,6 +92,7 @@ func _init(d: Dictionary, s := 0.0) -> void:
 	_rho = (long * long + float(d.high) * float(d.high)) / 12.0 * float(d.get("round", 0.85))
 	_cg = d.get("cg", 1.1)
 	_give = d.get("give", 0.3)
+	_rails = d.get("rails", false)
 	var belly: float = d.get("belly", 0.45)
 	_ends.append(Vector2(float(d.tail), float(d.get("belly_tail", belly))))
 	_ends.append(Vector2(float(d.nose), float(d.get("belly_nose", belly))))
@@ -190,7 +192,7 @@ func _step(h: float, u: float) -> void:
 		else:
 			var hv := hub_v[i] - 70.0 * h             # its own weight and the spring push it down
 			var hy := hub[i] + hv * h
-			if hy <= g:
+			if hy <= g or _rails:
 				hv = clampf((g - hub[i]) / h, -12.0, 12.0)
 				hy = g
 				down[i] = 1
@@ -205,7 +207,8 @@ func _step(h: float, u: float) -> void:
 		var f := _k * c + _c * (hub_v[i] - mv)
 		if c > 0.32:                                   # the rubber at the end of the spring
 			f += _k * 5.0 * (c - 0.32)
-		f = maxf(f, -_share)                           # a road can push, not pull
+		if not _rails:
+			f = maxf(f, -_share)                       # a road can push, not pull
 		if not down[i]:
 			f = -_share
 		fy += f

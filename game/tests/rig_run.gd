@@ -30,6 +30,7 @@ func go(tree: SceneTree) -> void:
 			_drive(t, terrain, float(def.length))
 		t.queue_free()
 		await tree.process_frame
+	await _train(tree)
 	print("\n%d passed, %d failed" % [passed, failed])
 	tree.quit(1 if failed else 0)
 
@@ -99,3 +100,63 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 	check(belly > -0.03, "nobody sinks into the road", "%.2f m, %s" % [belly, belly_of])
 	check(close > 0.8, "nobody touches the one in front", "%.1f m, %s" % [close, worst])
 	check(slowest < fastest, "hills and drivers make a difference", "%.1f to %.1f m/s" % [slowest, fastest])
+
+
+## The 4:15 from the station to its slot: is what one sees what the letter lands on, and does it feel the hills?
+func _train(tree: SceneTree) -> void:
+	print("\n[the 4:15]")
+	var stage := Stage.new()
+	tree.root.add_child(stage)
+	stage.setup(1, 740.0)
+	var fx := Fx.new()
+	stage.add_child(fx)
+	var gen := LevelGen.new(1, stage.look.get("marks", []))
+	var lm := Landmarks.new()
+	stage.add_child(lm)
+	lm.setup(stage, gen, fx)
+	var s := FlightSession.new(gen, PlaneStats.build({}, []))
+	s.ready_at(700.0)
+	lm.session = s
+	var sp: Dictionary = gen.specials.filter(func(q: Dictionary) -> bool: return q.kind == &"train")[0]
+	var act: Landmarks.Actor = lm.actors.filter(func(q: Landmarks.Actor) -> bool: return q.kind == "train" and absf(q.x - float(sp.x)) < 1.0)[0]
+	var off := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var wheels := 0.0
+	var speeds := Vector2(1e9, 0.0)
+	var gap_lo := 1e9
+	var gap_hi := 0.0
+	var roll := 0.0
+	sp["t0"] = 0.0
+	for f in 1500:
+		Stage.now += 1.0 / 60.0
+		s.idle(1.0 / 60.0)
+		lm.show_view(float(sp.x) + float(sp.get("go", 0.0)), 40.0, 1.0 / 60.0)
+		var rigs: Array[Rig] = act.node.get_meta("rigs")
+		var end := s.train_end(sp)
+		var front: float = float(sp.x) + FlightSession.TRAIN_STOP + float(sp.go)
+		if front > end - 1.0:
+			break
+		for i in rigs.size():
+			var g := rigs[i]
+			for d: float in [-1.6, 0.0, 1.6]:
+				var r := s.roof(g.x + d)
+				if not r.is_empty() and int(r.car) == i:
+					off[i] = maxf(off[i], absf(g.roof(g.x + d) - float(r.top)))
+			for k in g.hub.size():
+				wheels = maxf(wheels, absf(g.gap(k, gen.ground)))
+			if i > 0 and f > 30:
+				var a := rigs[i - 1].pose() * Vector3(float(rigs[i - 1].def.tail), 1.0, 0.0)
+				var b := g.pose() * Vector3(float(g.def.nose), 1.0, 0.0)
+				gap_lo = minf(gap_lo, a.distance_to(b))
+				gap_hi = maxf(gap_hi, a.distance_to(b))
+		if f > 480:
+			speeds = Vector2(minf(speeds.x, float(sp.v)), maxf(speeds.y, float(sp.v)))
+		if f == 600:
+			roll = rigs[1].turn
+			roll -= rigs[1].x - float(sp.x) - FlightSession.TRAIN_STOP + float(FlightSession.TRAIN_CARS[1][0])
+	check(off.max() < 0.10, "what one sees is what one lands on", "%s m apart at most" % str(off.map(func(v: float) -> float: return snappedf(v, 0.01))))
+	check(wheels < 0.02, "every wheel is on the rails", "%.3f m" % wheels)
+	check(gap_lo > 0.15 and gap_hi < 0.75, "the wagons stay together and never touch", "%.2f to %.2f m between them" % [gap_lo, gap_hi])
+	check(speeds.y - speeds.x > 1.2, "it feels the hills", "%.1f to %.1f m/s" % [speeds.x, speeds.y])
+	check(absf(roll) < 2.5, "wheels turn as far as they go", "%.1f m off after ten seconds" % absf(roll))
+	stage.queue_free()
+	await tree.process_frame
