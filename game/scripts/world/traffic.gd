@@ -26,6 +26,7 @@ class Unit:
 	var seed_ := 0.0
 	var shown := false
 	var away := false                      ## beyond the end of the road: not there at all
+	var up := 0.0                          ## flyers: how high above their lane
 	var puff := 0.0
 
 
@@ -34,6 +35,8 @@ class Lane:
 	var y := 0.0
 	var dir := 1.0
 	var water := false
+	var air := false                       ## nobody touches the ground, and nobody waits for anybody
+	var bob := 0.8                         ## how far the air carries them up and down
 	var units: Array[Unit] = []            ## in the order they drive
 	var gap := 2.5
 	var stop := INF                        ## the road ends here: they queue up in front of it, and nobody comes from the other side
@@ -67,6 +70,8 @@ func _lane(d: Dictionary) -> void:
 	l.y = d.get("y", 0.0)
 	l.dir = signf(float(d.get("dir", 1)))
 	l.water = d.get("water", false)
+	l.air = d.get("air", false)
+	l.bob = d.get("bob", 0.8)
 	l.gap = d.get("gap", 2.5)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([seed_, "road", d.z])
@@ -96,6 +101,7 @@ func _lane(d: Dictionary) -> void:
 	for id in deck:
 		var u := Unit.new()
 		u.seed_ = r.randf()
+		u.up = r.randf() * float(d.get("spread", 0.0))
 		var at := 0.0
 		for k: String in id.split("+"):
 			if not rigs.has(k):
@@ -158,6 +164,14 @@ func road(l: Lane) -> Callable:
 	return func(x: float) -> float: return l.y + terrain.height(x)
 
 
+## What carries a flyer: a road that is not there, never quite level.
+func _breeze(l: Lane, u: Unit) -> Callable:
+	var h := l.y + u.up
+	var s := u.seed_ * 40.0
+	var b := l.bob
+	return func(x: float) -> float: return h + b * (0.6 * sin(x * 0.11 + s) + 0.4 * sin(x * 0.27 + Stage.now * 0.9 + s * 2.0) + 0.35 * sin(Stage.now * 1.3 + s))
+
+
 func _drive(l: Lane, cx: float, hw: float, dt: float) -> void:
 	var n := l.units.size()
 	var long := ring(l.z)
@@ -184,6 +198,9 @@ func _drive(l: Lane, cx: float, hw: float, dt: float) -> void:
 		if l.dir > 0.0 and l.stop - u.x < free:
 			free = maxf(l.stop - u.x, 0.05)
 			dv = u.v
+		if l.air:
+			free = 1e6
+			dv = 0.0
 		u.a = _wish(l, u, free, dv, dt)
 	for u in l.units:
 		if u.away:
@@ -195,14 +212,14 @@ func _drive(l: Lane, cx: float, hw: float, dt: float) -> void:
 		if absf(u.x - l.dir * u.long * 0.5 - cx) > hw + u.long * 0.5:
 			u.shown = false
 			continue
-		_show(l, u, dt, street)
+		_show(l, u, dt, street if not l.air else _breeze(l, u))
 
 
 ## What the driver does with the pedals: metres per second squared, what is left of it after the hill had its say.
 func _wish(l: Lane, u: Unit, free: float, dv: float, dt: float) -> float:
 	var mid := u.x - l.dir * u.long * 0.5
 	var hill := 0.0
-	if not l.water:
+	if not l.water and not l.air:
 		hill = Rig.G * terrain.slope(mid) * l.dir * 0.8
 	var want := u.want * (1.0 + 0.10 * sin(Stage.now * 0.21 + u.seed_ * 40.0))
 	var keep := l.gap + u.v * 0.75 + u.v * dv / 6.0
@@ -236,7 +253,7 @@ func _show(l: Lane, u: Unit, dt: float, street: Callable) -> void:
 		show_rig(g)
 		if l.water and water:
 			water.reflect([l.z, u.seed_, i], kit.meshes.get(g.def.body), Vector3(g.x, g.y, l.z))
-		if not l.water and l.z > -11.0:
+		if not l.water and not l.air and l.z > -11.0:
 			on_road.append(at)
 	u.shown = true
 	_puff(l, u, dt)
@@ -256,7 +273,8 @@ func _puff(l: Lane, u: Unit, dt: float) -> void:
 	var g := u.rigs[0]
 	if fx == null or not g.def.has("puff"):
 		return
-	var load_ := clampf((u.a + Rig.G * terrain.slope(g.x) * l.dir * 0.8) / maxf(u.pull, 0.5), 0.0, 1.0)
+	var hill := 0.0 if l.water or l.air else Rig.G * terrain.slope(g.x) * l.dir * 0.8
+	var load_ := clampf((u.a + hill) / maxf(u.pull, 0.5), 0.0, 1.0)
 	u.puff += dt * (0.7 + 3.4 * load_) * (0.35 if fx.calm else 1.0)
 	if u.puff < 1.0:
 		return
@@ -270,7 +288,7 @@ func _puff(l: Lane, u: Unit, dt: float) -> void:
 ## Something came down right beside them: everybody near looks, brakes, honks.
 func startle(x: float, reach := 13.0) -> void:
 	for l in lanes:
-		if l.water:
+		if l.water or l.air:
 			continue
 		for u in l.units:
 			if u.shown and absf(u.x - l.dir * u.long * 0.5 - x) < reach + u.long * 0.5:

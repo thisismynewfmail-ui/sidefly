@@ -57,6 +57,8 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 			if f < 60:
 				continue
 			for l in t.lanes:
+				if l.air:
+					continue
 				var street := t.road(l)
 				var n := l.units.size()
 				for i in n:
@@ -79,6 +81,8 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 							if absf(d) > 0.02:
 								air += 1.0
 						tilt = maxf(tilt, absf(g.p - atan(terrain.slope(g.x, Stage.now))))
+						if l.water:
+							continue
 						# the floor of the body between nose and tail against the road
 						var low: float = g.def.get("belly", 0.4)
 						for q in 9:

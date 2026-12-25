@@ -76,7 +76,10 @@ the top of `rig.gd`. Water: `floats=True`, no wheels, the axles are the two poin
 ```
 
 z is the plane of the flanks. The street runs from z = -5 to -17.5, its middle line is at -11. `n` is what a usual view shows.
-`"loco+wagon+wagon"` in a mix is a train with one driver. `"water": true` is a lane for boats, `"gap"` the distance they keep.
+`"loco+wagon+wagon"` in a mix is a train with one driver. `"gap"` is the distance they keep. `"water": true` is a lane for boats.
+`"air": true, "y": 14.0, "spread": 26.0, "bob": 0.8` is a lane for flyers: rigs with `floats=True` and no wheels, whose two "axles" are
+carried by a road that is not there; they lean into their flight, and what hangs below them swings.
+A lane has a `stop` (metres, normally infinite): the road ends there, everybody queues up in front of it.
 
 ## Working
 
