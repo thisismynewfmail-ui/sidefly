@@ -114,6 +114,9 @@ func _ready() -> void:
 	Parcels.ready()
 	curtain.way(-1.0)
 	await curtain.open()
+	if Game.refund > 0:                                     # Flight Controls used to have five steps
+		toasts.piece("Flight Controls", "All in one stamp now", "up_steer", "%s coins for the others are back in your purse." % Ui.num(Game.refund))
+		Game.refund = 0
 	if not Game.settled.is_empty():                         # the game was closed in the middle of a fortune
 		toasts.piece("Kept for you", "Madame Crease", "mad_shut", "%s: %s" % [Fortunes.get_def(Game.settled.id).name, Game.settled.say])
 		Game.settled = {}
@@ -268,11 +271,11 @@ func _coach() -> void:
 	var h := ""
 	if play.mode == Play.Mode.READY or play.mode == Play.Mode.HELD:
 		if play.mode == Play.Mode.HELD and (first or _fumbles > 0):
-			h = "swing it forward and let go!"
+			h = "it goes where your hand goes. Now throw it!"
 		elif first:
-			h = "grab the letter, swing it, let go"
+			h = "take the letter and throw it"
 		elif _fumbles >= 2:
-			h = "faster: let go while your hand is still moving"
+			h = "let go while your hand is still moving"
 		elif Game.d.throws_total == 1 and _wait < 12.0:
 			h = "it stays where it lands. Keep going!"
 	hud.hint = h
@@ -413,7 +416,7 @@ func _on_fumbled(why: String) -> void:
 	if why == "still" or now == Now.STREET:
 		_fumbles += 1
 	if now == Now.STREET and _fumbles == 1 and why == "still":
-		hud.shout("let go while you swing", play.held + Vector2(0, 5), Pal.PAPER, 48)
+		hud.shout("let go while it moves", play.held + Vector2(0, 5), Pal.PAPER, 48)
 
 
 func _on_happened(e: Dictionary) -> void:
@@ -432,9 +435,6 @@ func _on_happened(e: Dictionary) -> void:
 			_explain("snapper", func() -> Dictionary: return Help.SNAPPER)
 		&"place":
 			_explain("pl_" + String(e.what), func() -> Dictionary: return Help.for_power(String(e.what)))
-		&"stall":
-			if Game.level("steer") > 0:
-				_explain("stall", func() -> Dictionary: return Help.STALL)
 
 
 ## One card per flight at most, the first time something new turns up.

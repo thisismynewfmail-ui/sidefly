@@ -9,8 +9,8 @@ const LIST: Array[Dictionary] = [
 		"text": "A stronger wrist. Every throw leaves faster."},
 	{"id": "crease", "name": "Crisp Creases", "world": 0, "max": 10, "base": 110, "growth": 1.86, "ink": "blue",
 		"text": "Sharper folds, less drag. You glide further from every metre of height."},
-	{"id": "steer", "name": "Flight Controls", "world": 0, "max": 5, "base": 320, "growth": 3.0, "ink": "red",
-		"text": "Cut flaps into the wings and steer with W A S D.",
+	{"id": "steer", "name": "Flight Controls", "world": 0, "max": 1, "base": 240, "growth": 1.0, "ink": "red",
+		"text": "Cut flaps into the wings. W tilts the nose up, S tilts it down.",
 		"touch": "Cut flaps into the wings and steer: touch the sky, slide up or down."},
 	{"id": "foil", "name": "Foil Coins", "world": 0, "max": 10, "base": 140, "growth": 1.98, "ink": "gold",
 		"text": "Shinier coins. Each one is worth more."},
@@ -43,7 +43,7 @@ const LIST: Array[Dictionary] = [
 		"text": "Hold Shift to burn. Real thrust, as long as the match lasts.",
 		"touch": "Hold the orange button to burn. Real thrust, as long as the match lasts."},
 	{"id": "gyro", "name": "Gyroscope", "world": 4, "max": 3, "base": 34000, "growth": 2.6, "ink": "blue",
-		"text": "Senses a stall before you do and eases the nose down."},
+		"text": "Feels when the nose is too high for the speed, and eases it down in time."},
 
 	{"id": "sail", "name": "Star Sail", "world": 5, "max": 5, "base": 80000, "growth": 1.95, "ink": "mint",
 		"text": "Foil that catches starlight. Up high, you keep gaining speed."},
@@ -83,7 +83,7 @@ static func effect(id: String, level: int, levels := {}, golden := 0) -> String:
 	match id:
 		"arm": return "%d m/s" % roundi(s.throw_max)
 		"crease", "wings": return "%.1f m per metre" % s.best_glide()
-		"steer": return ["No steering", "Pitch, brake, dive", "Quicker flaps", "Later stall", "Tighter pull", "Full aerobatics"][level]
+		"steer": return "Hands off" if level == 0 else "You steer"
 		"foil": return "%d per coin" % s.coin_value
 		"wax": return "%d%% friction" % roundi(100.0 * s.friction / 0.36)
 		"band": return "No kicks" if level == 0 else "%d x %d m/s" % [s.kicks, roundi(s.kick_speed)]
@@ -98,7 +98,7 @@ static func effect(id: String, level: int, levels := {}, golden := 0) -> String:
 		"crane": return "No escort" if level == 0 else "%d rescue%s" % [s.rescues, "" if s.rescues == 1 else "s"]
 		"ink": return "Never" if level == 0 else "%d%% of coins" % roundi(100.0 * s.ink_chance)
 		"rocket": return "No fuel" if level == 0 else "%.1f s burn" % s.fuel
-		"gyro": return "stall at %d°" % roundi(rad_to_deg(s.alpha_stall))
+		"gyro": return "holds up to %d°" % roundi(rad_to_deg(s.alpha_stall))
 		"sail": return "Furled" if level == 0 else "push %d" % level
 		"comet": return "None" if level == 0 else "%d s of x2" % roundi(s.comet_time)
 	return ""

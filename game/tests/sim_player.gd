@@ -80,7 +80,7 @@ func _throw(ap: Autopilot, w: int) -> FlightSession:
 	gen.forget(G.d.cranes, G.d.letters, G.d.charms)
 	var stats: PlaneStats = G.stats()
 	if skill < 0.0:
-		stats.steer = 0
+		stats.steer = false
 	var x: float = G.d.x[w]
 	var s := FlightSession.new(gen, stats)
 	s.clock = total_time

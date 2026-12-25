@@ -9,6 +9,7 @@ extends RefCounted
 ##        [monkey, seconds, seed, seconds between pictures]    presses everything at the worst moment, then checks that one can still play
 ##        [jerk, x, y, x, y]  a whole swing between two pictures
 ##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
+##        [toss, [[dx, dy, seconds, picture?], ...]]  take the letter, move it to those places (shares of the height, from where it lay), let go
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -98,6 +99,14 @@ func frame(draw := false) -> void:
 
 var _cost := {}
 var _hitch := float(OS.get_environment("HITCH")) if OS.has_environment("HITCH") else 0.0
+
+
+func shot() -> void:
+	await frame(true)
+	await RenderingServer.frame_post_draw
+	tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+	print("shot %d t %.1f %s" % [shots, t, main.describe()])
+	shots += 1
 
 
 func click(p: Vector2) -> void:
@@ -358,11 +367,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 			"touch": by_touch = bool(q[1])                           # from here on a finger does what the mouse did
 			"cards": cards = bool(q[1])                              # close help cards by itself while it waits
 			"shot":
-				await frame(true)
-				await RenderingServer.frame_post_draw
-				tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
-				print("shot %d t %.1f %s" % [shots, t, main.describe()])
-				shots += 1
+				await shot()
 			"say": print("t %.1f %s" % [t, main.describe()])
 			"get":
 				var r := resolve(q[1])
@@ -405,6 +410,28 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						mouse_to((leg[0] as Vector2).lerp(leg[1], f) / win)
 						await frame()
 				button(mouse, false)
+			"toss":
+				var win := Vector2(DisplayServer.window_get_size())
+				var home: Vector2 = tree.root.get_final_transform() * (main.play.on_screen(main.play.held) as Vector2)
+				mouse_to(home / win)
+				await frame()
+				await frame()
+				button(mouse, true)
+				await frame()
+				var a := home
+				for leg: Array in q[1]:
+					var b := home + Vector2(float(leg[0]), float(leg[1])) * win.y
+					var f := 0.0
+					while f < 1.0:
+						f = minf(f + DT / float(leg[2]), 1.0)
+						mouse_to(a.lerp(b, f) / win)
+						await frame()
+					if leg.size() > 3:
+						await shot()
+					a = b
+				button(mouse, false)
+				await frame()
+				print("TOSS mode ", main.play.mode, " v ", main.play.session.m.speed(), " path ", rad_to_deg(main.play.session.m.path_angle()), " from ", main.play.held)
 			"move":
 				var a := mouse
 				var f := 0.0

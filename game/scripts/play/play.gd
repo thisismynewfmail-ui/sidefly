@@ -11,10 +11,12 @@ signal fumbled(why: String)              ## let go without throwing
 
 enum Mode {OFF, READY, HELD, FLIGHT, STILL}
 
-const HAND := 2.3                        ## height the letter is thrown from
-const REACH := 4.5                       ## metres the hand can wander from the anchor
-const FULL := 3.1                        ## screen heights per second of a full-power throw
-const WINDOW := 0.09                     ## seconds of movement that count at the release
+const HAND := 2.3                        ## height the letter waits at; what a throw is worth is measured from here
+const ROOM := Rect2(-9.5, -1.85, 18.5, 11.2)      ## metres around that place where the hand may take it: nearly everywhere one can see
+const STRETCH := 1.4                     ## and so far an arm gives beyond
+const FULL := 2.6                        ## screen heights per second of a full-power throw
+const SLOW := 0.32                       ## slower than this the hand only puts it down
+const WINDOW := 0.07                     ## seconds of movement that count at the release
 
 var mode := Mode.OFF
 var district := ""                 ## part of the city the stage is built from
@@ -30,7 +32,6 @@ var marks: Landmarks
 var loft: Loft                            ## what is above the sky, while a letter is near it
 var attic := 0.0                          ## how far the picture has moved up there, 0..1
 var shadow: MeshInstance3D
-var guide: ThrowGuide
 var backing: MeshInstance3D              ## a little dusk behind the letter, so it never drowns in the city
 
 var world := -1
@@ -41,6 +42,7 @@ var speed := 1.0                         ## slow motion
 var held := Vector2.ZERO                 ## where the letter is, in the hand
 var held_v := Vector2.ZERO
 var held_a := 0.12
+var held_w := 0.0
 var touch := false                       ## last pointer was a finger
 var steer_touch := 0.0
 var focus: Variant = null                ## Vector4 x, y, dist, tilt: the camera goes there instead
@@ -52,6 +54,8 @@ var _anchor := Vector2.ZERO
 var _samples: Array[Vector4] = []        ## where the hand was: px x, px y, seconds, number of the picture
 var _frame_t := 0.0                      ## when the last picture was worked out
 var _off := Vector2.ZERO                 ## drawn position minus simulated one, fading after the release
+var _off_v := Vector2.ZERO               ## it leaves with the speed of the hand, whatever the hand was worth
+var _grip := Vector2.ZERO                ## where on the letter the fingers are
 var _cam := Vector4(0, 9, 52, 0)         ## x, y, dist, tilt
 var _cam_v := Vector4.ZERO
 var _snap := true
@@ -76,7 +80,6 @@ func _init() -> void:
 	fx = Fx.new()
 	items = ItemsView.new()
 	items.fx = fx
-	guide = ThrowGuide.new()
 	shadow = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(3.2, 2.2)
@@ -103,7 +106,7 @@ func open(w: int, x: float) -> void:
 	var part := Looks.district_id(w, x)
 	if w != world or part != district or stage == null:
 		if stage:
-			for n: Node in [plane, trail, fx, items, shadow, guide, backing] + guests:
+			for n: Node in [plane, trail, fx, items, shadow, backing] + guests:
 				if n.get_parent():
 					n.get_parent().remove_child(n)
 			remove_child(stage)
@@ -118,13 +121,13 @@ func open(w: int, x: float) -> void:
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
-		for n: Node in [items, plane, trail, fx, shadow, guide, backing]:
+		for n: Node in [items, plane, trail, fx, shadow, backing]:
 			stage.add_child(n)
 	else:
 		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
 		marks.renew(gen)
 	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
-	if Game.level("steer") > 2 and Loft.ready_():            # from here on somebody may get that far: no hiccup on the way up
+	if Game.level("steer") > 0 and Game.level("arm") > 3 and Loft.ready_():            # from here on somebody may get that far: no hiccup on the way up
 		SetKit.get_set("loft")
 	place(x)
 	_snap = true
@@ -145,12 +148,13 @@ func place(x: float) -> void:
 	plane.set_levels(Game.d.levels)
 	plane.set_glow(0.0)
 	plane.set_flame(false)
-	guide.setup(sweet, session.stats)
 	_let_go()
 	held = Vector2(x, gen.ground(x) + 0.30)
 	held_v = Vector2.ZERO
 	held_a = 0.10
+	held_w = 0.0
 	_off = Vector2.ZERO
+	_off_v = Vector2.ZERO
 	_rest = {}
 	_gate_t = -1.0
 	_lie = 1.0
@@ -262,13 +266,17 @@ func grab(px: Vector2) -> void:
 	_samples.clear()
 	_sample(px)
 	_grab_t = 0.0
+	_grip = held - at(px)
+	trail.life = 0.30
+	trail.start()
 	Audio.sfx("grab", 0.8, randf_range(0.95, 1.08))
 	fx.puff(Vector3(held.x, held.y - 0.2, 0.3), 4, 2.5, Color("c9a26a"), 0.5)
 	grabbed.emit()
 
 
-## Seconds on the wall clock. Tests that run faster than real time set their own.
+## Seconds on the wall clock. Tests that run faster than real time set their own, and bring their own hand.
 var test_clock := -1.0
+var hand_at := Vector2.INF
 
 func _now() -> float:
 	return test_clock if test_clock >= 0.0 else Time.get_ticks_usec() * 1e-6
@@ -303,9 +311,32 @@ func _hand_speed() -> Vector2:
 		var both := (_samples[n - 1] - _samples[n - 3]) / clampf(_samples[n - 1].z - _samples[n - 3].z, 0.012, 0.2)
 		if Vector2(both.x, both.y).length() > v.length():
 			v = Vector2(both.x, both.y)
-		if v.x < 0.0 and _samples[n - 1].x == _samples[n - 2].x:      # pulled back, and then nothing for a whole picture: a catapult
+		if v.x < 0.0 and _samples[n - 1].x == _samples[n - 2].x:      # moved back, and then nothing for a whole long picture: it lies still
 			return Vector2.ZERO
+	v = _late(v, n)
 	v /= get_viewport().get_visible_rect().size.y
+	return Vector2(v.x, -v.y)
+
+
+## Hands brake while the finger is still lifting. What they did a few hundredths of a second ago counts, less and less;
+## a hand that has been lying still for a tenth of a second is still.
+func _late(v: Vector2, n: int) -> Vector2:
+	var best := v
+	for k in range(n - 1, 2, -1):
+		var age := _samples[n - 1].z - _samples[k - 1].z
+		if age > 0.09:
+			break
+		var u := _slope(k, 0.0) * clampf((0.11 - age) / 0.07, 0.0, 1.0)
+		if u.length() > best.length():
+			best = u
+	if v.length() > best.length() * 0.35 and v.dot(best) > 0.0:      # as hard as it was, but where it is going now
+		return v.normalized() * best.length()
+	return best
+
+
+## The same for a hand whose places were written down beforehand.
+func _samples_speed(tall: float) -> Vector2:
+	var v := _slope(_samples.size(), 0.0) / tall
 	return Vector2(v.x, -v.y)
 
 
@@ -335,43 +366,53 @@ func _slope(n: int, gap: float) -> Vector2:
 	return num / den if den > 1e-9 else Vector2.ZERO
 
 
+## Let go. There is nothing to aim and nothing to stretch: the letter flies on the way the hand was moving, as hard as the
+## hand was fast. A hand that is not moving only puts it down again.
 func release() -> void:
 	var v := _hand_speed()
-	var pull := held - _anchor
-	var power := 0.0
-	var ang := 0.0
-	if v.length() > 0.42:
-		power = pow(clampf(v.length() / FULL, 0.0, 1.0), 0.8)
-		ang = v.angle()
-	elif pull.length() > 1.1 and pull.x < 0.4:
-		# let go while pulled back: fly like from a catapult, a bit weaker than a real throw
-		power = clampf(pull.length() / REACH, 0.0, 1.0) * 0.76
-		ang = (-pull).angle()
-	else:
+	if v.length() < SLOW:
 		mode = Mode.READY
 		_lie = 0.0
+		trail.stop()
+		Audio.loop("wind", 0.0)
 		fumbled.emit("still" if _grab_t > 0.12 else "click")
 		return
-	throw(power, ang)
+	throw(power_of(v.length()), v.angle(), v * _tall())
 
 
-## power 0..1, angle in radians; beyond 90 degrees it goes left.
-func throw(power: float, ang: float) -> void:
+## What a hand is worth that moves so many screen heights in a second, 0..1.
+static func power_of(v: float) -> float:
+	return pow(clampf(v / FULL, 0.0, 1.0), 0.9)
+
+
+## Metres from the top of the picture to the bottom, where the letter flies.
+func _tall() -> float:
+	return _cam.z * 2.0 * Stage.HALF
+
+
+## power 0..1, angle in radians; beyond 90 degrees it goes left. hand: how fast the hand really was, metres per second.
+func throw(power: float, ang: float, hand := Vector2.ZERO) -> void:
 	var left := absf(ang) > PI * 0.5
 	var a := ang if not left else (PI - ang if ang > 0.0 else -PI - ang)
-	a = clampf(a, deg_to_rad(-35.0), deg_to_rad(80.0))
-	var best := deg_to_rad(sweet)
-	# hands are not protractors: lean a little towards what was probably meant
-	a = lerpf(a, best, 0.30 * exp(-pow((a - best) / deg_to_rad(16.0), 2.0)))
-	var crisp := power > 0.88 and absf(a - best) < deg_to_rad(4.0)
+	a = clampf(a, deg_to_rad(-40.0), deg_to_rad(85.0))
+	var crisp := power > 0.86 and absf(a - deg_to_rad(sweet)) < deg_to_rad(5.0)
 	var st := session.stats
 	var spd := lerpf(st.throw_min, st.throw_max, power) * (1.08 if crisp else 1.0)
-	session.launch(_anchor.y, spd, a if not left else PI - a, crisp)
-	_off = held - _anchor
+	var way := a if not left else PI - a
+	if mode == Mode.HELD:
+		# it starts where the hand lets go. An arm has only so much strength: what it spent on lifting is missing in the speed
+		var g: float = FlightModel.G * float(gen.world.gravity) * st.gravity
+		spd = sqrt(maxf(spd * spd - 2.0 * g * (held.y - _anchor.y), 30.0))
+		session.launch(held.y, spd, way, crisp, held.x)
+		_off = Vector2.ZERO
+		_off_v = (hand - Vector2.from_angle(way) * spd).limit_length(75.0)
+	else:
+		session.launch(_anchor.y, spd, way, crisp)
+		_off = held - _anchor
+		_off_v = Vector2.ZERO
 	mode = Mode.FLIGHT
 	trail.life = 1.2 + 0.4 * power
 	trail.start()
-	guide.hide_now()
 	_wind = 0.0
 	stage.shake(0.35 + 0.35 * power)
 	Audio.sfx("throw", 0.6 + 0.4 * power, 0.85 + 0.3 * power)
@@ -419,7 +460,11 @@ func _process(real_dt: float) -> void:
 				_rest = {}
 				rested.emit(info.gate, info)
 	if session:
-		var p := Vector2(session.view_x(), session.view_y()) + _off if mode == Mode.FLIGHT or mode == Mode.STILL else held
+		var p := held
+		if mode == Mode.FLIGHT or mode == Mode.STILL:
+			p = Vector2(session.view_x(), session.view_y()) + _off
+			if _off.y < 0.0:                                  # thrown at the ground: the hand's speed does not dig
+				p.y = maxf(p.y, minf(session.view_y(), gen.terrain.height(p.x, session.clock) + 0.3))
 		if mode == Mode.STILL and _gate_t >= 0.0:
 			p = _gate_p
 		plane.position = Vector3(p.x, p.y, 0.0)
@@ -434,9 +479,8 @@ func _process(real_dt: float) -> void:
 			var k := lerpf(plane.scale.x, big, 1.0 - exp(-real_dt * 7.0))
 			plane.scale = Vector3.ONE * (k if absf(k - big) > 0.002 else big)
 		var tail := p - Vector2(cos(plane.body.rotation.z), sin(plane.body.rotation.z)) * 0.9 * (1.0 if session.dir > 0.0 else -1.0)
-		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT, dt)
+		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT or mode == Mode.HELD and power_of(held_v.length() / _tall()) > 0.86, dt)
 		_shade(p)
-		guide.show_at(_anchor, held, mode, dt)
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
 	_attic(dt)
@@ -491,36 +535,24 @@ func _victory(dt: float) -> void:
 		fx.confetti(Vector3(gen.length + fx.r(-12.0, 62.0), g + fx.r(4.0, 22.0), fx.r(-6.0, 1.5)), 34, 17.0)
 
 
+## Where the hand can take it: freely inside the room, then the arm is out and only stretches.
+func _arm(p: Vector2) -> Vector2:
+	var d := p - _anchor
+	var lo := ROOM.position
+	var hi := ROOM.end
+	var c := d.clamp(lo, hi)
+	var over := d - c
+	c += Vector2(signf(over.x) * STRETCH * (1.0 - exp(-absf(over.x) / STRETCH * 0.5)), signf(over.y) * STRETCH * (1.0 - exp(-absf(over.y) / STRETCH * 0.5)))
+	return Vector2(_anchor.x + c.x, maxf(_anchor.y + c.y, gen.ground(_anchor.x + c.x) + 0.42))
+
+
 func _hold(dt: float) -> void:
 	session.clock += dt
-	var g := gen.ground(_anchor.x)
 	if mode == Mode.HELD:
-		_grab_t += dt
-		var want := at(get_viewport().get_mouse_position())
-		var d := want - _anchor
-		if d.length() > REACH:
-			d = d.normalized() * (REACH + (1.0 - exp(-(d.length() - REACH) * 0.12)) * 1.3)
-		want = _anchor + d
-		want.y = maxf(want.y, g + 0.45)
-		# a light, quick spring: the paper trails the fingers a little. Small steps, or it flies to pieces on a slow machine
-		var n := maxi(1, ceili(dt / 0.006))
-		var h := dt / n
-		for i in n:
-			held_v += ((want - held) * 900.0 - held_v * 52.0) * h
-			held += held_v * h
-		if held.distance_to(want) > REACH * 2.0:
-			held = want
-			held_v = Vector2.ZERO
-		var v := held_v
-		var a := deg_to_rad(sweet) * 0.8
-		if v.length() > 7.0:
-			var va := v.angle()
-			if absf(va) > PI * 0.5:                      # pulling back: the nose stays forward
-				va = clampf((-v).angle(), -0.6, 0.9)
-			a = clampf(va, -0.7, 1.3)
-		held_a = lerp_angle(held_a, a, 1.0 - exp(-dt * 13.0))
+		_in_hand(dt)
 	else:
 		# lies on the ground, then the breeze holds it up, ready
+		var g := gen.ground(_anchor.x)
 		_lie = move_toward(_lie, 0.0, dt * 1.6)
 		var up := smoothstep(0.0, 1.0, 1.0 - _lie)
 		var t := Stage.now
@@ -533,8 +565,51 @@ func _hold(dt: float) -> void:
 		for i in n:
 			held_v = held_v * exp(-h * 9.0) + (want - held) * 60.0 * h
 			held += held_v * h * 3.0
+		held.y = maxf(held.y, gen.ground(held.x) + 0.30)
 		held_a = lerp_angle(held_a, lerpf(0.02, 0.16 + 0.05 * sin(t * 2.1 + 0.8) + 0.05 * hov, up), 1.0 - exp(-dt * 6.0))
-	plane.still(held_a)
+		held_w = 0.0
+		plane.in_hand(held_a, Vector2.ZERO, Vector2.ZERO, 0.0, dt)
+
+
+## Between two fingers. The paper has a weight: it lags a little behind the hand, swings through when the hand stops, turns
+## its nose into the wind of its own movement, and has a speed of its own that it keeps when the fingers open.
+func _in_hand(dt: float) -> void:
+	_grab_t += dt
+	_grip *= exp(-dt * 7.0)                                 # the fingers find the keel
+	var goal := (at(get_viewport().get_mouse_position()) if hand_at == Vector2.INF else hand_at) + _grip
+	var want := _arm(goal)
+	var was := held_v
+	var n := maxi(1, ceili(dt / 0.004))                     # small steps, or it flies to pieces on a slow machine
+	var h := dt / n
+	var t := Stage.now
+	for i in n:
+		held_v += ((want - held) * 2400.0 - held_v * 86.0) * h
+		held += held_v * h
+		var sp := held_v.length()
+		var a := 0.13 + 0.04 * sin(t * 2.1)
+		if sp > 1.5:
+			var va := held_v.angle()
+			if absf(va) > PI * 0.5:                           # moved backwards: the fingers keep the nose in front
+				va = clampf((-held_v).angle(), -0.7, 0.8) * 0.7
+			a = lerp_angle(a, clampf(va, -1.0, 1.4), smoothstep(1.5, 13.0, sp))
+		held_w += (wrapf(a - held_a, -PI, PI) * 400.0 - held_w * 27.0) * h
+		held_a += held_w * h
+	if not held.is_finite() or held.distance_to(want) > 12.0:
+		held = want
+		held_v = Vector2.ZERO
+		held_w = 0.0
+	held.y = maxf(held.y, gen.ground(held.x) + 0.36)
+	plane.in_hand(held_a, held_v, (held_v - was) / maxf(dt, 0.001), 1.0, dt)
+	var fast := clampf(held_v.length() / (FULL * _tall()), 0.0, 1.0)
+	Audio.loop("wind", fast * fast * 0.5, 0.7 + 0.9 * fast)
+	if fast > 0.3 and fx.r(0, 1) < dt * 60.0 * fast:
+		fx.put(Fx.STREAK, Vector3(held.x, held.y, 0.1) + fx.dir() * 0.9, Vector3(held_v.x, held_v.y, 0) * 0.35, 0.07, 0.22, Color("dff4ff"), 0.7 * fast, 0.0, 1.0, 0.0, 0.5)
+	# the arm is out and the hand still races on: it slips from the fingers, as it does from every hand
+	var out := goal - want
+	if out.length() > 0.6 and _grab_t > 0.05:
+		var v := _hand_speed()
+		if v.length() > 0.8 and v.dot(out) > 0.0 and v.angle() > deg_to_rad(-50.0) and v.angle() < deg_to_rad(110.0):
+			release()
 
 
 func _fly(dt: float) -> void:
@@ -550,9 +625,12 @@ func _fly(dt: float) -> void:
 		s.fast = Input.get_action_strength("dive")
 		s.burn = Input.is_action_pressed("burn") or touch_burn
 	s.advance(dt)
-	_off *= exp(-dt * 11.0)
+	var n := maxi(1, ceili(dt / 0.01))                        # the speed of the hand goes over into the speed of the flight
+	for i in n:
+		_off_v += (-_off * 64.0 - _off_v * 16.0) * dt / n
+		_off += _off_v * dt / n
 	var m := s.m
-	plane.fly(s.view_theta(), m.elevator if s.stats.steer else 0.0, m.pinch, m.flare, m.load_factor, dt, s.dir < 0.0)
+	plane.fly(s.view_theta(), m.elevator if s.stats.steer else 0.0, m.pinch, m.flare, m.load_factor, dt, s.dir < 0.0, m.shiver())
 	plane.set_flame(s.burning or s.t_cracker > 0.0, 1.0)
 	plane.set_glow(clampf(s.t_bolt, 0.0, 0.5) + clampf(s.t_comet, 0.0, 0.4) + clampf(s.t_tail, 0.0, 0.25), Color("8fe0ff") if s.t_bolt > 0.0 else Color("ffc04d"))
 	var list := s.events
@@ -674,7 +752,7 @@ func _react(e: Dictionary) -> void:
 			stage.shake(hit * 0.7)
 			Audio.sfx("land", 0.4 + 0.6 * hit, 1.1 - 0.25 * hit)
 		&"stall":
-			Audio.sfx("stall", 0.7)
+			Audio.sfx("stall", 0.45)                        # the paper flutters and the wind goes quiet, no more than that
 		&"recover":
 			fx.curls(p, Vector3(m_vx(), 0, 0), 4)
 			Audio.sfx("recover", 0.6)

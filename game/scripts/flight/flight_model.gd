@@ -10,7 +10,9 @@ extends RefCounted
 ##  * attached lift up to a critical angle of attack, then separated flat-plate flow (the stall)
 ##  * a separation state with lag and hysteresis: lowering the nose is what ends a stall
 ##  * drag polar CD0 + K*CL^2, separation drag, ground effect
-##  * pitch as a real degree of freedom: static stability, damping, elevator, stall break
+##  * pitch as a real degree of freedom: static stability, damping, stall break
+##  * flaps in the wings: they turn the nose and bend the wing at the same time, so the path follows the nose. There is no
+##    stall button and no timer: whoever holds the nose up runs out of speed, and a wing that is too slow lets go by itself
 ##  * wing spread: fingers pinch the keel, so the wings leave the hand folded and spring open over
 ##    the next second or two. Until then they carry less, which is why a hard throw does not loop itself
 ##  * rigid-body ground contact at four points with friction and restitution
@@ -19,8 +21,6 @@ const G := 9.81
 const STEP := 1.0 / 240.0
 ## Speed at which trim and control figures are quoted. Close to best glide of the unmodified plane.
 const V_REF := 11.5
-## Share of elevator travel that answers immediately.
-const EASY_TRAVEL := 0.45
 
 # --- Airframe (written by PlaneStats) ----------------------------------------------------------
 var kl := 0.1185                    ## 0.5 * rho * S / m
@@ -32,11 +32,13 @@ var alpha_trim := deg_to_rad(7.6)   ## hands-off angle of attack at V_REF
 var flex_open := 0.5                ## how strongly trim relaxes above V_REF, wings open
 var flex_pinched := 6.0             ## the same, wings still folded from the throw
 var spread_time := 2.2              ## seconds for the wings to spring open
-var elevator_up := deg_to_rad(17.0) ## extra angle of attack commanded by full up elevator
-var elevator_down := deg_to_rad(17.0)
-var elevator_flex := 0.12
-var servo_rate := 11.0              ## how fast the control surfaces follow the player, 1/s
-var hold_rate := 0.42               ## travel per second beyond EASY_TRAVEL while a key is held
+var nose_up := deg_to_rad(9.5)      ## full flaps up: how much further the nose stands against the wind
+var nose_down := deg_to_rad(6.0)
+var camber_up := deg_to_rad(14.0)   ## and how much more the bent wing carries, as extra angle of attack
+var camber_down := deg_to_rad(9.0)
+var flap_give := 0.40               ## paper yields: beyond cruising speed the flaps turn less the faster it goes
+var flap_drag := 0.02
+var servo_rate := 18.0              ## how fast the flaps follow the player, 1/s
 var pitch_stiffness := 115.0        ## rad/s^2 per rad at V_REF
 var pitch_damping := 11.5           ## 1/s at V_REF
 var friction := 0.36                ## belly on paper ground
@@ -93,6 +95,11 @@ func path_angle() -> float:
 	return atan2(vy, vx)
 
 
+## How much the paper trembles: a little when the wing is near its limit, a lot once it has let go.
+func shiver() -> float:
+	return maxf(smoothstep(alpha_stall - deg_to_rad(6.0), alpha_stall, absf(alpha)) * 0.5, sep) if not touching else 0.0
+
+
 func is_stalled() -> bool:
 	return sep > 0.55 and not touching
 
@@ -117,16 +124,14 @@ func trim_at(v2: float) -> float:
 ##  density:  air density relative to World 1      gravity: relative to World 1
 func step(dt: float, stick: float, slow: float, fast: float, wx: float, wy: float,
 		ground: float, thrust := 0.0, density := 1.0, gravity := 1.0) -> void:
-	# The first part of the elevator's travel answers at once, the rest has to be held for. So a tap is a
-	# nudge, a hold is a commitment, and holding on for too long is what gets you into a stall.
+	# The flaps are where the player's finger is, a twentieth of a second later. Pointing straight down they have nothing
+	# left to say, so a dive ends up vertical and not on its back.
 	var servo := 1.0 - exp(-servo_rate * dt)
 	stick = clampf(stick, -1.0, 1.0)
-	var quick := clampf(stick, -EASY_TRAVEL, EASY_TRAVEL)
-	if absf(stick) > EASY_TRAVEL and signf(stick) == signf(elevator) and absf(elevator) > EASY_TRAVEL - 0.03:
-		elevator = move_toward(elevator, stick, hold_rate * dt)
-	else:
-		elevator += (quick - elevator) * servo
-	pinch *= exp(-dt / spread_time)
+	if stick < 0.0 and absf(theta) < deg_to_rad(100.0):
+		stick *= clampf((theta + deg_to_rad(82.0)) / deg_to_rad(30.0), 0.0, 1.0)
+	elevator += (stick - elevator) * servo
+	pinch *= exp(-dt / (spread_time * (1.0 - 0.7 * absf(elevator))))      # whoever steers opens the wings
 	flare += (clampf(slow, 0.0, 1.0) - flare) * servo
 	tuck += (clampf(fast, 0.0, 1.0) - tuck) * servo
 
@@ -155,7 +160,11 @@ func step(dt: float, stick: float, slow: float, fast: float, wx: float, wy: floa
 	# --- Coefficients
 	var sa := sin(alpha)
 	var ca := cos(alpha)
-	var cl_att := cla * sa * ca
+	var vr := v / V_REF
+	var v2 := vr * vr
+	var relief := 1.0 / (1.0 + flap_give * maxf(v2 - 1.6, 0.0))
+	var bend := (camber_up if elevator > 0.0 else camber_down) * elevator * relief * (1.0 - sep)
+	var cl_att := cla * sin(alpha + bend) * cos(alpha + bend)
 	var cl_sep := 0.95 * 2.0 * sa * ca
 	var cl := cl_att * (1.0 - sep) + cl_sep * sep
 	var attached := cl_att * (1.0 - sep)
@@ -167,7 +176,7 @@ func step(dt: float, stick: float, slow: float, fast: float, wx: float, wy: floa
 
 	var cd := cd0 * (1.0 - 0.45 * tuck) + k_ind * ge * attached * attached
 	cd += sep * (0.05 + 1.85 * sa * sa)
-	cd += flare * 0.30
+	cd += flare * 0.30 + absf(elevator) * flap_drag
 	cl = cl * ge_lift * (1.0 - 0.42 * tuck) + flare * 0.20 * ca
 
 	var q := kl * density * v * v
@@ -183,11 +192,8 @@ func step(dt: float, stick: float, slow: float, fast: float, wx: float, wy: floa
 		fy += thrust * sin(theta)
 
 	# --- Pitch
-	var vr := v / V_REF
-	var v2 := vr * vr
 	var cmd := trim_at(v2)
-	var relief := (1.0 + elevator_flex) / (1.0 + elevator_flex * v2)
-	cmd += (elevator_up if elevator > 0.0 else elevator_down) * elevator * relief * (1.0 - 0.35 * sep)
+	cmd += (nose_up if elevator > 0.0 else nose_down) * elevator * relief * (1.0 - 0.35 * sep)
 	cmd -= deg_to_rad(2.5) * tuck
 	var m := density * v2 * pitch_stiffness * sin(cmd - alpha)
 	m -= density * v2 * 9.0 * sep * signf(alpha) * absf(ca)          # centre of pressure moves aft

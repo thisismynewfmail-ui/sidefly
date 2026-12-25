@@ -93,32 +93,63 @@ func _init() -> void:
 	else:
 		check(false, "found at least one full swoop", str(crossings))
 
-	print("\n[4] stall: pull up too hard for too long")
+	print("\n[4] stall: nobody presses a button for it, it comes when the nose is too high for the speed")
 	m = FlightModel.new()
 	m.launch(0, 200, 13, 0)
 	glide(m, 1.0)
 	var h0 := m.y
 	var stall_t := -1.0
+	var stall_v := 0.0
 	var slow := 99.0
 	var nose_peak := -9.0
-	for i in int(6.0 / FlightModel.STEP):
+	for i in int(3.0 / FlightModel.STEP):
 		m.step(FlightModel.STEP, 1, 0, 0, 0, 0, -1e6)
 		slow = minf(slow, m.airspeed)
 		nose_peak = maxf(nose_peak, m.theta)
-		if stall_t < 0 and m.is_stalled():
+		if m.is_stalled():
 			stall_t = i * FlightModel.STEP
-	check(stall_t > 0.6 and stall_t < 2.5, "full up elevator stalls the wing", "after %.2f s" % stall_t)
+			stall_v = m.airspeed
+			break
+	check(stall_t > 0.8 and stall_t < 2.5, "holding W runs it out of speed", "after %.2f s" % stall_t)
 	var v_stall := sqrt(FlightModel.G / (m.kl * m.cla * sin(m.alpha_stall) * cos(m.alpha_stall)))
-	check(slow < v_stall, "speed bleeds below the 1 g stall speed", "%.1f, stall speed %.1f m/s" % [slow, v_stall])
-	check(nose_peak > deg_to_rad(20), "nose goes high first", "%.0f deg" % rad_to_deg(nose_peak))
-	check(m.y < h0, "holding the stall loses height", "%.1f m" % (m.y - h0))
+	check(stall_v < v_stall, "it lets go because it is slow", "%.1f m/s, the wing carries down to %.1f" % [stall_v, v_stall])
+	check(nose_peak > deg_to_rad(28), "with its nose high up", "%.0f deg" % rad_to_deg(nose_peak))
+	check(m.y > h0, "and higher than before", "%.1f m" % (m.y - h0))
 	var held := m.y
 	var rec := -1.0
 	for i in int(5.0 / FlightModel.STEP):
 		m.step(FlightModel.STEP, -0.6 if i < 120 else 0.0, 0, 0, 0, 0, -1e6)
 		if rec < 0 and m.sep < 0.1 and m.airspeed > 9.5:
 			rec = i * FlightModel.STEP
+			break
 	check(rec > 0 and rec < 3.0, "lowering the nose recovers it", "in %.2f s, lost %.1f m" % [rec, held - m.y])
+	m = FlightModel.new()
+	m.launch(0, 200, 13, 0)
+	glide(m, 1.0)
+	glide(m, 9.0)
+	check(not m.is_stalled() and m.airspeed > 9.0, "left alone it never stalls", "%.1f m/s" % m.airspeed)
+
+	print("\n[4b] W and S: at once, smoothly, and the path follows the nose")
+	for v: float in [11.5, 17.0, 26.0]:
+		for dir: float in [1.0, -1.0]:
+			m = FlightModel.new()
+			m.launch(0, 200, v, deg_to_rad(8.0))                  # the very first step after the hand
+			var free := FlightModel.new()
+			free.launch(0, 200, v, deg_to_rad(8.0))
+			var tilt := []
+			var jerk := 0.0
+			var om := 0.0
+			for i in int(0.6 / FlightModel.STEP):
+				m.step(FlightModel.STEP, dir, 0, 0, 0, 0, -1e6)
+				free.step(FlightModel.STEP, 0, 0, 0, 0, 0, -1e6)
+				jerk = maxf(jerk, absf(m.omega - om) / FlightModel.STEP)
+				om = m.omega
+				if i == int(0.15 / FlightModel.STEP) or i == int(0.35 / FlightModel.STEP):
+					tilt.append(rad_to_deg(wrapf(m.theta - free.theta, -PI, PI)) * dir)
+			var path := rad_to_deg(wrapf(m.path_angle() - free.path_angle(), -PI, PI)) * dir
+			var what := "%s at %.1f m/s" % ["W" if dir > 0.0 else "S", v]
+			check(tilt[0] > 3.0 and tilt[1] > 11.0, what + " tilts the nose straight away", "%.0f deg after 0.15 s, %.0f after 0.35 s" % tilt)
+			check(path > 14.0 and jerk < 160.0, what + " turns the flight, without a jolt", "%.0f deg after 0.6 s" % path)
 
 	print("\n[5] gentle hands do not stall")
 	m = FlightModel.new()

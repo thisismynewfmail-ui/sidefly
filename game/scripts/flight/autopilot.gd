@@ -40,7 +40,7 @@ func fly(s: FlightSession, dt: float) -> void:
 		s.kick()
 	if s.fuel > 0.0 and m.height < 16.0 and m.airspeed < v_best * 1.5 and s.t > 1.0:
 		s.burn = true
-	if s.stats.steer == 0:
+	if not s.stats.steer:
 		return
 	_think -= dt
 	if _think <= 0.0:

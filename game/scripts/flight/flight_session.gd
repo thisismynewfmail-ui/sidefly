@@ -145,8 +145,11 @@ func ready_at(x: float) -> void:
 	gen.ensure(x + 700.0)
 
 
-## speed in m/s, angle in radians, world space (angle beyond 90 degrees throws left).
-func launch(y: float, spd: float, angle: float, is_crisp := false) -> void:
+## speed in m/s, angle in radians, world space (angle beyond 90 degrees throws left). from: where the hand let go, if it
+## was not over the place where the letter lay; metres are counted from there.
+func launch(y: float, spd: float, angle: float, is_crisp := false, from := NAN) -> void:
+	if not is_nan(from):
+		x0 = from
 	dir = 1.0 if absf(angle) <= PI * 0.5 else -1.0
 	var a := angle if dir > 0.0 else (PI - angle if angle > 0.0 else -PI - angle)
 	crisp = is_crisp
@@ -259,9 +262,9 @@ func _tick() -> void:
 	_move_waves(dt, x, y)
 
 	var g_scale: float = float(world.gravity) * stats.gravity
-	var control := stick if stats.steer > 0 and phase == Phase.AIR else 0.0
-	var brake := slow if stats.steer > 0 and phase == Phase.AIR else 0.0
-	var dive := fast if stats.steer > 0 and phase == Phase.AIR else 0.0
+	var control := stick if stats.steer and phase == Phase.AIR else 0.0
+	var brake := slow if stats.steer and phase == Phase.AIR else 0.0
+	var dive := fast if stats.steer and phase == Phase.AIR else 0.0
 	var thrust := 0.0
 	burning = false
 

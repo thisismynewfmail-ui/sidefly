@@ -13,7 +13,7 @@ func check(ok: bool, what: String, detail := "") -> void:
 
 ## Fly level through a point, coming from `back` metres before it. Returns the events.
 func pass_by(w: int, x: float, y: float, back := 14.0, speed := 16.0, charms := [], secs := 3.0) -> Array:
-	var s := FlightSession.new(LevelGen.new(w), PlaneStats.build({"steer": 3}, charms))
+	var s := FlightSession.new(LevelGen.new(w), PlaneStats.build({"steer": 1}, charms))
 	s.ready_at(x - back)
 	s.launch(y, speed, 0.0)
 	var n := int(secs / FlightSession.STEP)

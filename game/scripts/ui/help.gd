@@ -9,12 +9,12 @@ const INK := {"red": Color("e8543f"), "blue": Color("3f7fd8"), "gold": Color("ee
 
 ## What a new upgrade teaches: how to use it, and with which keys.
 const UPS := {
-	"arm": {"text": "Throws leave the hand faster now. The dotted line shows the best angle: hit it with a full swing for a crisp throw."},
+	"arm": {"text": "The same swing of your hand sends the letter off faster now. A quick one along the first coins is a crisp throw."},
 	"crease": {"text": "Less drag. Every metre of height now takes you further, so high throws pay off more."},
-	"steer": {"text": "You can steer in the air. Gentle does it: small taps keep your speed.",
-		"keys": [["W", "nose up"], ["S", "nose down"], ["A", "brake"], ["D", "dive"]],
-		"touch": "Touch anywhere and slide up or down to steer.",
-		"tip": "Pull up too hard or too long and the plane stalls. Let go, dip the nose, and it flies again."},
+	"steer": {"text": "You are flying it now, from the moment it leaves your hand. Tilt the nose and the letter goes where it points.",
+		"keys": [["W", "nose up"], ["S", "nose down"], ["A", "slower"], ["D", "faster"]],
+		"touch": "You are flying it now, from the moment it leaves your hand. Touch anywhere, slide up to raise the nose and down to lower it.",
+		"tip": "Climbing costs speed, diving brings it back. Without speed no nose stays up for long."},
 	"foil": {"text": "Every coin you fly through is worth more from now on."},
 	"wax": {"text": "When you touch down, you keep sliding. Come in low and flat to slide the furthest."},
 	"band": {"text": "A kick of speed, whenever you need it. Best when you are slow, or just before the ground.",
@@ -28,7 +28,7 @@ const UPS := {
 	"ink": {"text": "Watch for coins inked in gold. Each is worth five."},
 	"rocket": {"text": "Real thrust, for as long as the match burns. Point the nose where you want to go first.",
 		"keys": [["SHIFT", "hold to burn"]], "touch": "Hold the orange button in the air."},
-	"gyro": {"text": "It feels a stall coming and eases the nose down for you. You can pull harder now."},
+	"gyro": {"text": "It feels when the nose gets too high for the speed and eases it down in time. You can climb harder now."},
 	"sail": {"text": "Starlight pushes you when you fly high. Climb above the roofs and stay there."},
 	"comet": {"text": "After every kick, gust or rocket your tail glitters. While it does, coins count double."},
 	"bone": {"text": "A smooth old tool that calms the paper. Madame Crease's folds hold more often, and the number in the crystal ball says how often."},
@@ -74,14 +74,14 @@ static func for_power(id: String) -> Dictionary:
 
 
 const THROW := {"title": "Throwing", "kicker": "The basics", "ink": "red", "pic": "hand_grab",
-	"text": "Grab the letter, pull back a little, swing forward and let go while your hand is still moving. The faster the swing, the harder the throw.",
-	"tip": "The dotted line shows the best angle. A full swing along it is a crisp throw: faster, and worth extra coins."}
+	"text": "Take the letter in your hand and move it about as you like. Then throw: slide the mouse and let go while it is moving. It flies on just the way your hand was going.",
+	"touch": "Take the letter with a finger and move it about as you like. Then throw: slide and lift the finger while it is moving. It flies on just the way your finger was going.",
+	"tip": "The faster the hand, the harder the throw. A quick one along the first coins is a crisp throw: faster still, and worth extra."}
 const LAND := {"title": "Your journey", "kicker": "The basics", "ink": "blue", "pic": "plane_letter",
 	"text": "The letter stays where it lands, and the next throw starts there. Metres and coins fill your purse; every third throw the workshop opens.",
 	"tip": "Fewer throws across a district earn a better postal class."}
-const STALL := {"title": "Stalling", "kicker": "Too steep, too slow", "ink": "red", "pic": "g_down",
-	"text": "Pull up too hard and the wings lose their grip on the air. Let go of W, dip the nose with S, and fly on once you are fast again.",
-	"touch": "Pull up too hard and the wings lose their grip on the air. Let go, slide down to dip the nose, and fly on once you are fast again."}
+const STALL := {"title": "Out of breath", "kicker": "Nose too high, wind too thin", "ink": "blue", "pic": "g_down",
+	"text": "Every paper plane that climbs too steeply runs out of speed, and then it falls. Lower the nose, let it pick up speed, and it flies again."}
 
 const BIRD := {"title": "A wild crane", "kicker": "You caught", "ink": "violet", "pic": "crane",
 	"text": "It follows you now, and it comes home with you wherever you land. Cranes never cost you a thing in the air.",
@@ -275,8 +275,13 @@ class Face extends Control:
 			Ui.write(self, Ui.HAND, d.tip, Rect2(58.0, y + 12.0, o._tip_width(w), 90), 34, Color("a02818"), HORIZONTAL_ALIGNMENT_LEFT, 1.0)
 
 
-## A wooden hand shows how to throw, over and over, until the player does it.
+## A wooden hand shows how to throw, over and over, until the player does it: takes a letter, slides away with it, opens.
+## The letter flies on as fast as the hand was going.
 class Gesture extends Control:
+	const LONG := 2.5
+	const GRAB := 0.50
+	const GO := 0.86
+	const OPEN := 1.16
 	var play: Play
 	var on := false
 	var show_ := 0.0
@@ -298,50 +303,49 @@ class Gesture extends Control:
 		_t += dt
 		queue_redraw()
 
+	## Where the hand is after t seconds: it waits, wanders a little, then slides off, faster and faster.
+	func _way(t: float, home: Vector2, dir: Vector2, h: float) -> Vector2:
+		var idle := Vector2(-0.030, 0.012) * h * Ui.ease_io(clampf((t - GRAB) / (GO - GRAB), 0.0, 1.0))
+		var u := clampf((t - GO) / (OPEN - GO), 0.0, 1.0)
+		return home + idle + dir * h * 0.34 * u * u
+
 	func _draw() -> void:
 		if show_ <= 0.0 or play == null or play.stage == null:
 			return
 		var home := play.on_screen(play.held)
 		var h := size.y
-		var t := fmod(_t, 2.7)
-		var back := home + Vector2(-0.15, 0.10) * h
-		var dir := Vector2.from_angle(-deg_to_rad(play.sweet))
-		var out := home + dir * h * 0.30
-		var p := home
-		var closed := false
-		var a := show_
-		if t < 0.45:                                      # comes in
-			p = home + Vector2(60, 110) * (1.0 - Ui.ease_out(t / 0.45))
-			a *= t / 0.45
-		elif t < 0.65:
-			closed = true
-		elif t < 1.35:                                    # pulls back
-			closed = true
-			p = home.lerp(back, Ui.ease_io((t - 0.65) / 0.7))
-		elif t < 1.55:                                    # and flicks
-			closed = true
-			var u := (t - 1.35) / 0.20
-			p = back.lerp(out, u * u)
-		else:
-			var u := (t - 1.55) / 0.5
-			p = out + dir * h * 0.05 * Ui.ease_out(u)
-			a *= 1.0 - smoothstep(0.4, 1.0, u)
-		# the way of the hand
-		if t > 0.7 and t < 2.0:
-			var u := clampf((t - 0.65) / 0.7, 0.0, 1.0)
-			_dots(home, home.lerp(back, u), Color(1, 1, 1, 0.55 * a))
-			if t > 1.35:
-				var v := clampf((t - 1.35) / 0.2, 0.0, 1.0)
-				draw_line(back, back.lerp(out, v * v), Color("ffd76a", 0.75 * a), 9.0, true)
-				if v >= 1.0:
-					var q := dir.orthogonal()
-					draw_colored_polygon(PackedVector2Array([out + dir * 34.0, out + q * 20.0, out - q * 20.0]), Color("ffd76a", 0.85 * a))
+		var t := fmod(_t, LONG)
+		var dir := Vector2.from_angle(-deg_to_rad(play.sweet + 4.0))
+		var closed := t > GRAB and t < OPEN
+		var a := show_ * smoothstep(0.0, 0.3, t)
+		var p := _way(t, home, dir, h)
+		if t < GRAB:                                      # comes in
+			p = home + Vector2(70, 120) * (1.0 - Ui.ease_out(t / GRAB))
+		var out := _way(OPEN, home, dir, h)
+		var fast := h * 0.34 * 2.0 / (OPEN - GO)             # pixels a second at the moment it opens
+		var letter := p
+		var tilt := -deg_to_rad(play.sweet + 4.0) * smoothstep(GO, GO + 0.1, t)
+		var ghost := show_ * smoothstep(GRAB, GRAB + 0.12, t)
+		if t >= OPEN:
+			var u := t - OPEN
+			letter = out + dir * fast * (1.0 - exp(-u * 2.2)) / 2.2
+			ghost *= 1.0 - smoothstep(0.35, 0.85, u)
+			p = out + dir * fast * 0.16 * (1.0 - exp(-u * 7.0))      # the empty hand swings through
+			a *= 1.0 - smoothstep(0.35, 0.75, u)
+		# the ribbon behind it, striped like the real one
+		if t > GO:
+			var pts: Array[Vector2] = []
+			for i in 15:
+				var q := t - i * 0.028
+				if q > GO:
+					pts.append(_way(q, home, dir, h) if q < OPEN else out + dir * fast * (1.0 - exp(-(q - OPEN) * 2.2)) / 2.2)
+			for i in range(1, pts.size()):
+				var c: Color = [Color("e23b2e"), Color("fbf7ee"), Color("2f6fe0")][(i + int(_t * 30.0)) % 3]
+				draw_line(pts[i - 1], pts[i], Color(c, ghost * (1.0 - float(i) / pts.size())), 11.0 * (1.0 - 0.6 * float(i) / pts.size()), true)
+		if ghost > 0.0:
+			Ui.pic(self, "plane_" + String(Game.d.paper), letter + Vector2(3, 8), h * 0.115, Color(0.03, 0.02, 0.1, 0.35 * ghost), tilt)
+			Ui.pic(self, "plane_" + String(Game.d.paper), letter, h * 0.115, Color(1, 1, 1, ghost), tilt)
 		var id := "hand_grab" if closed else "hand_open"
 		var s := h * 0.15
-		Ui.pic(self, id, p + Vector2(10, s * 0.40 + 14), s, Color(0.03, 0.02, 0.1, 0.4 * a), -0.25)
-		Ui.pic(self, id, p + Vector2(4, s * 0.40), s, Color(1, 1, 1, a), -0.25)
-
-	func _dots(a: Vector2, b: Vector2, col: Color) -> void:
-		var n := int(a.distance_to(b) / 22.0)
-		for i in n:
-			draw_circle(a.lerp(b, (i + 0.5) / maxf(n, 1)), 4.0, col)
+		Ui.pic(self, id, p + Vector2(10, s * 0.40 + 14), s, Color(0.03, 0.02, 0.1, 0.4 * a), -0.25 + tilt * 0.5)
+		Ui.pic(self, id, p + Vector2(4, s * 0.40), s, Color(1, 1, 1, a), -0.25 + tilt * 0.5)

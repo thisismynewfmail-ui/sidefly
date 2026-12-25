@@ -43,6 +43,7 @@ var fresh := true                     ## no journey yet
 var can_save := true                  ## tests and tools switch this off
 var dice := RandomNumberGenerator.new()
 var settled := {}                     ## what lay on Madame's table when the lights went out, paid out since
+var refund := 0                       ## coins given back for stamps that no longer exist
 var _dirty := false
 
 
@@ -99,6 +100,9 @@ func load_all() -> void:
 			d[k] = got
 	for k: String in ["throws", "class", "crossed", "letters", "cranes"]:   # JSON only knows floats
 		d[k] = (d[k] as Array).map(func(v: Variant) -> int: return int(v))
+	for i in range(1, int(d.levels.get("steer", 0))):                       # steering used to be five stamps, each three times the last
+		refund += Upgrades.friendly(320.0 * pow(3.0, i))
+	d.coins += refund
 	for k: String in d.levels:
 		d.levels[k] = clampi(int(d.levels[k]), 0, int(Upgrades.get_def(k).get("max", 0)))
 	d.pins = (d.pins as Array).map(func(v: Variant) -> Array: return v if v is Array else [])
@@ -111,6 +115,8 @@ func load_all() -> void:
 	d.world = clampi(d.world, 0, WORLDS - 1)
 	d.unlocked = clampi(d.unlocked, 0, WORLDS - 1)
 	fresh = d.throws_total == 0
+	if refund > 0:
+		_dirty = true
 	settle()
 
 
@@ -192,7 +198,7 @@ func buy(id: String) -> bool:
 	touch()
 	coins_changed.emit(d.coins, -p)
 	bought.emit(id, level(id))
-	if maxed(id):
+	if maxed(id) and int(Upgrades.get_def(id).max) > 1:
 		award("maxed")
 	return true
 
