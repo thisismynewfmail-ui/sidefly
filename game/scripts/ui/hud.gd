@@ -231,7 +231,10 @@ func _draw() -> void:
 	if _hint > 0.0 and _hint_text != "":
 		var fs := 46
 		var tw := Ui.width(Ui.HAND, _hint_text, fs) + 90.0
-		var at := Vector2(w * 0.5, h - 74.0 + 150.0 * (1.0 - Ui.ease_out(_hint)))
+		var at := Vector2(w * 0.5, h - (74.0 if w > h else 52.0) + 150.0 * (1.0 - Ui.ease_out(_hint)))
+		var letter := play.on_screen(play.held)
+		if letter.y > h - 260.0:                                      # the hand that shows how starts here: leave it room
+			at.x = clampf(letter.x + 110.0 + tw * 0.5, w * 0.5, maxf(w * 0.5, w - tw * 0.5 - 24.0))
 		var r := Rect2(at.x - tw * 0.5, at.y - 36, tw, 72)
 		Ui.shadow(self, r, Vector2(6, 12), 0.45, 0.5)
 		Ui.nine(self, "paper", r, Color.WHITE, 0.8)
