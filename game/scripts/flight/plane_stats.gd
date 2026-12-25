@@ -12,11 +12,7 @@ var alpha_stall := deg_to_rad(16.0)
 var friction := 0.36
 var gravity := 1.0
 
-var steer := 0                 ## 0 = no controls yet
-var elevator_up := deg_to_rad(15.0)
-var elevator_down := deg_to_rad(15.0)
-var servo := 9.0
-var hold := 0.42
+var steer := false             ## flaps in the wings: W and S from the moment it leaves the hand
 
 var coin_value := 10
 var coin_reach := 1.25         ## metres from the plane's middle
@@ -61,13 +57,9 @@ static func build(lv: Dictionary, charms: Array = [], fortunes: Dictionary = {})
 	s.k_ind = 0.14 * pow(0.90, l.call("wings"))
 	s.kl = 0.1185 * (1.0 + 0.05 * l.call("wings"))
 	s.friction = 0.36 * pow(0.70, l.call("wax"))
-	s.steer = l.call("steer")
-	match s.steer:
-		0, 1: pass
-		2: s.servo = 12.0
-		3: s.servo = 12.0; s.alpha_stall += deg_to_rad(1.5)
-		4: s.servo = 13.0; s.alpha_stall += deg_to_rad(1.5); s.elevator_up = deg_to_rad(18.0); s.elevator_down = deg_to_rad(18.0)
-		_: s.servo = 15.0; s.alpha_stall += deg_to_rad(3.0); s.elevator_up = deg_to_rad(21.0); s.elevator_down = deg_to_rad(21.0)
+	s.steer = l.call("steer") > 0
+	if s.steer:
+		s.alpha_stall += deg_to_rad(2.5)          # a wing with flaps holds on a little longer
 	s.coin_value = Upgrades.FOIL_VALUES[l.call("foil")]
 	s.coin_reach = 1.25 + 0.8 * l.call("clip")
 	var b: int = l.call("band")
@@ -123,10 +115,6 @@ func apply(m: FlightModel) -> void:
 	m.alpha_trim = 0.76 * sqrt(cd0 / k_ind) / m.cla
 	m.alpha_stall = alpha_stall
 	m.friction = friction
-	m.elevator_up = elevator_up
-	m.elevator_down = elevator_down
-	m.servo_rate = servo
-	m.hold_rate = hold
 
 
 func best_glide() -> float:

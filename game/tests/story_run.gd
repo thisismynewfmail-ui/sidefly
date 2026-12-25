@@ -9,6 +9,8 @@ extends RefCounted
 ##        [monkey, seconds, seed, seconds between pictures]    presses everything at the worst moment, then checks that one can still play
 ##        [jerk, x, y, x, y]  a whole swing between two pictures
 ##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
+##        [toss, [[dx, dy, seconds, picture?], ...]]  take the letter, move it to those places (shares of the height, from where it lay), let go
+##        [ride, wagon 0-4]  puts the flying letter above the train that has just left      [birds, n]  so many cranes follow it
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -100,6 +102,14 @@ var _cost := {}
 var _hitch := float(OS.get_environment("HITCH")) if OS.has_environment("HITCH") else 0.0
 
 
+func shot() -> void:
+	await frame(true)
+	await RenderingServer.frame_post_draw
+	tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+	print("shot %d t %.1f %s" % [shots, t, main.describe()])
+	shots += 1
+
+
 func click(p: Vector2) -> void:
 	mouse_to(p)
 	await frame()
@@ -171,6 +181,9 @@ func journey(skill: float, every: float, throws: int) -> void:
 		var top := 0.0
 		while main.play.mode == Play.Mode.FLIGHT and t - began < 500.0:
 			top = maxf(top, main.play.session.m.y)
+			if main.help.on and find_btn(main, "Got it"):
+				print("CARD at %d m" % int(main.play.session.world_x()))
+				await click(middle(find_btn(main, "Got it")))
 			if t >= next:
 				next = t + every
 				await frame(true)
@@ -358,11 +371,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 			"touch": by_touch = bool(q[1])                           # from here on a finger does what the mouse did
 			"cards": cards = bool(q[1])                              # close help cards by itself while it waits
 			"shot":
-				await frame(true)
-				await RenderingServer.frame_post_draw
-				tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
-				print("shot %d t %.1f %s" % [shots, t, main.describe()])
-				shots += 1
+				await shot()
 			"say": print("t %.1f %s" % [t, main.describe()])
 			"get":
 				var r := resolve(q[1])
@@ -405,6 +414,29 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						mouse_to((leg[0] as Vector2).lerp(leg[1], f) / win)
 						await frame()
 				button(mouse, false)
+			"toss":
+				var win := Vector2(DisplayServer.window_get_size())
+				var home: Vector2 = tree.root.get_final_transform() * (main.play.on_screen(main.play.held) as Vector2)
+				mouse_to(home / win)
+				await frame()
+				await frame()
+				button(mouse, true)
+				await frame()
+				var a := home
+				for leg: Array in q[1]:
+					var b := home + Vector2(float(leg[0]), float(leg[1])) * win.y
+					var f := 0.0
+					while f < 1.0:
+						f = minf(f + DT / float(leg[2]), 1.0)
+						mouse_to(a.lerp(b, f) / win)
+						await frame()
+					print("HAND %.2f %.2f  wants %s  letter %s  anchor %s  tall %.1f" % [leg[0], leg[1], main.play.at(Vector2(main.play._samples[-1].x, main.play._samples[-1].y)) if main.play._samples.size() else Vector2.ZERO, main.play.held, main.play._anchor, main.play._tall()])
+					if leg.size() > 3:
+						await shot()
+					a = b
+				button(mouse, false)
+				await frame()
+				print("TOSS mode ", main.play.mode, " v ", main.play.session.m.speed(), " path ", rad_to_deg(main.play.session.m.path_angle()), " from ", main.play.held)
 			"move":
 				var a := mouse
 				var f := 0.0
@@ -500,6 +532,22 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 			"monkey": await monkey(float(q[1]), int(q[2]), float(q[3]))
 			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
 			"put": main.play.place(q[1])
+			"birds":
+				for i in int(q[1]):
+					var b: Birds.Bird = main.play.items.birds.add(main.play.items.me + Vector3(-3.0 - i, 2.0, 0.0), i)
+					b.data = {"t": 0.0}
+					main.play.items._train.append(b)
+			"ride":
+				var ses: FlightSession = main.play.session
+				for sp: Dictionary in ses.gen.specials:
+					if sp.kind == &"train" and sp.has("t0"):
+						ses.m.x = float(sp.x) + FlightSession.TRAIN_STOP + float(sp.go) - float(FlightSession.TRAIN_CARS[int(q[1])][0])
+						ses.m.y = float(ses.roof(ses.m.x).top) + 1.5
+						ses.m.vx = float(sp.v)
+						ses.m.vy = -1.5
+						ses.m.theta = 0.0
+						ses.m.omega = 0.0
+						print("RIDE ", sp.go, " ", sp.v)
 			"call":
 				var r := resolve(q[1])
 				(r[0] as Object).callv(r[1], q.slice(2))

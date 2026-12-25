@@ -293,5 +293,8 @@ for ob in objs + glows:
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", use_selection=True, export_yup=True,
                           export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_animations=False, export_skins=False,
                           export_morph=False, export_extras=False, export_cameras=False, export_lights=False)
+if hasattr(mod, "RIGS"):                                   # vehicles: how the pieces belong together
+    from wheels import write_rigs
+    write_rigs(name.removesuffix("_v"), mod.RIGS)
 tris = sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in objs + glows)
 print("DONE %s: %d props, %d tris, %.1fs" % (name, len(objs), tris, time.time() - t0))

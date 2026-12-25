@@ -94,7 +94,7 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 
 
 func _special(sp: Dictionary, _i: int) -> void:
-	_add(String(sp.kind), float(sp.x), 130.0, sp)
+	_add(String(sp.kind), float(sp.x), 130.0 + 1.7 * float(sp.get("run", 0.0)), sp)          # a train is also where its rails are
 
 
 ## A new throw brings a new level: whoever ran away, flew off or fell asleep is back in their place.
@@ -194,7 +194,7 @@ func _show_best(_cx: float, _hw: float) -> void:
 		_best = Pennant.new()
 		add_child(_best)
 	_best.visible = x < gen.length - 8.0
-	_best.position = Vector3(x, gen.ground(x), -1.6)
+	_best.position = Vector3(x, gen.ground(x), -0.72)              # in front of the rails of Mixtape Mile
 	(_best as Pennant).show_best(float(Game.d.best), session.world_x() > x and session.active())
 
 

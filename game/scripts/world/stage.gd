@@ -16,6 +16,7 @@ var look: Dictionary
 var terrain: Terrain
 var length := 1000.0
 var view := Vector3(0, 9, 52)     ## what the camera looks at, and from how far
+var from_x := 0.0                 ## where the throw begins that it was built for
 var pitch := 0.0                  ## radians, positive looks down
 var aspect := 1.7778
 var front := -1e6                 ## the city has built itself up to here
@@ -27,6 +28,7 @@ var beat := Vector4.ZERO
 var cam: Camera3D
 var city: City
 var skyline: Skyline
+var traffic: Traffic               ## who is on the road
 var water: Node3D                  ## a district by the sea brings its own
 var sky: ShaderMaterial
 var env: Environment
@@ -111,8 +113,9 @@ func _init() -> void:
 
 func setup(world_index: int, at_x := 0.0) -> void:
 	world = world_index
+	from_x = at_x
 	look = Looks.get_look(world_index, at_x)
-	var def := Worlds.get_def(world_index)
+	var def := Worlds.at(world_index, at_x)
 	terrain = Terrain.new(def)
 	length = float(def.length)
 	_zones = look.zones
@@ -147,6 +150,10 @@ func setup(world_index: int, at_x := 0.0) -> void:
 		water = (load("res://scripts/world/water.gd") as GDScript).new()
 		add_child(water)
 		water.setup(look.water, terrain)
+	traffic = Traffic.new()
+	add_child(traffic)
+	traffic.setup(look, terrain, int(def.seed))
+	traffic.water = water
 	skyline = Skyline.new()
 	add_child(skyline)
 	moon = Moon.new()
@@ -248,6 +255,11 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 	var f := clampf(x / length if length < 1e6 else fposmod(x, Looks.STRETCH) / Looks.STRETCH, 0.0, 1.0)
 	apply_zone(lerpf(f, 1.0, smoothstep(0.0, 1.0, _late)))
 	city.show_view(x, half_width_at, dt)
+	traffic.beat = beat
+	traffic.letter = plane_at
+	traffic.show_view(x, half_width_at, dt)
+	for i in traffic.on_road.size():
+		city.pavement.blow(traffic.on_road[i], 1.0, 3.0, traffic.draught[i])
 	if water:
 		water.show_view(x, half_width_at, dt)
 	skyline.show_view(x, half_width_at)

@@ -8,8 +8,15 @@ extends RefCounted
 enum Phase { READY, AIR, GROUND, DONE }
 
 const STEP := FlightModel.STEP
-const TRAIN := 13.0                ## full speed of the tape train
-const TRAIN_PULL := 1.6            ## seconds it takes to pull away
+# The 4:15: an engine and four wagons on a street with hills. What it weighs is felt uphill, and downhill too.
+const TRAIN := 14.5                ## how fast it runs on the flat
+const TRAIN_PULL := 3.4            ## what its engine can do, metres per second squared
+const TRAIN_ROOF := 3.4            ## all its roofs are this high above the rails
+const TRAIN_STOP := 9.0            ## it waits with its nose this far beyond the middle of the station
+## Every one of them: how far its middle lies behind the nose of the train, where its axles are, and how far its roof reaches
+## to the back and to the front.
+const TRAIN_CARS := [[3.35, [-1.72, 0.12, 2.02], -2.92, 2.0], [8.45, [-1.2, 1.2], -2.17, 2.17], [12.80, [-1.2, 1.2], -2.17, 2.17],
+	[17.15, [-1.2, 1.2], -2.17, 2.17], [21.50, [-1.2, 1.2], -2.17, 2.17]]
 
 # The sky is a cloth. Whoever climbs all the way up sees the beam it hangs from, the things the weather is made with,
 # and the Stagehand, who throws letters back into the picture.
@@ -85,7 +92,7 @@ var t_streak := 0.0
 var burning := false
 var waves: Array[Wave] = []
 var in_wave := false
-var riding: Dictionary = {}    ## the train under us, if any
+var riding: Dictionary = {}    ## the wagon under us, if any: {s, car, v, slope, top}
 var hand := -1.0               ## seconds since the Stagehand reached for us, -1 before
 var t_rain := 0.0              ## out of the watering can
 var loft_time := 0.0           ## spent up there
@@ -145,8 +152,11 @@ func ready_at(x: float) -> void:
 	gen.ensure(x + 700.0)
 
 
-## speed in m/s, angle in radians, world space (angle beyond 90 degrees throws left).
-func launch(y: float, spd: float, angle: float, is_crisp := false) -> void:
+## speed in m/s, angle in radians, world space (angle beyond 90 degrees throws left). from: where the hand let go, if it
+## was not over the place where the letter lay; metres are counted from there.
+func launch(y: float, spd: float, angle: float, is_crisp := false, from := NAN) -> void:
+	if not is_nan(from):
+		x0 = from
 	dir = 1.0 if absf(angle) <= PI * 0.5 else -1.0
 	var a := angle if dir > 0.0 else (PI - angle if angle > 0.0 else -PI - angle)
 	crisp = is_crisp
@@ -213,7 +223,16 @@ func advance(delta: float) -> void:
 			_tick()
 		else:
 			clock += STEP
+			_roll(STEP)
 	blend = _acc / STEP
+
+
+## The world goes on while nobody is flying.
+func idle(delta: float) -> void:
+	clock += delta
+	var n := ceili(delta / 0.02)
+	for i in n:
+		_roll(delta / n)
 
 
 ## Rubber band. Returns true if it fired.
@@ -242,6 +261,7 @@ func _tick() -> void:
 	t += dt
 	clock += dt
 	_tick_n += 1
+	_roll(dt)
 	var x := world_x()
 	var y := m.y
 
@@ -259,9 +279,9 @@ func _tick() -> void:
 	_move_waves(dt, x, y)
 
 	var g_scale: float = float(world.gravity) * stats.gravity
-	var control := stick if stats.steer > 0 and phase == Phase.AIR else 0.0
-	var brake := slow if stats.steer > 0 and phase == Phase.AIR else 0.0
-	var dive := fast if stats.steer > 0 and phase == Phase.AIR else 0.0
+	var control := stick if stats.steer and phase == Phase.AIR else 0.0
+	var brake := slow if stats.steer and phase == Phase.AIR else 0.0
+	var dive := fast if stats.steer and phase == Phase.AIR else 0.0
 	var thrust := 0.0
 	burning = false
 
@@ -334,11 +354,14 @@ func _tick() -> void:
 	var ground := gen.terrain.height(x, clock)
 	var slope := gen.terrain.slope(x, clock) * dir
 	var vg := 0.0
-	var plat := _platform(x, y, ground)
+	var vgy := 0.0
+	var plat := _platform(x, y)
 	if plat > -900.0:
 		ground = plat
-		slope = 0.0
+		slope = float(riding.slope) * dir
 		vg = riding.v
+		vgy = vg * float(riding.slope)
+		_wx += vg * 0.9 * (1.0 - smoothstep(0.7, 2.4, y - plat))        # behind the engine it is nearly calm
 	m.vx += _ex * dt
 	m.vy += _ey * dt
 	m.step(dt, control, brake, dive, _wx * dir, _wy, ground, thrust, world.density, g_scale)
@@ -354,22 +377,25 @@ func _tick() -> void:
 	_air += dt
 	if m.y - ground < 1.35:
 		m.vx -= vg * dir
-		var wet: bool = world.surface == "water" and vg == 0.0
+		m.vy -= vgy
+		var wet: bool = world.surface == "water" and riding.is_empty()
 		var skip := wet and m.vx > 9.0 and m.vy < 0.0 and m.vy > -0.42 * m.vx
-		var hit := m.collide(ground, slope, 0.8 if wet else 1.0, 0.62 if skip else -1.0)
+		var grip := 0.8 if wet else (maxf(0.55 / m.friction, 1.0) if not riding.is_empty() else 1.0)      # roofs are not waxed
+		var hit := m.collide(ground, slope, grip, 0.62 if skip else -1.0)
 		m.vx += vg * dir
+		m.vy += vgy
 		if hit:
 			_air = 0.0
-			_touch(x, y, skip, vg)
+			_touch(x, y, skip)
 	if phase == Phase.GROUND and _air > 0.35 and m.height > 0.9:
 		phase = Phase.AIR
 		emit(&"liftoff", {"x": x, "y": y})
 
 	# --- standstill
 	if phase == Phase.GROUND:
-		_touch_t += dt
+		_touch_t = _touch_t + dt if riding.is_empty() else 0.0
 		var slowly: bool = absf(m.vx - vg * dir) < 0.4 and (absf(m.vy) < 0.5 or world.surface == "water")
-		_still = _still + dt if _air < 0.12 and slowly and vg == 0.0 else 0.0
+		_still = _still + dt if _air < 0.12 and slowly and riding.is_empty() else 0.0
 		if _still > 0.22 or _touch_t > 14.0:
 			_finish(&"rest", x)
 			return
@@ -538,33 +564,85 @@ func _move_waves(dt: float, x: float, y: float) -> void:
 
 # --- Ground -----------------------------------------------------------------------------------------------
 
-## How far the train has come since the doors closed. It pulls away gently, so a letter close behind can still catch it.
-static func train_run(age: float) -> float:
-	return TRAIN * (age - TRAIN_PULL * (1.0 - exp(-age / TRAIN_PULL))) if age > 0.0 else 0.0
-
-
-## Height of a moving roof under the plane, or -999.
-func _platform(x: float, y: float, _ground: float) -> float:
+## Trains that have left: the engine pulls, the hill under every wagon pulls too. They are gentle at first, so a letter close
+## behind can still catch them.
+func _roll(dt: float) -> void:
 	if gen.index != 1:
-		return -999.0
+		return
 	for s in gen.specials:
 		if s.kind != &"train" or not s.has("t0"):
 			continue
-		var age := clock - float(s.t0)
-		var tx: float = s.x + train_run(age)
-		if tx > float(s.x) + float(s.run) * stats.train_life:
+		var go: float = s.get("go", 0.0)
+		var v: float = s.get("v", 0.0)
+		if go > float(s.run) * stats.train_life + 60.0:
 			continue
-		var top := gen.terrain.height(tx) + float(3.4)
-		if x > tx - 13.0 and x < tx + 9.0 and y > top - 0.5:
-			riding = {"v": TRAIN * (1.0 - exp(-age / TRAIN_PULL)), "s": s}
-			return top
+		var hill := 0.0
+		for c: Array in TRAIN_CARS:
+			hill += gen.terrain.slope(float(s.x) + TRAIN_STOP + go - float(c[0]))
+		var a := TRAIN_PULL * (1.0 - pow(v / TRAIN, 2.0)) - FlightModel.G * 0.5 * hill / TRAIN_CARS.size()
+		v = clampf(v + a * dt, 0.0 if go < 4.0 else 4.0, 20.0)
+		s["a"] = a
+		s["v"] = v
+		s["go"] = go + v * dt
+
+
+## Where the rails of this train go down into the street.
+func train_end(s: Dictionary) -> float:
+	return float(s.x) + TRAIN_STOP + 0.5 + float(s.run) * stats.train_life
+
+
+## The roof that is over a place in the street right now: {top, slope, v, s, car}, or nothing. It leans with its wagon, and the
+## wagon leans with the hill.
+func roof(x: float) -> Dictionary:
+	if gen.index != 1:
+		return {}
+	for s in gen.specials:
+		if s.kind != &"train":
+			continue
+		var front := float(s.x) + TRAIN_STOP + float(s.get("go", 0.0))
+		if x > front or x < front - 24.0:
+			continue
+		for i in TRAIN_CARS.size():
+			var c: Array = TRAIN_CARS[i]
+			var mid := front - float(c[0])
+			var d := x - mid
+			if d < float(c[2]) or d > float(c[3]):
+				continue
+			if mid > train_end(s):
+				return {}
+			var axles: Array = c[1]                          # a straight floor on springs over a street that is not straight
+			var n := axles.size()
+			var mx := 0.0
+			var my := 0.0
+			var up := 0.0
+			var wide := 0.0
+			for q: float in axles:
+				mx += q / n
+				my += gen.terrain.height(mid + q) / n
+			for q: float in axles:
+				up += (q - mx) * (gen.terrain.height(mid + q) - my)
+				wide += (q - mx) * (q - mx)
+			var k := up / wide
+			return {"v": s.get("v", 0.0), "slope": k, "s": s, "car": i, "top": my + k * (d - mx) + TRAIN_ROOF * sqrt(1.0 + k * k)}
+	return {}
+
+
+## Height of the roof under the plane, or -999. Only from above: a letter that takes off beside the train passes in front of it.
+func _platform(x: float, y: float) -> float:
+	var was: Variant = riding.get("s")
+	riding = roof(x)
+	if riding.is_empty():
+		return -999.0
+	var over: float = y - float(riding.top)
+	if over > 0.0 or over > -0.7 and (was != null and is_same(was, riding.s) or m.vy < 0.0 and over > -0.35):
+		return riding.top
 	riding = {}
 	return -999.0
 
 
-func _touch(x: float, y: float, skip: bool, vg: float) -> void:
+func _touch(x: float, y: float, skip: bool) -> void:
 	if phase == Phase.AIR and t > 0.12:
-		if vg != 0.0:
+		if not riding.is_empty():
 			if not riding.s.get("rode", false):
 				riding.s["rode"] = true
 				emit(&"train", {"x": x, "y": y})

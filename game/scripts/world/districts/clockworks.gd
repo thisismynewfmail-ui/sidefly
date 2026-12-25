@@ -10,6 +10,7 @@ const LIME := Color("#a8ff3a")
 const CRIMSON := Color("#ff2140")
 const STRIKE := 2.4                                   ## the alarm clock strikes that long, every
 const EVERY := 15.0                                   ## seconds of real time
+const RAIL := 0.46                                    ## the top of a rail above the street
 
 
 static func look() -> Dictionary:
@@ -31,7 +32,6 @@ static func look() -> Dictionary:
 		"set": "clockworks",
 		"airy": ["cw_spring", "cw_sand"],                # not for the far towers: one can look through them
 		"pops": ["cw_lamp", "cw_tree", "cw_plug", "cw_oilcan", "cw_nuts", "cw_board", "cw_mind", "cw_pins"],
-		"movers": ["cw_loco", "cw_stapler", "cw_measure", "cw_watch"],
 		"lanes": [
 			{"kind": "deck", "z": 0.0, "names": ["cw_deck_a", "cw_deck_b", "cw_deck_c"], "step": 96.0, "margin": 14.0},
 			{"kind": "props", "z": -1.9, "depth": 0.5, "gap": [9.0, 26.0], "names": {"cw_lamp": 5, "cw_tree": 2, "cw_nuts": 2, "cw_oilcan": 2, "cw_plug": 2, "cw_board": 1, "cw_mind": 1, "cw_pins": 1}, "margin": 10.0},
@@ -63,8 +63,11 @@ static func look() -> Dictionary:
 			{"kind": "quiet", "x": 7794.0}, {"kind": "quiet", "x": 9220.0}, {"kind": "quiet", "x": 9630.0}, {"kind": "quiet", "x": 10035.0}, {"kind": "quiet", "x": 10084.0},
 			{"kind": "quiet", "x": 10963.0}, {"kind": "quiet", "x": 11102.0}, {"kind": "quiet", "x": 11590.0}, {"kind": "quiet", "x": 12307.0},
 		],
-		"traffic": [
-			{"prop": "cw_watch", "z": -15.0, "y": 17.0, "spread": 24.0, "n": 3, "speed": [3.0, 8.0], "bob": 0.9},
+		"road": [                                      # the tops of the rails are 0.46 m above the street; "z" puts the wheels right on them
+			{"z": -6.8, "y": RAIL, "dir": 1, "speed": [9.0, 10.4], "n": 1, "gap": 12.0,
+				"mix": {"kettle+tape+stapler+spools+cuckoo": 2, "kettle+spools+stapler+cuckoo": 1, "kettle+stapler+tape+cuckoo": 1}},
+			{"z": -12.6, "y": RAIL, "dir": -1, "speed": [11.0, 12.6], "n": 3, "gap": 7.0, "mix": {"mouse+cheese+cheese": 2, "pump": 1, "sewing": 2}},
+			{"z": -13.6, "y": 17.5, "dir": 1, "speed": [3.5, 7.5], "n": 3, "air": true, "stop": INF, "spread": 25.0, "bob": 1.5, "mix": {"watch": 1}},
 		],
 		"zones": [
 			{"at": 0.0, "top": Color("#1c1136"), "mid": Color("#552a5c"), "low": Color("#d9942c"), "cloud": Color(0.30, 0.15, 0.32, 0.78), "stars": 0.0,
@@ -118,6 +121,66 @@ func low(x0: float, x1: float) -> float:
 	for i in 9:
 		y = minf(y, ground(lerpf(x0, x1, i / 8.0)))
 	return y
+
+
+func high(x0: float, x1: float) -> float:
+	var y := -INF
+	for i in 9:
+		y = maxf(y, ground(lerpf(x0, x1, i / 8.0)))
+	return y
+
+
+## How high something with these feet, [[from, to], ...], stands level: on the highest point of the street, as long as its
+## foundation, deep metres of it, still reaches the lowest.
+func level(feet: Array, deep := 3.5) -> float:
+	var hi := -INF
+	var lo := INF
+	for f: Array in feet:
+		hi = maxf(hi, high(f[0], f[1]))
+		lo = minf(lo, low(f[0], f[1]))
+	return minf(hi, lo + deep)
+
+
+var _bent: Array = []                                 ## materials for what follows the hills like the street itself
+
+## A set piece that is let into the pavement: the shader bends it with the road, so its node has to be at height 0.
+func bent(id: String) -> Node3D:
+	if not kit.has(id):
+		return null
+	if _bent.is_empty():
+		var t := gen.terrain
+		_bent = kit.own({"grow": 1.0, "bend": 1.0, "road": Vector4(t.a1, t.k1, t.a2, t.k2), "road2": Vector4(t.p1, t.p2, t.length, 0.0)})
+	var n := kit.piece(id, true, _bent)
+	for c in n.get_children():
+		(c as GeometryInstance3D).extra_cull_margin = 80.0
+	return n
+
+
+## Under a foot that has nothing to stand on: a wedge for the slope, and books until it is high enough. x is the middle of the
+## foot, top the height it needs, z the front of the pile. The whole works is levelled like this.
+func prop_up(n: Node3D, x: float, top: float, wide: float, z: float, deep := 1.0) -> void:
+	var fleet := SetKit.get_set("clockworks_v")
+	if not fleet.has("cv_wedge"):
+		return
+	var l := ground(x - wide * 0.5)
+	var r := ground(x + wide * 0.5)
+	var y := maxf(maxf(l, r), ground(x))
+	var w := fleet.piece("cv_wedge", true)
+	w.position = Vector3(x, y, z) - n.position
+	w.scale = Vector3(wide, absf(l - r) + 0.10, deep)
+	if r > l:                                         # its thin end points uphill
+		w.rotation.y = PI
+		w.position.z -= 2.6 * deep
+	n.add_child(w)
+	var k := wide / 4.6                               # the bigger the foot, the bigger the books
+	var count := ceili((top - y - 0.06) / (0.62 * k))
+	for i in count:
+		var b := fleet.piece(["cv_book_a", "cv_book_b"][(i + int(absf(x))) % 2], true)
+		var h := (top - y) / count
+		b.position = Vector3(x + 0.14 * k * sin(i * 2.4 + x), y + i * h, z - 0.10 * absf(sin(i * 1.7 + x))) - n.position
+		b.rotation.y = 0.04 * sin(i * 3.1 + x)
+		b.scale = Vector3(k, h / 0.62, deep)
+		n.add_child(b)
 
 
 func in_view(x: float, room := 20.0) -> bool:
@@ -218,14 +281,36 @@ func make_wheel(a: Landmarks.Actor) -> Node3D:
 	return n
 
 
-func play_wheel(a: Landmarks.Actor, _dt: float) -> void:
-	var t := Stage.now
-	turn_wheels(a.node, a.data.wheels, -t * 0.16)
+## It stops at every cabin to let somebody in. The cabins hang from their pins: they stay behind when it starts, swing on when it
+## stops, and rock when a letter goes by.
+func play_wheel(a: Landmarks.Actor, dt: float) -> void:
+	const ROUND := 7.0                                 # seconds from one stop to the next
+	var u := clampf((fposmod(Stage.now, ROUND) / ROUND - 0.22) / 0.78, 0.0, 1.0)
+	var at := (floorf(Stage.now / ROUND) + u * u * (3.0 - 2.0 * u)) * TAU / 8.0
+	turn_wheels(a.node, a.data.wheels, -at)
+	var span := maxf(dt, 1e-3)
+	var spin := (at - float(a.data.get("at", at))) / span
+	spin = spin if absf(spin) < 1.0 else 0.0
+	var push := clampf((spin - float(a.data.get("spin", spin))) / span, -2.0, 2.0)
+	a.data["at"] = at
+	a.data["spin"] = spin
+	var hung: PackedVector2Array = a.data.get("hung", PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]))
+	var h := minf(dt, 0.05)
 	for i in 8:
+		var v := -at + TAU * i / 8.0
+		var pin := Vector2(cos(v), sin(v)) * 12.1
+		var acc := -pin * spin * spin + Vector2(pin.y, -pin.x) * push      # how the axle carries the pin along
+		var wind := 0.12 * sin(Stage.now * 0.9 + i * 2.1)
+		if lm.session and lm.session.active():
+			wind += 8.0 * clampf(1.0 - (stage.plane_at - Vector2(a.x, a.node.position.y + 20.0) - pin).length() / 16.0, 0.0, 1.0)
+		var q := hung[i]                              # angle, and how fast it changes
+		q.y += ((-(Rig.G + acc.y) * sin(q.x) - (acc.x - wind) * cos(q.x)) / 3.0 - q.y * 0.55) * h
+		q.x = clampf(q.x + q.y * h, -0.7, 0.7)
+		hung[i] = q
 		var c := a.node.get_node("Cabin%d" % i) as Node3D
-		var v := -t * 0.16 + TAU * i / 8.0
-		c.position = Vector3(cos(v) * 12.1, 22.0 + sin(v) * 12.1, 3.2)
-		c.rotation.z = 0.10 * sin(t * 1.3 + i * 2.1)
+		c.position = Vector3(pin.x, 22.0 + pin.y, 3.2)
+		c.rotation.z = q.x
+	a.data["hung"] = hung
 
 
 # --- everything that turns inside the storeys ----------------------------------------------------------------------------------------
@@ -239,8 +324,6 @@ const FITTINGS := {
 	"cw_valve": [["cx_handwheel", 0.0, 9.0, 0.2, "valve", 0.0, 1.0]],
 	"cw_bells": [["cx_hammer", 0.0, 3.8, -1.6, "ring", 0.0, 1.0]],
 }
-const COACHES := [["cw_loco", 0.0], ["cw_measure", -10.4], ["cw_stapler", -20.6]]
-const EXPRESS := [["cw_stapler", 0.0], ["cw_measure", -10.2]]
 
 
 class Pool:
@@ -282,11 +365,6 @@ func make_works(a: Landmarks.Actor) -> Node3D:
 			pools[id] = pool(n, [kit.meshes.get(id), kit.meshes.get(id + "__glow"), kit.meshes.get(id + "__print")], kit.drop, 160)
 	for id: String in ["cx_drive", "cx_rod"]:
 		pools[id] = pool(n, [kit.meshes.get(id), kit.meshes.get(id + "__glow"), kit.meshes.get(id + "__print")], kit.still, 48)
-	for id: String in ["cw_loco", "cw_measure", "cw_stapler"]:
-		var c: City.Prop = stage.city.props.get(id)
-		if c:
-			var glow: ShaderMaterial = kit.still[1]
-			pools[id] = pool(n, [c.mesh, c.glow, c.print_], [stage.city.still_mat, glow, stage.city.still_print], 16)
 	a.data["pools"] = pools
 	a.data["seen"] = ""
 	_storm(n, a)
@@ -308,8 +386,6 @@ func play_works(a: Landmarks.Actor, dt: float) -> void:
 	var u := strike_time()
 	for id: String in pools:
 		var p: Pool = pools[id]
-		if id.begins_with("cw_"):
-			continue
 		for i in p.base.size():
 			var s := p.seeds[i]
 			var b := Basis.IDENTITY
@@ -326,9 +402,8 @@ func play_works(a: Landmarks.Actor, dt: float) -> void:
 					var k := 3.4 + 1.5 * sin(x) * sin(x * 0.37 + 1.0) + 0.12 * sin(t * 23.0 + s * 9.0)
 					var near := clampf(1.0 - absf(stage.plane_at.x - p.base[i].origin.x) / 40.0, 0.0, 1.0)
 					b = Basis(Vector3.BACK, deg_to_rad(135.0 - 270.0 * clampf(lerpf(k, 6.6, near), 0.0, 7.0) / 7.0))
-				"sew":
-					var run := smoothstep(-0.2, 0.3, sin(t * 0.6 + s * 30.0))
-					o.y = 1.05 * absf(sin(t * 7.0 + s * 9.0)) * run
+				"sew":                                 # a crank drives it, a foot drives the crank, now faster, now slower
+					o.y = 0.52 * (1.0 - cos(13.0 * t - 19.0 * cos(t * 0.6 + s * 30.0) + s * 9.0))
 				"wind": b = Basis(Vector3.UP, tick(t * 0.9 + s) * PI * 0.5)
 				"valve": b = Basis(Vector3.BACK, 2.6 * sin(t * 0.35 + s * 20.0))
 				"ring":
@@ -338,7 +413,7 @@ func play_works(a: Landmarks.Actor, dt: float) -> void:
 			for mm in p.mms:
 				mm.set_instance_transform(i, tr)
 	_deck_works(pools, t)
-	_trains(pools, t)
+	_rails(dt)
 	_flash(a, t)
 
 
@@ -378,7 +453,7 @@ func _fit(pools: Dictionary) -> void:
 						mm.set_instance_custom_data(i, Color(c.r, late, 0.0, 0.0))
 	for id: String in pools:
 		var p: Pool = pools[id]
-		if not id.begins_with("cw_") and id != "cx_drive" and id != "cx_rod":
+		if id != "cx_drive" and id != "cx_rod":
 			for mm in p.mms:
 				mm.visible_instance_count = p.base.size()
 
@@ -464,32 +539,321 @@ func _deck_works(pools: Dictionary, t: float) -> void:
 		mm.visible_instance_count = n
 
 
-## Goods on the near rails, the express on the far ones. A train is a train here, not a queue.
-func _trains(pools: Dictionary, t: float) -> void:
-	var used := {}
-	for row: Array in [[COACHES, -8.3, 11.0, 210.0, 60.0], [EXPRESS, -14.1, 19.0, 330.0, 190.0]]:
-		var hw := stage.half_width_at(row[1]) + 34.0
-		var gap: float = row[3]
-		var off: float = fposmod(t * float(row[2]) + float(row[4]), gap)
-		for k in range(floori((stage.view.x - hw - off) / gap), ceili((stage.view.x + hw - off) / gap) + 1):
-			for c: Array in row[0]:
-				var id: String = c[0]
-				if not pools.has(id):
-					continue
-				var x := k * gap + off + float(c[1])
-				var i: int = used.get(id, 0)
-				if absf(x - stage.view.x) > hw or i >= 16:
-					continue
-				used[id] = i + 1
-				var tr := Transform3D(Basis(Vector3.BACK, atan(gen.terrain.slope(x))), Vector3(x, ground(x) + 0.04 * absf(sin(x * 1.05)), row[1]))
-				for mm in (pools[id] as Pool).mms:
-					mm.set_instance_transform(i, tr)
-					mm.set_instance_color(i, Color(1.0, 1.0, 1.0, 1.0))
-					mm.set_instance_custom_data(i, Color(fposmod(k * 0.37 + float(c[1]) * 0.01, 1.0), 0.0, 0.0, 0.0))
-	for id: String in ["cw_loco", "cw_measure", "cw_stapler"]:
-		if pools.has(id):
-			for mm in (pools[id] as Pool).mms:
-				mm.visible_instance_count = int(used.get(id, 0))
+# --- on the rails --------------------------------------------------------------------------------------------------------------------
+
+const POWER := {"cv_kettle": 2.5, "cv_mouse": 6.5, "cv_pump": 5.5, "cv_sewing": 6.5}      ## watts for every kilo of the train
+const PULL := 2.7                                     ## m/s^2: more than that and the wheels would slip
+const STEAM := Color("#efe6dc")
+
+
+## A vehicle on rails. A Rig can do a lot by itself; this one has parts that go with its wheels, sit on one another, run along
+## the deck, or hold on to the wagon in front. What they need is written down at the top of art/clockworks_v.py.
+class Stock extends Rig:
+	const BEND := 3.0                                 ## the street is cut every three metres: between the cuts its rails are straight
+	const JOINT := 12.0                               ## one length of rail. Every axle feels where the next one begins
+
+	var ahead: Stock = null                           ## the one it hangs on to
+	var cruise := 10.0                                ## what its driver would like to go on the level
+	var steam := 0.0                                  ## how hard the engine works, 0..1
+	var short := 0.0                                  ## m/s^2 that the engine cannot give on this hill, along the road
+	var knock := 0.0                                  ## how much its wheels were kicked by joints since the last picture
+	var bite := 0.0                                   ## how hard a jaw has just come down, rad/s
+	var above: Array[Vector2] = []                    ## a flyer goes up and over what is here, from x to y along the street
+	var _posts := {}                                  ## height of the rails, every BEND metres
+	var _arm: Array[Vector2] = []                     ## for parts that sit on others: where their joint has got to, and how fast
+	var _arm_v: Array[Vector2] = []
+
+	func _init(d: Dictionary, s := 0.0) -> void:
+		super._init(d, s)
+		_arm.resize(bits.size())
+		_arm_v.resize(bits.size())
+
+	func settle(at: float, road: Callable) -> void:
+		super.settle(at, _over.bind(road) if floats else _rail.bind(road))
+
+	func ride(dt: float, nx: float, nv: float, acc: float, road: Callable) -> void:
+		knock = 0.0
+		bite = 0.0
+		if floats:
+			super.ride(dt, nx, nv, acc, _over.bind(road))
+			return
+		for i in _ax.size():
+			if floori((x + _ax[i]) / JOINT) != floori((nx + _ax[i]) / JOINT):
+				var s := clampf(absf(nv) / 10.0, 0.0, 1.4)
+				knock += s
+				vy += 0.55 / _ax.size() * s
+				w += 0.10 / _ax.size() * s * signf(_ax[i])
+		super.ride(dt, nx, nv, acc + short, _rail.bind(road))
+
+	## The way over something is part of the flight path, so the nose goes up and down with it. The gate is 57 m high.
+	func _over(q: float, road: Callable) -> float:
+		var up := 0.0
+		for o in above:
+			up = maxf(up, 54.0 * smoothstep(o.x - 138.0, o.x, q) * (1.0 - smoothstep(o.y, o.y + 138.0, q)))
+		return road.call(q) + up
+
+	func _rail(q: float, road: Callable) -> float:
+		var k := floori(q / BEND)
+		return lerpf(_post(k, road), _post(k + 1, road), q / BEND - k)
+
+	func _post(k: int, road: Callable) -> float:
+		if not _posts.has(k):
+			if _posts.size() > 48:
+				_posts.clear()
+			_posts[k] = road.call(k * BEND)
+		return _posts[k]
+
+	func _loose(dt: float, n: int, h: float) -> void:
+		super._loose(dt, n, h)
+		var sp := sin(p)
+		for b in bits:
+			var d := b.d
+			match b.how:
+				"crank":
+					var f: float = turn / float(d.r) if d.has("r") else TAU * turn * float(d.gear)
+					f += float(d.get("phase", 0.0))
+					var by: Array = d.get("by", [0.0, 0.0])
+					b.t = float(d.get("amp", 0.0)) * sin(f)
+					b.o = Vector2(by[0] * cos(f), by[1] * sin(f))
+				"top":
+					b.t = TAU * (turn * float(d.get("gear", 0.0)) + clock * float(d.get("idle", 0.0)))
+				"load":                               # wants to go on when the train brakes, and downhill
+					var om := TAU * float(d.hz)
+					var dm := 2.0 * float(d.damp) * om
+					b.ov.x += knock * 0.35 * (1.0 if fposmod(x, 2.0 * JOINT) < JOINT else -1.0)
+					for s in n:
+						b.ov.x += (-a - G * sp - b.o.x * om * om - b.ov.x * dm) * h
+						b.o.x += b.ov.x * h
+						if b.o.x < float(d.lo) or b.o.x > float(d.hi):
+							b.o.x = clampf(b.o.x, d.lo, d.hi)
+							b.ov.x *= -0.35
+				"coil_up":
+					b.t = bits[int(d.number)].o.x / float(d.r)
+				"jaw":                                # held open by a spring, snapped at by every joint
+					var om := TAU * float(d.hz)
+					var dm := 2.0 * float(d.damp) * om
+					var jolt := 0.0 if _fresh else clampf(vy - b.was.y, -1.5, 1.5)
+					b.was.y = vy
+					b.tv -= knock * float(d.kick) + jolt * 0.25
+					for s in n:
+						b.tv -= (b.t * om * om + b.tv * dm) * h
+						b.t += b.tv * h
+						if b.t < float(d.lo):
+							bite = maxf(bite, -b.tv)
+							b.t = d.lo
+							b.tv *= -0.42
+						elif b.t > float(d.hi):
+							b.t = d.hi
+							b.tv *= -0.3
+				"lid":                                # lies on by its own weight, until there is steam under it
+					for s in n:
+						b.ov.y -= G * h
+						b.o.y += b.ov.y * h
+						if b.o.y < 0.0:
+							b.o.y = 0.0
+							b.ov.y *= -0.25
+							b.tv *= 0.4
+						b.t = (b.t + b.tv * h) * (1.0 - 9.0 * h)
+				"dial":
+					var to := lerpf(d.lo, d.hi, clampf(steam + 0.03 * sin(clock * 31.0 + seed_ * 9.0), 0.0, 1.0))
+					b.tv += ((to - b.t) * 60.0 - b.tv * 7.0) * minf(dt, 0.05)
+					b.t += b.tv * minf(dt, 0.05)
+		# whoever sits on something that moves by itself feels that too
+		var body := pose()
+		for i in bits.size():
+			var b := bits[i]
+			if not b.d.has("on"):
+				continue
+			var seat := _seat(b, body).origin - body * b.at
+			var r := Vector2(seat.x, seat.y)
+			var v_ := (r - _arm[i]) / dt
+			var dv := Vector2.ZERO if _fresh else (v_ - _arm_v[i]).limit_length(45.0 * dt)
+			_arm_v[i] = Vector2.ZERO if _fresh else v_
+			_arm[i] = r
+			match b.how:
+				"hang":
+					b.tv -= (dv.x * cos(b.t) + dv.y * sin(b.t)) / float(b.d.get("len", 1.0))
+				"bob":
+					b.ov -= dv
+
+	## The place of a part on the part that carries it.
+	func _seat(b: Bit, body: Transform3D) -> Transform3D:
+		var q := bits[int(b.d.on)]
+		var seat := bit_pose(q, body) * Transform3D(Basis.IDENTITY, b.at - q.at)
+		if b.d.has("stay"):                           # stopped by what is beside it, it slides on what carries it
+			var o := body.affine_inverse() * seat.origin
+			o.x = clampf(o.x, b.d.stay[0], b.d.stay[1])
+			seat.origin = body * o
+		return seat
+
+	## A crank pin, seen from the body.
+	func _pin(b: Bit, axle: int, body: Transform3D) -> Vector2:
+		var f := -turn / _r[axle] + float(b.d.get("phase", 0.0))
+		var q := body.affine_inverse() * (wheel(axle, 0).origin + Vector3(cos(f), sin(f), 0.0) * float(b.d.rr))
+		return Vector2(q.x, q.y)
+
+	func _turned(a_: float, o: Vector2, deep: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.BACK, a_), Vector3(o.x, o.y, deep))
+
+	func bit_pose(b: Bit, body: Transform3D) -> Transform3D:
+		var d := b.d
+		match b.how:
+			"rod":
+				if d.has("to"):
+					var q := _pin(b, d.axle, body)
+					return body * _turned((_pin(b, d.to, body) - q).angle(), q, b.at.z)
+			"conrod", "slide":
+				var q := _pin(b, d.axle, body)
+				var up: float = float(d.line) - q.y
+				var reach := sqrt(maxf(float(d.long) * float(d.long) - up * up, 0.01))
+				if b.how == "slide":
+					return body * _turned(0.0, Vector2(q.x + reach, d.line), b.at.z)
+				return body * _turned(atan2(up, reach), q, b.at.z)
+			"seesaw", "tie":
+				var q := _pin(b, d.axle, body)
+				var at := Vector2(b.at.x, b.at.y) if b.how == "seesaw" else Vector2(d.pivot[0], d.pivot[1])
+				var arm: float = d.arm
+				var way := q - at
+				var l := way.length()
+				var t := way.angle() + acos(clampf((arm * arm + l * l - float(d.long) * float(d.long)) / (2.0 * arm * l), -1.0, 1.0))
+				if b.how == "seesaw":
+					return body * _turned(t, at, b.at.z)
+				return body * _turned((at + Vector2.from_angle(t) * arm - q).angle() - PI * 0.5, q, b.at.z)
+			"bogie":
+				var a_ := wheel(d.axles[0], 0).origin
+				var b_ := wheel(d.axles[1], 0).origin
+				return _turned(atan2(b_.y - a_.y, b_.x - a_.x), Vector2(a_.x + b_.x, a_.y + b_.y) * 0.5, z + b.at.z)
+			"link":
+				if ahead == null:
+					return super.bit_pose(b, body)
+				var back: bool = d.get("back", false)     # built from its left end; whoever drives to the left has the other one there
+				var mine := body * Vector3((def.hooks as Array)[0 if back else 1], b.at.y, b.at.z)
+				var his := ahead.pose() * Vector3((ahead.def.hooks as Array)[1 if back else 0], b.at.y, b.at.z)
+				var from := his if back else mine
+				var to := mine if back else his
+				var way := Vector2(to.x - from.x, to.y - from.y)
+				return Transform3D(Basis(Vector3.BACK, way.angle()) * Basis.from_scale(Vector3(way.length() / float(d.long), 1.0, 1.0)), from)
+			"top":
+				return body * Transform3D(Basis(Vector3.UP, b.t), b.at)
+		if d.has("on"):
+			var seat := _seat(b, body)
+			if b.how == "hang":
+				return Transform3D(Basis(Vector3.BACK, b.t), seat.origin)
+			return seat * Transform3D(Basis(Vector3.BACK, b.t), Vector3(b.o.x, b.o.y, 0.0))
+		return super.bit_pose(b, body)
+
+	## Wind to the right, metres per second times seconds: what hangs swings with it, what stands up bends away.
+	func breeze(push: float) -> void:
+		for b in bits:
+			if b.how == "hang":
+				b.tv += push * 0.18 / float(b.d.get("len", 1.0))
+			elif b.how == "whip":
+				b.tv -= push * 0.18 * sin(deg_to_rad(float(b.d.get("dir", 90.0))))
+
+	## A stroke of the engine: whatever is loose on top of it jumps.
+	func chuff(s: float) -> void:
+		for b in bits:
+			if b.how == "lid" and b.o.y < 0.03:
+				b.ov.y = 0.35 + 1.15 * s
+				b.tv = randf_range(-3.0, 3.0) * s
+
+
+## The traffic hands out plain rigs; here they become trains.
+func setup(l: Landmarks) -> void:
+	super.setup(l)
+	for lane in stage.traffic.lanes:
+		for u in lane.units:
+			var last: Stock = null
+			for i in u.rigs.size():
+				var old := u.rigs[i]
+				var d: Dictionary = old.def.duplicate()
+				d.erase("puff")                         # steam comes in time with the wheels, see _rails
+				var g := Stock.new(d, old.seed_)
+				g.z = old.z
+				g.tint = old.tint
+				g.cruise = u.want
+				g.ahead = last
+				if lane.air:                            # the gate, and the ornithopter: it needs all the sky it can reach
+					g.above = [Vector2(gen.length - 12.0, 1e6)]
+					for m: Dictionary in gen.specials:
+						if m.kind == &"ornithopter":
+							g.above.append(Vector2(m.x - 105.0, m.x + 135.0))
+				u.rigs[i] = g
+				last = g
+
+
+## What the engines have to do with the hills. An engine has so much power and no more: uphill a train crawls, downhill it runs.
+func _rails(dt: float) -> void:
+	for l in stage.traffic.lanes:
+		for u in l.units:
+			var g := u.rigs[0] as Stock
+			if g == null:
+				continue
+			if l.air:
+				continue
+			# every wagon pulls down its own piece of the hill, and an engine full of water weighs as much as three of them
+			var hill := 0.0
+			var mass := 0.0
+			for i in u.rigs.size():
+				var m := 3.0 if i == 0 and u.rigs.size() > 1 else 1.0
+				var c := u.x - l.dir * u.off[i]
+				hill += m * (ground(c + 4.0) - ground(c - 4.0)) / 8.0 * l.dir
+				mass += m
+			hill *= Rig.G / mass
+			# what the driver wants (traffic.gd), and what the engine can do on this hill: the rest is missing
+			var force := minf(float(POWER.get(g.def.body, 8.0)) / maxf(u.v, 0.5), PULL)
+			var short := minf(force - hill - u.a, 0.0)
+			u.v = maxf(u.v + short * dt, 0.0)
+			u.want = g.cruise * (1.0 + clampf(-0.32 * hill, 0.0, 0.42))
+			u.pull = 1.5 + maxf(Rig.G * 0.8 * gen.terrain.slope(u.x - l.dir * u.long * 0.5) * l.dir, 0.0)
+			var work := clampf((u.a + short + hill) / force, 0.0, 1.0)
+			for q in u.rigs:
+				(q as Stock).steam = lerpf((q as Stock).steam, work, 1.0 - exp(-dt * 4.0))
+				(q as Stock).short = short * l.dir
+			if u.shown:
+				_engine(l, u, g, dt)
+
+
+## Steam, noise and sparks of one train.
+func _engine(l: Traffic.Lane, u: Traffic.Unit, g: Stock, dt: float) -> void:
+	if g.def.body == "cv_kettle":
+		var n := floori(g.turn / PI)                    # two strokes for every turn of the big wheels
+		if n != int(g.get_meta("stroke", n)):
+			var s := g.steam
+			g.chuff(s)
+			var body := g.pose()
+			var tip := body * Vector3(3.44, 5.42, -1.62)
+			var away := Vector3(0.45, 1.0, 0.1) * (2.2 + 3.4 * s) + Vector3(u.v * l.dir * 0.42, 0.0, 0.0)
+			fx.put(Fx.PUFF, tip, away, 0.30 + 0.46 * s, 1.0 + 0.9 * s, STEAM, 0.0, -1.2, 1.2)
+			if s > 0.45 and not fx.calm:
+				fx.put(Fx.PUFF, tip, away * 0.72, 0.22 + 0.36 * s, 0.8 + 0.8 * s, STEAM, 0.0, -1.0, 1.2, 0.0, 0.0, 0.0, 0.07)
+				fx.put(Fx.PUFF, body * Vector3(4.1, 1.55, 0.35), Vector3(u.v * l.dir * 0.5 + 1.5, -0.2, 1.2), 0.16 + 0.16 * s, 0.45, STEAM, 0.0, -0.6, 2.0)
+			sound("puff", g.x, 0.05 + 0.13 * s, 0.62 + 0.16 * s, 46.0)
+		g.set_meta("stroke", n)
+		if g.near > 0.35 and Stage.now - float(g.get_meta("toot", -99.0)) > 22.0 and lm.session and lm.session.active():
+			g.set_meta("toot", Stage.now)
+			sound("train", g.x, 0.42, 1.26, 60.0)
+			for i in 6:
+				fx.put(Fx.PUFF, g.pose() * Vector3(3.5, 5.5, -1.62), Vector3(u.v * l.dir * 0.5 + 1.6, 6.0 + i * 0.8, 0.0), 0.34 + 0.07 * i, 0.9, STEAM, 0.0, -1.0, 1.6, 0.0, 0.0, 0.0, i * 0.05)
+	var fly := lm.session.m.vx * lm.session.dir if lm.session and lm.session.active() else 0.0
+	for q in u.rigs:
+		var s := q as Stock
+		if absf(fly) > 6.0:                            # a letter low over the roofs: whatever is loose feels its wind
+			var near := 1.0 - (stage.plane_at - Vector2(s.x, s.y + 4.0)).length() / 10.0
+			if near > 0.0:
+				s.breeze(fly * near * dt)
+		if s.knock > 0.0:
+			sound("step", s.x, 0.05, 0.7 if s.knock < 1.5 else 0.6, 26.0)
+		if s.bite > 0.9:                               # signed, in triplicate
+			var at := s.pose() * Vector3(3.7, 2.25, 0.1)
+			sound("click", s.x, 0.12, 0.7, 34.0)
+			for i in 1 if fx.calm else 3:
+				fx.put(Fx.SPARK, at, Vector3(fx.r(-3.0, 3.0) + u.v * l.dir, fx.r(1.0, 3.5), fx.r(0.5, 2.0)), fx.r(0.10, 0.18), fx.r(0.2, 0.4), Color("ffd27a"), 1.0, 12.0, 0.6)
+		if s.def.body == "cv_cuckoo" and fx.r(0.0, 1.0) < dt * 1.6:
+			fx.put(Fx.PUFF, s.pose() * Vector3(1.55, 6.55, -2.2), Vector3(u.v * l.dir * 0.3, 1.6, 0.0), fx.r(0.18, 0.28), fx.r(1.2, 1.9), Color("#b9aeb8"), 0.0, -0.7, 0.9)
+		if u.a < -3.5 and fx.r(0.0, 1.0) < dt * 22.0:      # brakes
+			var i := randi() % s.hub.size()
+			fx.put(Fx.SPARK, s.wheel(i, 0).origin - Vector3(0.0, s.def.axles[i][1], -0.2), Vector3(u.v * l.dir * 0.7, fx.r(0.5, 2.5), fx.r(0.5, 2.0)), fx.r(0.10, 0.2), fx.r(0.2, 0.45), Color("ffb84a"), 1.0, 12.0, 0.6)
 
 
 # --- dry lightning -------------------------------------------------------------------------------------------------------------------
@@ -584,7 +948,7 @@ func make_organ(a: Landmarks.Actor) -> Node3D:
 		return null
 	for i in 7:
 		hang(n, "cx_piston", "Piston%d" % i, Vector3.ZERO, true)
-	n.position = Vector3(a.x, -0.05, -21.0)
+	n.position = Vector3(a.x, level([[a.x - 18.5, a.x + 18.5]]) - 0.05, -21.0)
 	a.data["hit"] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
 	return n
 
@@ -604,7 +968,7 @@ func play_organ(a: Landmarks.Actor, dt: float) -> void:
 		if n != hit[i]:
 			hit[i] = n
 			if in_view(a.x):
-				var at := Vector3(a.x - 14.4 + 4.8 * i, top + 1.0, -21.6)
+				var at := Vector3(a.x - 14.4 + 4.8 * i, a.node.position.y + top + 1.0, -21.6)
 				for j in 3:
 					fx.put(Fx.PUFF, at + Vector3((j - 1) * 1.1, 0.2, 0.0), Vector3((j - 1) * 3.0, 4.0 + j, 0.0), 1.7, 1.3, Color("#cbb6b4"), 0.0, -2.0, 1.6)
 				sound("puff", a.x, 0.22, 0.6 + 0.09 * i)
@@ -630,8 +994,8 @@ func _keys(a: Landmarks.Actor, dt: float) -> bool:
 			sound("chirp", a.x, 0.55, 0.5 * pow(2.0, TUNE[i] / 12.0), 120.0)
 			sound("puff", a.x, 0.3, 0.8)
 			for j in 5:
-				fx.put(Fx.PUFF, Vector3(a.x - 14.4 + 4.8 * i + (j - 2) * 0.7, top + 3.0, -21.6), Vector3((j - 2) * 2.4, 9.0 - absf(j - 2.0) * 2.0, 0.0), 2.1, 1.5, Color("#e2cdbd"), 0.0, -2.0, 1.8)
-			fx.put(Fx.RING, Vector3(a.x - 14.4 + 4.8 * i, top + 1.0, -17.4), Vector3.ZERO, 3.4, 0.4, [ORANGE, LIME, CRIMSON][i % 3], 1.0)
+				fx.put(Fx.PUFF, Vector3(a.x - 14.4 + 4.8 * i + (j - 2) * 0.7, a.node.position.y + top + 3.0, -21.6), Vector3((j - 2) * 2.4, 9.0 - absf(j - 2.0) * 2.0, 0.0), 2.1, 1.5, Color("#e2cdbd"), 0.0, -2.0, 1.8)
+			fx.put(Fx.RING, Vector3(a.x - 14.4 + 4.8 * i, a.node.position.y + top + 1.0, -17.4), Vector3.ZERO, 3.4, 0.4, [ORANGE, LIME, CRIMSON][i % 3], 1.0)
 		down[i] = move_toward(down[i], 1.0 if on else 0.0, dt * (9.0 if on else 2.2)) if on or down[i] > 0.0 else 0.0
 		var rod := a.node.get_node("Piston%d" % i) as Node3D
 		rod.position = Vector3(-14.4 + 4.8 * i, lerpf(rod.position.y, top - 0.6 + 5.2 * smoothstep(0.0, 1.0, down[i]), 1.0 - exp(-dt * 26.0)), -3.0)
@@ -645,14 +1009,15 @@ func make_pendulum(a: Landmarks.Actor) -> Node3D:
 	if n == null:
 		return null
 	hang(n, "cx_pendulum", "Swing", Vector3(0.0, 58.0, 0.6), true)
-	n.position = Vector3(a.x, -0.05, -20.0)
+	n.position = Vector3(a.x, level([[a.x - 24.0, a.x - 18.0], [a.x + 18.0, a.x + 24.0]]) - 0.05, -20.0)
 	return n
 
 
+## Forty-six metres from the pin to the middle of the bob: thirteen and a half seconds there and back, whoever is late.
 func play_pendulum(a: Landmarks.Actor, _dt: float) -> void:
-	var t := Stage.now
-	(a.node.get_node("Swing") as Node3D).rotation.z = 0.27 * sin(t * 0.95 + a.x)
-	var side := signf(cos(t * 0.95 + a.x))
+	var f := Stage.now * sqrt(Rig.G / 46.0) + a.x
+	(a.node.get_node("Swing") as Node3D).rotation.z = 0.27 * sin(f)
+	var side := signf(cos(f))
 	if side != float(a.data.get("side", 0.0)):
 		a.data["side"] = side
 		sound("tick", a.x, 0.5, 0.5, 110.0)
@@ -676,11 +1041,22 @@ func make_bulbs(a: Landmarks.Actor) -> Node3D:
 	return n
 
 
-func play_bulbs(a: Landmarks.Actor, _dt: float) -> void:
-	var t := Stage.now / 1.7
+## The chain goes on by one place, stops, and goes on: the bulbs under it stay behind, swing forward, calm down. All of them are
+## moved alike, so one pendulum will do for the lot. A bad one is let go, and falls the way things fall.
+func play_bulbs(a: Landmarks.Actor, dt: float) -> void:
+	const STEP := 1.7                                  # seconds from one place to the next
+	const MOVE := 0.45                                 # the share of them it is on the move
+	var t := Stage.now / STEP
 	var step := floorf(t)
 	var f := t - step
-	var e := smoothstep(0.0, 0.45, f)
+	var u := minf(f / MOVE, 1.0)
+	var e := u * u * (3.0 - 2.0 * u)
+	var pull := 6.0 * (6.0 - 12.0 * u) / pow(MOVE * STEP, 2.0) if u < 1.0 else 0.0      # what that does to a bulb, m/s^2
+	var h := minf(dt, 0.05)
+	var q: Vector2 = a.data.get("swing", Vector2.ZERO)
+	q.y += ((-Rig.G * sin(q.x) - pull * cos(q.x)) / 5.6 - q.y * 1.5) * h
+	q.x = clampf(q.x + q.y * h, -0.8, 0.8)
+	a.data["swing"] = q
 	var runs: int = a.data.get("n", 3)
 	var built := stage.front > a.x + runs * 24.0 + 30.0
 	for j in runs * 4 + 1:
@@ -690,14 +1066,19 @@ func play_bulbs(a: Landmarks.Actor, _dt: float) -> void:
 		var id := j - int(step)
 		var bad := posmod(id * 7 + 3, 5) == 0
 		var done := x > 36.0 - 0.1
-		var y := 23.0
-		if bad and x > 36.5:                          # it falls, and nobody says a word
-			var u := (x - 36.5) / 6.0 + (f if j * 6 > 36 else 0.0)
-			y -= 26.0 * u * u
-		b.position = Vector3(x, y, -1.6)
-		b.rotation.z = -0.34 * exp(-maxf(f - 0.30, 0.0) * 5.0) * sin(maxf(f - 0.30, 0.0) * 19.0)
-		b.visible = built and x > 0.4 and x < runs * 24.0 - 0.4 and y > 4.0
+		b.visible = built and x > 0.4 and x < runs * 24.0 - 0.4
+		b.position = Vector3(x, 23.0, -1.6)
+		b.rotation.z = q.x
 		lit.visible = done and not bad
+		if bad and j > 6:                             # let go in front of the tester, and nobody says a word
+			var s := (j - 7 + f) * STEP
+			b.position = Vector3(36.0 + 0.9 * s, 23.0 - 0.5 * Rig.G * s * s, -1.6)
+			b.rotation.z = -0.5 * s * s
+			if b.position.y < ground(a.x + 38.0) - a.node.position.y + 8.9:      # from its hook to its lowest point
+				if b.visible and int(a.data.get("fell", -1)) != id and s < 3.0:
+					_crash(a.node.position + Vector3(b.position.x, ground(a.x + 38.0) - a.node.position.y + 0.8, 0.0))
+				a.data["fell"] = id
+				b.visible = false
 		if done and x < 36.5 and f > 0.45 and f < 0.52 and int(a.data.get("last", -1)) != int(step):
 			a.data["last"] = int(step)
 			if in_view(a.x + 36.0):
@@ -705,14 +1086,26 @@ func play_bulbs(a: Landmarks.Actor, _dt: float) -> void:
 				sound("deny" if bad else "tick", a.x + 36.0, 0.25, 0.8)
 
 
+## That was glass.
+func _crash(at: Vector3) -> void:
+	for i in fx.many(16):
+		fx.put(Fx.SCRAP, at, Vector3(fx.r(-6.0, 6.0), fx.r(2.0, 9.0), fx.r(0.0, 4.0)), fx.r(0.14, 0.42), fx.r(0.7, 1.4), [Color("#7a5a48"), Color("#c9a88a"), Color("#b98c3c")][i % 3], 0.2, 12.0, 0.8, fx.r(-8.0, 8.0))
+	fx.puff(at, 4, 3.0, Color("#b9a08c"), 0.9)
+	sound("snap", at.x, 0.22, 0.8)
+
+
 ## Two masts that collect weather and pass it on.
 func make_masts(a: Landmarks.Actor) -> Node3D:
 	if not kit.has("cx_mast"):
 		return null
 	var n := Node3D.new()
-	hang(n, "cx_mast", "MastA", Vector3.ZERO, true)
-	hang(n, "cx_mast", "MastB", Vector3(46.0, 0.0, 0.0), true)
-	var c := hang(n, "cx_arc", "Arc", Vector3(0.0, 42.4, -0.6))
+	var tops := []
+	for i in 2:
+		var y := level([[a.x + 46.0 * i - 6.5, a.x + 46.0 * i + 6.5]])
+		hang(n, "cx_mast", "Mast%d" % i, Vector3(46.0 * i, y, 0.0), true)
+		tops.append(y + 42.4)
+	a.data["tops"] = tops
+	var c := hang(n, "cx_arc", "Arc", Vector3(0.0, tops[0], -0.6))
 	c.visible = false
 	n.position = Vector3(a.x, -0.05, -21.0)
 	return n
@@ -729,14 +1122,16 @@ func play_masts(a: Landmarks.Actor, _dt: float) -> void:
 	arc.visible = u < 0.62 and h > 0.24 and stage.front > a.x + 70.0
 	if arc.visible:
 		arc.scale.y = (1.0 if h > 0.6 else -1.0) * (0.6 + 0.7 * fposmod(h * 7.0, 1.0))
-		arc.position.x = 0.0 if fposmod(h * 13.0, 1.0) > 0.5 else 46.0
-		arc.scale.x = 1.0 if arc.position.x < 1.0 else -1.0
+		var from := 0 if fposmod(h * 13.0, 1.0) > 0.5 else 1
+		arc.position = Vector3(46.0 * from, a.data.tops[from], -0.6)
+		arc.scale.x = 1.0 if from == 0 else -1.0
+		arc.rotation.z = atan((float(a.data.tops[1]) - float(a.data.tops[0])) / 46.0)
 	var n := floorf(t / every)
 	if u < 0.1 and n != float(a.data.get("n", -1.0)):
 		a.data["n"] = n
 		if in_view(a.x + 23.0):
 			for s in 2:
-				var at := Vector3(a.x + 46.0 * s, 42.4, -21.0)
+				var at := Vector3(a.x + 46.0 * s, a.data.tops[s], -21.0)
 				fx.put(Fx.RING, at, Vector3.ZERO, 5.0, 0.4, Color("#cfc0ff"), 1.0)
 				for i in 5:
 					fx.put(Fx.SPARK, at, fx.dir() * fx.r(6.0, 18.0), 0.3, 0.7, Color("#cfc0ff"), 1.0, 9.0, 1.0)
@@ -772,7 +1167,7 @@ func make_typist(a: Landmarks.Actor) -> Node3D:
 	c.add_child(l)
 	for i in BARS:
 		hang(n, "cx_typebar_" + "tik"[i % 3], "Bar%d" % i, Vector3.ZERO, true)
-	n.position = Vector3(a.x, -0.05, -23.0)
+	n.position = Vector3(a.x, level([[a.x - 22.0, a.x + 22.0]]) - 0.05, -23.0)
 	return n
 
 
@@ -861,25 +1256,34 @@ func make_press(a: Landmarks.Actor) -> Node3D:
 	if n == null:
 		return null
 	hang(n, "cx_ram", "Ram", Vector3(0.0, 14.0, -2.4), true)
-	n.position = Vector3(a.x, -0.05, -20.4)
+	n.position = Vector3(a.x, level([[a.x - 11.0, a.x + 11.0]]) - 0.05, -20.4)
 	return n
 
 
+## Steam lifts it, slowly. Then it is let go: nine metres, one and a third seconds, five tons.
 func play_press(a: Landmarks.Actor, _dt: float) -> void:
-	var t := Stage.now / 2.2
-	var u := fposmod(t, 1.0)
-	var y := lerpf(4.3, 13.6, smoothstep(0.16, 0.86, u))
-	if u > 0.92:
-		var f := (u - 0.92) / 0.08
-		y = lerpf(13.6, 4.3, f * f)
-	elif u < 0.12:
-		y = 4.3 + 0.5 * absf(sin(u / 0.12 * PI)) * (1.0 - u / 0.12)
+	const TIME := 4.0
+	const TOP := 13.6
+	const LOW := 4.3
+	var fall := sqrt(2.0 * (TOP - LOW) / Rig.G)
+	var t := Stage.now / TIME
+	var u := fposmod(t, 1.0) * TIME                    # seconds since it came down
+	var y := LOW
+	var drop := u - (TIME - fall)
+	if drop > 0.0:
+		y = TOP - 0.5 * Rig.G * drop * drop
+	elif u > 0.75:
+		y = lerpf(LOW, TOP, smoothstep(0.75, TIME - fall - 0.25, u))
+	elif u < 0.30:                                     # iron on hot iron: it jumps twice, less each time
+		y = LOW + 0.5 * Rig.G * u * (0.30 - u)
+	elif u < 0.46:
+		y = LOW + 0.5 * Rig.G * (u - 0.30) * (0.46 - u)
 	(a.node.get_node("Ram") as Node3D).position.y = y
 	var n := floorf(t)
 	if n != float(a.data.get("n", -1.0)):
 		a.data["n"] = n
 		if in_view(a.x) and stage.front > a.x + 20.0:
-			var at := Vector3(a.x, 4.2, -18.6)
+			var at := Vector3(a.x, a.node.position.y + 4.2, -18.6)
 			for i in 14:
 				var v := Vector3(fx.r(-1.0, 1.0) * 15.0, fx.r(4.0, 15.0), fx.r(0.0, 5.0))
 				fx.put(Fx.SPARK if i % 3 else Fx.STREAK, at, v, fx.r(0.2, 0.45), fx.r(0.5, 1.1), WARM if i % 2 else ORANGE, 1.0, 16.0, 0.8, 0.0, 0.2)
@@ -887,6 +1291,11 @@ func play_press(a: Landmarks.Actor, _dt: float) -> void:
 			var near := near(a, 60.0)
 			if near > 0.0:
 				stage.shake(0.35 * near)
+			for l in stage.traffic.lanes:               # whoever is passing feels it in the springs
+				for w in l.units:
+					for g in w.rigs:
+						if w.shown and not l.air and absf(g.x - a.x) < 34.0:
+							g.shove(0.8 * (1.0 - absf(g.x - a.x) / 34.0), 0.0)
 			sound("stamp", a.x, 0.8, 0.55)
 
 
@@ -914,7 +1323,9 @@ func make_foreman(a: Landmarks.Actor) -> Node3D:
 	hang(head, "cx_fhand", "Hand", Vector3(-4.9, 12.2, 1.5), true)
 	var wheels: Array[Dictionary] = [{"id": "cx_fcrank", "at": CRANK, "k": 1.0, "o": 0.0}]
 	wheels.append(mesh_with(wheels[0], "cx_gear_m", -34.0))
-	n.position = Vector3(a.x, low(a.x - 11.0, a.x + 11.0) - 0.05, -27.0)
+	n.position = Vector3(a.x, level([[a.x - 13.2, a.x - 1.6], [a.x + 1.6, a.x + 13.2]], 9.0), -27.0)
+	for i in 2:                                        # both boots on something
+		prop_up(n, a.x - 7.4 + 14.8 * i, n.position.y, 11.6, -26.2, 3.0)
 	for i in 2:
 		var at: Vector2 = wheels[i].at
 		hang(n, wheels[i].id, "Wheel%d" % i, Vector3(at.x, at.y, -1.8), true)
@@ -1022,7 +1433,16 @@ func make_clock(a: Landmarks.Actor) -> Node3D:
 	hang(bird, "cx_beak", "Beak", Vector3(2.7, 1.2, 0.0))
 	var lit := hang(n, "cx_clock_lit", "Lit")
 	lit.visible = false
-	n.position = Vector3(a.x, ground(a.x) - 0.05, -5.0)
+	var home := level([[a.x - 10.8, a.x - 6.4], [a.x + 6.4, a.x + 10.8]], 9.0)
+	a.data["home"] = home
+	n.position = Vector3(a.x, home, -5.0)
+	for i in 4:                                        # it shakes, they do not
+		prop_up(n, a.x - 8.6 + 17.2 * (i % 2), home, 4.6, -2.65 if i < 2 else -18.9)
+	var fleet := SetKit.get_set("clockworks_v")
+	for i in 2 if fleet.has("cv_leg") else 0:
+		var leg := fleet.piece("cv_leg", true)
+		leg.position = Vector3(-8.6 + 17.2 * i, 0.0, -13.98)
+		n.add_child(leg)
 	n.set_meta("react", func(e: Dictionary, act: Landmarks.Actor) -> void:
 		if e.kind == &"special" and e.what == &"clock":
 			act.data["wild"] = Stage.now
@@ -1041,7 +1461,7 @@ func play_clock(a: Landmarks.Actor, _dt: float) -> void:
 	var wild := 0.0
 	if a.data.has("wild"):
 		wild = clampf(1.0 - (t - float(a.data.wild)) / 5.0, 0.0, 1.0)
-	var home := ground(a.x) - 0.05
+	var home: float = a.data.home
 	var on := u < STRIKE or wild > 0.0
 	# what is about to happen: the door opens, the bird comes out, the hammer trembles
 	var out := smoothstep(EVERY - 1.5, EVERY - 0.3, u) + (1.0 - smoothstep(STRIKE + 0.1, STRIKE + 0.9, u))
@@ -1115,8 +1535,11 @@ func make_ornithopter(a: Landmarks.Actor) -> Node3D:
 		hang(n, "cx_wing", "Wing%d" % i, Vector3(0.4, 1.0, 0.6 - 1.2 * i))
 	a.data["at"] = Vector2(a.x - 70.0, a.data.y)
 	a.data["v"] = Vector2(8.0, 0.0)
-	n.position = Vector3(a.x - 70.0, a.data.y, -4.2)
+	n.position = Vector3(a.x - 70.0, a.data.y, SKY)
 	return n
+
+
+const SKY := -11.4                                     ## its wings are ten metres long: from here they do not reach the letter
 
 
 func play_ornithopter(a: Landmarks.Actor, dt: float) -> void:
@@ -1136,7 +1559,7 @@ func play_ornithopter(a: Landmarks.Actor, dt: float) -> void:
 	var beat := float(a.data.get("beat", 0.0)) + dt * (6.2 + 2.4 * clampf(v.length() / 20.0, 0.0, 1.0) + clampf(v.y * 0.08, 0.0, 1.5))
 	a.data["beat"] = beat
 	var flap := sin(beat)
-	a.node.position = Vector3(at.x, at.y - 0.55 * sin(beat - 0.6), -4.2)
+	a.node.position = Vector3(at.x, at.y - 0.55 * sin(beat - 0.6), SKY)
 	# leaning over towards us, so that its wings can be seen when they are level
 	a.node.rotation = Vector3(0.30 + 0.08 * sin(t * 0.8), 0.26, clampf(v.y * 0.03, -0.3, 0.3) + 0.05 * sin(t * 1.3) + 0.04)
 	for i in 2:
@@ -1182,7 +1605,11 @@ func play_gate(a: Landmarks.Actor, _dt: float) -> void:
 	turn_wheels(n, a.data.wheels, -(t * 0.7 if u < 0.0 else t * 0.7 + u * 2.6))
 	var stamp := n.get_node("Stamp") as Node3D
 	var lit := n.get_node("Lit") as Node3D
-	var y := 31.0 + 1.2 * sin(t * 0.9)
+	# it hangs on steam that leaks: it creeps down, and every now and then a valve pushes it up again
+	var leak := fposmod(t / 5.2, 1.0)
+	var y := 31.8 - 1.5 * leak / 0.9 if leak < 0.9 else 30.3 + 1.5 * smoothstep(0.9, 1.0, leak)
+	if leak > 0.9 and u < 0.0 and fx.r(0.0, 1.0) < 0.5 and in_view(a.x + 26.0, 0.0):
+		fx.put(Fx.PUFF, n.position + Vector3(stamp.position.x + fx.r(-1.5, 1.5), y + 5.6, -11.4), Vector3(fx.r(-5.0, 5.0), 2.0, 1.0), fx.r(0.5, 0.9), 0.9, STEAM, 0.0, -1.0, 1.8)
 	if n.has_node("Late"):
 		(n.get_node("Late") as Node3D).visible = u < 0.2 or (u < 0.8 and fposmod(u * 9.0, 1.0) > 0.6)
 	if u >= 0.0:
@@ -1190,6 +1617,11 @@ func play_gate(a: Landmarks.Actor, _dt: float) -> void:
 		var x := clampf(stage.plane_at.x - n.position.x + 2.0, 12.0, 52.0)
 		stamp.position.x = lerpf(stamp.position.x, x, 0.3) if u < 0.16 else stamp.position.x
 		var low := clampf(stage.plane_at.y + 2.0, 2.0, 18.0)
+		for l in stage.traffic.lanes:                   # or on the roof of whatever is standing under it
+			for w in l.units:
+				for g in w.rigs:
+					if w.shown and not l.air and absf(g.x - n.position.x - stamp.position.x) < 6.5 + 0.5 * (float(g.def.nose) - float(g.def.tail)):
+						low = maxf(low, g.roof(g.x) + 0.2)
 		var k := smoothstep(0.10, 0.22, u) - smoothstep(0.75, 1.9, u)
 		y = lerpf(y, low, k)
 		if u > 0.20 and not a.data.get("hit", false):
@@ -1222,7 +1654,7 @@ func air_source(kind: StringName, half: float) -> Node3D:
 				hang(hub, "cx_fan", "Fan", Vector3(0.0, 0.0, -0.9), true)
 			return n
 		&"thermal", &"vent":
-			var n := box("cx_furnace", true)
+			var n := bent("cx_furnace")                    # let into the pavement
 			if n == null:
 				return null
 			var s := clampf(half / 7.4, 0.6, 1.5)
@@ -1236,7 +1668,6 @@ func air_source(kind: StringName, half: float) -> Node3D:
 			if top == null:
 				n.free()
 				return null
-			top.scale = Vector3.ONE * 1.35
 			return n
 		&"sink", &"rain":
 			var n := box("cx_sink", true)
@@ -1256,17 +1687,27 @@ func play_air_source(kind: StringName, node: Node3D, on: float, dt: float) -> vo
 			for i in 2:
 				(node.get_node("Hub%d/Fan" % i) as Node3D).rotation.z -= dt * (9.0 + 7.0 * on)
 		&"thermal", &"vent":
+			if not node.has_meta("laid"):
+				node.set_meta("laid", true)
+				node.position.y = -(node.get_parent() as Node3D).position.y      # the shader adds the hill, the flames need it from us
+				for i in 6:
+					var f := node.get_node("Flame%d" % i) as Node3D
+					f.position.y = 2.7 + ground(f.global_position.x) / node.scale.y
 			for i in 6:
 				var f := node.get_node("Flame%d" % i) as Node3D
 				var k := 0.75 + 0.30 * sin(t * (7.0 + i * 0.9) + i * 2.3) + 0.15 * sin(t * 17.0 + i)
 				f.scale = Vector3(1.0 + 0.18 * sin(t * 9.0 + i), maxf(k * lerpf(0.35, 1.25, on), 0.05), 1.0)
 				f.rotation.z = 0.12 * sin(t * 5.0 + i * 1.7)
 		&"devil":
+			# it stands on its tip, spins fast, and its axis goes round slowly the same way, nodding a little: what tops do
 			var top := node.get_node("Top") as Node3D
-			var lean := 0.13 + 0.05 * sin(t * 1.7)
-			top.transform.basis = (Basis(Vector3.UP, t * 1.9) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, -t * 1.9) * Basis(Vector3.UP, -t * 13.0)).scaled(Vector3.ONE * 1.35)
+			var col := node.get_parent() as Node3D
+			node.position.y = ground(col.position.x) - col.position.y
+			node.position.z = -0.42                         # between the letter and the rails there is room for five and a half metres
+			var lean := 0.10 + 0.025 * sin(t * 5.3)
+			top.transform.basis = (Basis(Vector3.UP, t * 1.7) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, t * 11.3)).scaled(Vector3.ONE * 0.86)
 		&"sink", &"rain":
 			var u := fposmod(t * 0.42, 1.0)
 			var k := smoothstep(0.0, 0.62, u) - smoothstep(0.66, 0.96, u)
 			(node.get_node("Bag") as Node3D).scale.y = lerpf(0.42, 1.16, k)
-			node.rotation.z = 0.02 * sin(t * 0.7)
+			node.rotation.z = 0.02 * sin(t * sqrt(Rig.G / 30.0))      # thirty metres of chain

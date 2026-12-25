@@ -103,7 +103,7 @@ func _init() -> void:
 				check(after > before + 7.0, "the fan blows", "%.1f to %.1f m/s" % [before, after])
 
 	print("\n[the Stagehand]")
-	for q: Array in [[0, {}, 1.0], [3, {"arm": 8, "steer": 4}, 1.0], [5, full(), 1.0], [2, {}, -1.0]]:
+	for q: Array in [[0, {}, 1.0], [3, {"arm": 8, "steer": 1}, 1.0], [5, full(), 1.0], [2, {}, -1.0]]:
 		var s := session(q[0], q[1], 600.0 if q[0] == 0 else 2000.0, 174.0, 30.0, 4.0 if float(q[2]) > 0.0 else 176.0)
 		var leap := 0.0
 		var turn := 0.0
@@ -135,7 +135,7 @@ func _init() -> void:
 		check(count(s, &"hand") == 1, "once per flight is enough")
 
 	print("\n[nobody lives up there]")
-	for lv: Dictionary in [full(), {"arm": 8, "crease": 6, "steer": 4, "band": 3, "rocket": 3, "wings": 3}]:
+	for lv: Dictionary in [full(), {"arm": 8, "crease": 6, "steer": 1, "band": 3, "rocket": 3, "wings": 3}]:
 		var s := session(5, lv, 3000.0, 172.0, 40.0, 8.0)
 		var up := 0.0
 		while s.phase != FlightSession.Phase.DONE and s.t < 899.0:

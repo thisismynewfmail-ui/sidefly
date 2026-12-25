@@ -13,7 +13,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "crisp3", "name": "Hat Trick", "text": "Three crisp throws in a row.", "coins": 250},
 	{"id": "loop", "name": "Loop the Loop", "text": "Fly a full loop.", "coins": 300},
 	{"id": "loop3", "name": "Barnstormer", "text": "Three loops in one flight.", "coins": 1500},
-	{"id": "stall", "name": "Falling Leaf", "text": "Stall, then recover and fly on.", "coins": 80},
+	{"id": "stall", "name": "Falling Leaf", "text": "Run out of breath in a climb, drop, and fly on.", "coins": 80},
 	{"id": "surf", "name": "Wind Rider", "text": "Surf a gust for four seconds.", "coins": 150},
 	{"id": "surf2", "name": "Wave After Wave", "text": "Catch a second gust without landing.", "coins": 400},
 	{"id": "skim", "name": "Street Sweeper", "text": "Skim the street for three seconds.", "coins": 200},

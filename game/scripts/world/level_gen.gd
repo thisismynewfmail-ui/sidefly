@@ -56,9 +56,10 @@ var _side := 0
 
 
 ## stars: attractions of the scenery, [{x}], that want room around them. Only the Snapper cares.
-func _init(world_index: int, stars: Array = []) -> void:
+## at_x: where the next throw begins. It only matters in the endless city, which has a harbour now and then.
+func _init(world_index: int, stars: Array = [], at_x := 0.0) -> void:
 	index = world_index
-	world = Worlds.get_def(world_index)
+	world = Worlds.at(world_index, at_x)
 	terrain = Terrain.new(world)
 	length = world.length
 	endless = world_index >= Worlds.count()

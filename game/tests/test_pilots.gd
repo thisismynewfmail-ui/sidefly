@@ -43,7 +43,7 @@ func _init() -> void:
 			var sum := 0.0
 			var n := 5
 			for i in n:
-				var lv := {"arm": w * 2, "crease": w * 2, "steer": mini(w + 1, 5), "wings": w, "foil": w}
+				var lv := {"arm": w * 2, "crease": w * 2, "steer": 1, "wings": w, "foil": w}
 				var st := PlaneStats.build(lv)
 				var g := LevelGen.new(w)
 				var x := 150.0 + i * 160.0

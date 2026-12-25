@@ -68,8 +68,10 @@ const LIST: Array[Dictionary] = [
 	},
 ]
 
-## Beyond the Map: endless, stitched from the other six.
+## Beyond the Map: endless, stitched from the other six, in this order, so many metres each.
 const ENDLESS := 6
+const BEYOND: Array[int] = [2, 4, 1, 5, 3, 0]
+const STRETCH := 3000.0
 
 
 static func count() -> int:
@@ -92,6 +94,22 @@ static func get_def(i: int) -> Dictionary:
 		w.line = "No map from here. Draw it."
 		return w
 	return LIST[i]
+
+
+## Which of the six a place belongs to.
+static func district(i: int, x := 0.0) -> int:
+	return i if i < LIST.size() else BEYOND[posmod(floori(x / STRETCH), BEYOND.size())]
+
+
+## What the world plays like at a place. Every stretch of the endless city has the hills of its own district, because the
+## houses were built for them, and where it is a harbour there is water in it.
+static func at(i: int, x := 0.0) -> Dictionary:
+	var w := get_def(i)
+	if i >= LIST.size():
+		var here: Dictionary = LIST[district(i, x)]
+		w.surface = here.surface
+		w.terrain = here.terrain
+	return w
 
 
 ## Postal class by throws used: at most this many for Express, at most this many for First Class.

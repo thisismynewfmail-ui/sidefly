@@ -24,7 +24,7 @@ var flock_owed := 0                      ## cranes still on their way to the cou
 
 var _coin_t := 0.0
 var _streak_t := 0.0
-var _stall := 0.0
+var _keys := 0.0                      ## W and S beside the letter, until both have been tried
 var _hint := 0.0
 var _hint_text := ""
 var _fly := 0.0                          ## 1 in the air
@@ -91,8 +91,6 @@ func on_event(e: Dictionary) -> void:
 		&"wave":
 			shout("Surf it!" if int(e.n) < 2 else "Wave %d!" % int(e.n), here + Vector2(0, 5), Color("7df0d8"), 64)
 		&"surf": pass
-		&"recover": shout("Saved it", here + Vector2(0, 4), Pal.PAPER, 46)
-		&"stall": _stall = 1.0
 		&"bounce": shout("Boing", here + Vector2(0, 4), Color("ffb0cc"), 54)
 		&"rescue": shout("Caught!", here + Vector2(0, 5), Color("7df0d8"), 60)
 		&"star": shout("%d / 5" % (int(e.n) + 1), Vector2(e.x, e.y + 2.5), Color("ffe79a"), 46)
@@ -136,8 +134,7 @@ func _process(dt: float) -> void:
 	_best_t = move_toward(_best_t, 0.0, dt * 0.5)
 	_bird_t = move_toward(_bird_t, 0.0, dt * 3.5)
 	_flock_in = move_toward(_flock_in, 1.0 if Game.d.flock_total > 0 or s.flock > 0 else 0.0, dt * 4.0)
-	if s.m.is_stalled() and play.mode == Play.Mode.FLIGHT: _stall = 1.0
-	_stall = move_toward(_stall, 0.0, dt * 2.2)
+	_teach(s, dt)
 	if play.mode == Play.Mode.FLIGHT:
 		_dist = s.distance()
 		if not _beaten and Game.d.best > 30.0 and _dist > Game.d.best:
@@ -232,7 +229,7 @@ func _draw() -> void:
 		var fs := 46
 		var tw := Ui.width(Ui.HAND, _hint_text, fs) + 90.0
 		var at := Vector2(w * 0.5, h - (74.0 if w > h else 52.0) + 150.0 * (1.0 - Ui.ease_out(_hint)))
-		var letter := play.on_screen(play.held)
+		var letter := play.on_screen(play._anchor)                    # where it was taken from: the strip does not run after the hand
 		if letter.y > h - 260.0:                                      # the hand that shows how starts here: leave it room
 			at.x = clampf(letter.x + 110.0 + tw * 0.5, w * 0.5, maxf(w * 0.5, w - tw * 0.5 - 24.0))
 		var r := Rect2(at.x - tw * 0.5, at.y - 36, tw, 72)
@@ -486,20 +483,43 @@ func _near_plane(s: FlightSession) -> void:
 	if play.mode != Play.Mode.FLIGHT:
 		return
 	var here := play.on_screen(Vector2(s.view_x(), s.view_y()))
-	if _stall > 0.05:
-		var c := here + Vector2(0, -96) + Vector2(sin(_t * 50.0), cos(_t * 43.0)) * 3.0 * _stall
-		var a := minf(_stall * 3.0, 1.0)
-		var r := Rect2(c - Vector2(72, 25), Vector2(144, 50))
-		Ui.nine(self, "tape", r.grow(4), Color(1.0, 0.36, 0.30, a), 1.0)
-		Ui.say(self, Ui.BOLD, "STALL", r.get_center(), 40, Color(1, 1, 1, a), 0.5)
-		if Game.d.throws_total < 25 and s.stats.steer > 0 and not play.touch:
-			Ui.key(self, "S", c + Vector2(-26, 62), 52.0, 0.5 + 0.5 * sign(sin(_t * 9.0)))
+	if _keys > 0.01:
+		var k := Ui.ease_io(_keys)
+		var up := Input.get_action_strength("nose_up")
+		var down := Input.get_action_strength("nose_down")
+		draw_set_transform(here, 0.0, Vector2.ONE * k)
+		if play.touch:
+			for i in 2:                                           # slide up, slide down
+				var y := (-78.0 if i == 0 else 78.0) + (-8.0 if i == 0 else 8.0) * absf(sin(_t * 3.4))
+				var d := -1.0 if i == 0 else 1.0
+				draw_colored_polygon(PackedVector2Array([Vector2(0, y + 26.0 * d), Vector2(-24, y - 8.0 * d), Vector2(24, y - 8.0 * d)]), Color(Pal.PAPER, 0.92))
+		else:
+			if not Game.d.seen.has("used_w"):
+				Ui.key(self, "W", Vector2(-27, -92), 54.0, up)
+				Ui.aside(self, Ui.TEXT, "nose up", Vector2(40, -92), 28, Pal.PAPER)
+			if not Game.d.seen.has("used_s"):
+				Ui.key(self, "S", Vector2(-27, 92), 54.0, down)
+				Ui.aside(self, Ui.TEXT, "nose down", Vector2(40, 92), 28, Pal.PAPER)
+		draw_set_transform(Vector2.ZERO)
 	if s.m.height > 34.0 and play.attic < 0.99:
 		var t := "%d m up" % roundi(s.m.height)
 		var k := 1.0 - smoothstep(0.7, 0.99, play.attic)
 		Ui.aside(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Pal.PAPER, 0.5, 0.9 * k)
 	if s.stats.compass:
 		_compass(s, here)
+
+
+## The two keys that matter stay beside the letter until they have been used for a moment, each of them.
+func _teach(s: FlightSession, dt: float) -> void:
+	var want: bool = play.mode == Play.Mode.FLIGHT and s.stats.steer and s.phase == FlightSession.Phase.AIR and not (Game.d.seen.has("used_w") and Game.d.seen.has("used_s"))
+	if want and absf(s.stick) > 0.5:
+		_used += dt
+		if _used > 0.35:
+			_used = 0.0
+			Game.first_time("used_w" if s.stick > 0.0 else "used_s")
+	_keys = move_toward(_keys, 1.0 if want else 0.0, dt * 5.0)
+
+var _used := 0.0
 
 
 ## Points at the nearest secret.

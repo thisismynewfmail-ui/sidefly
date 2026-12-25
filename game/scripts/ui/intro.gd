@@ -32,7 +32,6 @@ func open() -> void:
 	_said.clear()
 	_x = play._anchor.x
 	play.mode = Play.Mode.OFF
-	play.guide.hide_now()
 	play.plane.visible = false
 	play.plane.fold(0.0)
 	play.shadow.visible = false

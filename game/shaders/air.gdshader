@@ -73,10 +73,12 @@ void fragment() {
 			float len = mix(9.0, 16.0, h2);
 			float seg = y / len + h * 13.0;
 			float f = fract(seg);
-			float cut = smoothstep(0.0, 0.02, f) * smoothstep(0.62, 0.60, f);
-			float tip = mix(1.0, 0.0, smoothstep(0.44, 0.61, dir > 0.0 ? f : 0.61 - f));
+			// a strip is a leaf: it begins as a point and ends as a point, wherever the wind has torn it off
+			float u = clamp(f / 0.64, 0.0, 1.0);
+			float cut = smoothstep(0.645, 0.635, f);
+			float tip = pow(max(sin(PI * (dir > 0.0 ? pow(u, 0.72) : 1.0 - pow(1.0 - u, 0.72))), 0.0), 0.85);
 			vec3 c = mod(k + floor(seg), 3.0) < 1.0 ? mix(base, vec3(0.92, 0.98, 0.94), 0.72) : base * (0.85 + 0.35 * h);
-			float w = (kind == 4 ? 0.26 : 0.34) * (0.75 + 0.5 * h) * tip;
+			float w = (kind == 4 ? 0.28 : (kind == 2 ? 0.27 : 0.36)) * (0.75 + 0.5 * h) * tip;
 			vec4 q = strip(p, cx, w, y * 0.55 + h * 9.0, c * light, near);
 			q.a *= cut;
 			o.rgb = mix(o.rgb, q.rgb, q.a);

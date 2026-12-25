@@ -10,8 +10,8 @@ Read it first, together with `art/kit.py` (the modelling kit) and `art/parts.py`
 
 ## What it has to look like
 
-The client's reference pictures are the law: handmade LittleBigPlanet-like sets, dark and theatrical, one strong lamp
-from the upper left, real materials. Copy the *craft*, never the characters: everything here is our own.
+One look for the whole city: sets made by hand, dark and theatrical, one strong lamp
+from the upper left, real materials. It is a toy stage in its craft, and every character on it is our own.
 
 * **Real board.** Kraft is olive-ochre, not orange, not beige. Cut edges show double-wall corrugation: pale waves over
   near-black cells (`Piece.slab`, `ledge`, edges of `sheet`). Boards meet with dark gaps and thin bright bevels.

@@ -2,11 +2,10 @@ extends District
 ## World 2. Mixtape Mile: one enormous sound system and an evening that never ends. Violet dusk running into deep blue,
 ## a warm lamp, magenta and electric blue tubes, lime only where a needle dances. Everything that can move keeps time.
 
-const CARS := 5                          ## the engine and four cassettes
-const WHEEL_R := 0.52
 const CABINS := 8
 const ROPE := 72.0                       ## metres of tape between the two reels of the lift
 const REEL := 6.6
+const SPINNER := 2.35                    ## radius of the record a whirlwind dances on
 const BEAMS := [[-24.0, Color(1.0, 0.18, 0.60, 0.85), 0.62], [-9.0, Color(0.20, 0.55, 1.0, 0.70), 0.20], [9.0, Color(0.63, 0.30, 1.0, 0.70), -0.22], [24.0, Color(0.20, 0.55, 1.0, 0.85), -0.60]]   ## x, light, lean
 
 ## Light with nothing to land on: searchlights, the rays of a mirror ball, and its flecks wandering over the pavement.
@@ -99,11 +98,12 @@ static func look() -> Dictionary:
 			# nothing is built here: the ends of the long lifts and a dust devil, because the Snapper keeps clear of every mark
 			{"kind": "taken", "x": 1182.0}, {"kind": "taken", "x": 1254.0}, {"kind": "taken", "x": 2590.0}, {"kind": "taken", "x": 2662.0}, {"kind": "taken", "x": 2702.0},
 		],
+		"road": [
+			{"z": -7.9, "dir": 1, "speed": [11.0, 14.0], "n": 5, "mix": {"coupe": 2, "van": 1, "scoot": 1, "deck": 1}},
+			{"z": -12.7, "dir": -1, "speed": [9.0, 12.0], "n": 4, "mix": {"taxi": 2, "bus": 1, "limo": 1}},
+			{"z": -14.0, "dir": 1, "air": true, "y": 18.0, "spread": 24.0, "speed": [1.5, 4.0], "n": 2, "mix": {"ball": 1}},
+		],
 		"traffic": [
-			# one speed for each lane, and a z whose dice spread them out: nobody drives through anybody
-			{"prop": "mx_car", "z": -8.5, "n": 5, "speed": [12.5, 12.5], "road": true},
-			{"prop": "mx_van", "z": -12.99, "n": 3, "speed": [8.5, 8.5], "road": true},
-			{"prop": "mx_ball", "z": -14.0, "y": 17.0, "spread": 26.0, "n": 3, "speed": [1.5, 4.5], "bob": 0.9},
 		],
 		"zones": [
 			{"at": 0.0, "top": Color("#1a0f52"), "mid": Color("#5a34b4"), "low": Color("#ff7fa8"), "cloud": Color(0.62, 0.30, 0.62, 0.60), "stars": 0.45,
@@ -213,11 +213,15 @@ func hop(shift := 0.0) -> float:
 
 # --- headphones, left standing after the loudest night of the year ---------------------------------------------------------------
 
+## They stand on the pavement and nowhere else: behind them the road is open.
 func make_arch(a: Landmarks.Actor) -> Node3D:
-	var n := bent("my_arch")
-	if n == null:
+	var arch := bent("my_arch")
+	if arch == null:
 		return null
-	n.position = Vector3(a.x, -0.05, -6.0)
+	var n := Node3D.new()
+	n.position = Vector3(a.x, -0.05, -3.0)
+	arch.scale.z = 0.43
+	n.add_child(arch)
 	var y := ground(a.x) + 29.4
 	var ball := hang(n, "my_globe", "Ball", Vector3(0, y, 0))
 	if ball:
@@ -225,9 +229,9 @@ func make_arch(a: Landmarks.Actor) -> Node3D:
 		rays.name = "Rays"
 		rays.position = Vector3(0, y, -0.6)
 		n.add_child(rays)
-		var flecks := light(2, Vector2(34, 30), Color(1.0, 0.50, 0.85, 0.55))
+		var flecks := light(2, Vector2(34, 22), Color(1.0, 0.50, 0.85, 0.55))
 		flecks.name = "Flecks"
-		flecks.position = Vector3(0, 0.16, 0)
+		flecks.position = Vector3(0, 0.16, -3.0)
 		n.add_child(flecks)
 	return n
 
@@ -243,31 +247,53 @@ func play_arch(a: Landmarks.Actor, _dt: float) -> void:
 
 # --- the 4:15 --------------------------------------------------------------------------------------------------------------------
 
+## The track lies a step behind the way the letter takes, so the train never hides it. From the front: the letter, the train, the
+## station, the road.
+const TRACK := -0.95
+const DIVE := 9.0                        ## how tight the rails bend down into the street
+
+
 func make_train(a: Landmarks.Actor) -> Node3D:
-	if not kit.has("my_engine"):
+	var fleet := Fleet.new()
+	if not kit.has("my_platform") or not fleet.load_set("mixtape"):
+		fleet.free()
 		return null
-	a.reach = float(a.data.run) * 1.6 + 170.0     # it is still the same train at the end of its ride
 	var n := Node3D.new()
 	var station := bent("my_platform")
-	station.position = Vector3(a.x - 1.0, -0.05, -3.5)
+	station.position = Vector3(a.x - 1.0, -0.05, -3.62)
 	n.add_child(station)
 	var slot := bent("my_slot")
 	slot.name = "Slot"
 	slot.visible = false
 	n.add_child(slot)
-	for i in CARS:
-		hang(n, "my_engine" if i == 0 else "my_wagon", "Car%d" % i)
-		hang(n, "my_legs", "Legs%d" % i)
-		for k in 2:
-			var w := hang(n, "my_reel", "Wheel%d%d" % [i, k])
-			w.scale = Vector3.ONE * WHEEL_R
-	n.set_meta("lift", 0.0)
+	var t := gen.terrain
+	var rails := MultiMeshInstance3D.new()
+	rails.name = "Rails"
+	rails.multimesh = MultiMesh.new()
+	rails.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	rails.multimesh.use_custom_data = true
+	rails.multimesh.mesh = fleet.kit.meshes["mv_rail"]
+	rails.multimesh.custom_aabb = AABB(Vector3(-1e5, -1e3, -1e3), Vector3(2e5, 2e3, 2e3))
+	rails.material_override = fleet.kit.own({"bend": 1.0, "road": Vector4(t.a1, t.k1, t.a2, t.k2), "road2": Vector4(t.p1, t.p2, t.length, 0.0)})[0]
+	rails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(rails)
+	fleet.name = "Fleet"
+	fleet.on_ground(t)
+	n.add_child(fleet)
+	var rigs: Array[Rig] = []
+	for id: String in ["loco", "wag_a", "wag_b", "wag_a", "wag_tail"]:
+		var g := fleet.make(id, 0.13 + 0.17 * rigs.size())
+		g.z = TRACK
+		rigs.append(g)
+	n.set_meta("rigs", rigs)
 	n.set_meta("react", func(e: Dictionary, act: Landmarks.Actor) -> void:
 		if e.kind == &"train_go" and absf(float(e.x) - act.x) < 1.0:
 			Audio.sfx("train", 0.35, 0.97)                     # doors closing
 		elif e.kind == &"train" and lm.session and is_same(lm.session.riding.get("s"), lm.now(act)):
 			_toot[act.x] = Stage.now
 			Audio.sfx("train")
+			for g: Rig in rigs:                                    # somebody has landed: one of them feels it, the others hear about it
+				g.shove(-1.1 if absf(g.x - float(e.x)) < 2.3 else 0.35, 0.10 * signf(float(e.x) - g.x))
 			fx.confetti(Vector3(e.x, float(e.y) + 1.0, 0.3), 26, 12.0, [Color("ff2f9c"), Color("2f8fff"), Color("f3e6c4"), Color("a04dff")]))
 	return n
 
@@ -275,77 +301,87 @@ func make_train(a: Landmarks.Actor) -> Node3D:
 func play_train(a: Landmarks.Actor, dt: float) -> void:
 	var n := a.node
 	var s := lm.now(a)
-	var clock: float = lm.session.clock if lm.session else Stage.now
-	var run: float = float(s.run) * (lm.session.stats.train_life if lm.session and lm.session.stats else 1.0)
-	var go: float = FlightSession.train_run(clock - float(s.t0)) if s.has("t0") else 0.0
-	var front := a.x + go + 9.0
-	var hole := a.x + run + 9.5                    # the street opens here
+	var life: float = lm.session.stats.train_life if lm.session and lm.session.stats else 1.0
+	var go: float = s.get("go", 0.0)
+	var v: float = s.get("v", 0.0)
+	var front := a.x + FlightSession.TRAIN_STOP + go
+	var edge := a.x + FlightSession.TRAIN_STOP + 0.5 + float(s.run) * life        # here the street opens
+	_lay_rails(n.get_node("Rails") as MultiMeshInstance3D, a.x - 26.0, edge)
 	# the lid of the slot
-	var open := clampf((go - run + 60.0) / 22.0, 0.0, 1.0) * (1.0 - clampf((go - run - 30.0) / 7.0, 0.0, 1.0))
+	var left := edge - front
+	var open := smoothstep(70.0, 48.0, left) * (1.0 - smoothstep(-34.0, -41.0, left))
 	var slot := n.get_node("Slot") as Node3D
 	slot.visible = open > 0.004
 	if slot.visible:
 		var e := open - 1.0
-		slot.position = Vector3(hole, 0.0, 0.0)
+		slot.position = Vector3(edge, 0.0, -1.9)
 		slot.scale = Vector3(1.0, maxf(1.0 + 2.6 * e * e * e + 1.6 * e * e, 0.01), 1.0)
-	# somebody up there? then every car levels its floor with the roof under the letter
-	var want := 0.0
-	var roof := 0.0
-	if lm.session and is_same(lm.session.riding.get("s"), s):
-		roof = lm.session.m.y - lm.session.m.height
-		want = smoothstep(16.0, 6.0, lm.session.m.height)
-	var up: float = n.get_meta("lift")
-	up = want if want == 1.0 and up > 0.9 else move_toward(up, want, dt * 5.0)
-	n.set_meta("lift", up)
-	if want > 0.0:
-		n.set_meta("roof", roof)
-	elif n.has_meta("roof"):
-		roof = n.get_meta("roof")
-	var since: float = Stage.now - float(_toot.get(a.x, -99.0))
-	var shake := 0.03 * sin(Stage.now * 31.0) * (0.5 if go > 0.0 else 1.0)
-	for i in CARS:
-		var off: float = 3.0 if i == 0 else 7.7 + 4.1 * (i - 1)
-		var at := _rail(front - off, hole + 1.0)
-		var lift: float = up * clampf(roof - 3.4 - ground(at.x), -2.4, 3.6) if front - off < hole else 0.0
-		var u := since - i * 0.09
-		if u > 0.0 and u < 1.5:                    # a small jump runs through the train; the car under the letter only ducks
-			var away := smoothstep(3.0, 7.0, absf(at.x - stage.plane_at.x))
-			lift += lerpf(-0.28, 0.60, away) * absf(sin(u * 7.0)) * exp(-u * 3.2)
-		var car := n.get_node("Car%d" % i) as Node3D
-		car.position = Vector3(at.x, at.y + lift + (shake if i == 0 else 0.0) + 0.06 * kick() * (1.0 - up), 0.0)
-		car.rotation.z = at.z * (1.0 - up)
-		car.visible = at.y > ground(at.x) - 9.0
-		var legs := n.get_node("Legs%d" % i) as Node3D
-		legs.position = car.position - Vector3(0.3 if i == 0 else 0.0, 0.0, 0.0)       # one over each wheel
-		legs.scale.x = 1.13 if i == 0 else 1.0
-		legs.visible = car.visible and lift > 0.25
-		var rail := Transform3D(Basis(Vector3.BACK, at.z), Vector3(at.x, at.y, 0.0))
+	var road := func(x: float) -> float:
+		if x <= edge:
+			return ground(x)
+		var d := x - edge
+		if d < DIVE * 0.8:
+			return ground(edge) - (DIVE - sqrt(DIVE * DIVE - d * d))
+		return ground(edge) - DIVE * 0.4 - (d - DIVE * 0.8) * 1.333
+	var fleet := n.get_node("Fleet") as Fleet
+	var rigs: Array[Rig] = n.get_meta("rigs")
+	var near := Vector2(stage.plane_at.x - front + 12.0, stage.plane_at.y - 3.0).length()
+	fleet.begin()
+	for i in rigs.size():
+		var g := rigs[i]
+		var along := front - float(FlightSession.TRAIN_CARS[i][0])
+		var x := along
+		var slow := 1.0
+		if along > edge:                                 # over the edge and down: the same way, but not all of it forwards any more
+			var th := minf((along - edge) / DIVE, 0.927)
+			x = edge + DIVE * sin(th) + maxf(along - edge - DIVE * 0.927, 0.0) * 0.6
+			slow = cos(th)
+		if along > edge + 22.0:
+			continue
+		if not n.has_meta("there") or absf(x - g.x) > 6.0:
+			g.settle(x, road)
+		g.beat = stage.beat if not quiet() else Vector4(kick(), 0, 0, 0)
+		g.near = clampf(1.0 - near / 40.0, 0.0, 1.0)
+		g.brake = move_toward(g.brake, 1.0 if v < 0.3 else 0.0, dt * 5.0)
+		g.ride(dt, x, v * slow, float(s.get("a", 0.0)), road)
+		if i == 0 and v < 0.5:                             # under steam, waiting
+			g.shove(0.045 * sin(Stage.now * 21.0), 0.0)
+		fleet.show_rig(g, along > edge - 1.0)                 # what is on its way down leaves no shadow up here
+	fleet.flush()
+	n.set_meta("there", true)
+	# the engine breathes: two puffs for every turn of its driving wheels, deeper uphill
+	var loco := rigs[0]
+	var funnel := loco.pose() * (loco.def.puff as Vector3)
+	var beats := int(loco.turn / (PI * 0.8))
+	if go > 0.0 and left > 0.0 and beats != int(n.get_meta("beats", -1)):
+		n.set_meta("beats", beats)
+		var work := clampf(0.45 + 0.25 * float(s.get("a", 0.0)) + 2.2 * gen.terrain.slope(front - 10.0), 0.25, 1.3)
 		for k in 2:
-			var wheel := n.get_node("Wheel%d%d" % [i, k]) as Node3D
-			var dx: float = (-1.6 if k == 0 else 1.0) if i == 0 else (-1.15 if k == 0 else 1.15)
-			wheel.position = rail * Vector3(dx, WHEEL_R, 1.34)
-			wheel.rotation.z = -(front - off + dx) / WHEEL_R
-			wheel.visible = car.visible
+			fx.put(Fx.PUFF, funnel + Vector3(0, 0.1, 0), Vector3(v * 0.30 + fx.r(-0.5, 0.5), 4.2 * work + k, 0.0), fx.r(0.42, 0.72) * (0.7 + work), 1.5, Color("e9c8e6"), 0.0, -1.0, 1.5)
+		if lm.session and near < 60.0:
+			Audio.sfx("puff", 0.20 * work * (1.0 - near / 60.0), 0.72 + 0.1 * (beats % 2), 0.03)
+	elif go <= 0.0 and fposmod(Stage.now, 0.7) < dt:
+		fx.put(Fx.PUFF, funnel, Vector3(0.3, 1.5, 0.0), fx.r(0.30, 0.45), 1.8, Color("e9c8e6"), 0.0, -0.8, 1.2)
 	# whistle: lights first, then paper
+	var since: float = Stage.now - float(_toot.get(a.x, -99.0))
 	if since >= 0.0 and since < 1.0:
-		var nose := (n.get_node("Car0") as Node3D).position + Vector3(2.9, 3.0, 1.2)
+		var nose := funnel + Vector3(0.4, -0.6, 1.4)
 		if floori(since / 0.14) != floori((since - dt) / 0.14):
 			fx.put(Fx.RING, nose, Vector3(9.0, 3.0, 0.0), 1.6, 0.5, Color("ffcf6a"), 1.0)
 			for k in 3:
 				fx.put(Fx.STAR, nose, Vector3(fx.r(8.0, 20.0), fx.r(2.0, 11.0), 0.0), fx.r(0.25, 0.5), 0.9, [Color("ff2f9c"), Color("2f8fff"), Color("ffcf6a")][k], 1.0, 3.0, 1.6, fx.r(-5, 5))
-	elif s.has("t0") and go < run and floori(clock * 3.0) != floori((clock - dt) * 3.0):
-		fx.put(Fx.PUFF, (n.get_node("Car0") as Node3D).position + Vector3(-1.9, 3.6, -0.6), Vector3(5.0, 3.0, 0.0), fx.r(0.5, 0.9), 1.3, Color("e9c8e6"), 0.0, -1.0, 1.6)
 
 
-## Point of the rails under x: position and slope. Past the edge they bend down into the street.
-func _rail(x: float, edge: float) -> Vector3:
-	var d := x - edge
-	if d <= 0.0:
-		return Vector3(x, ground(x), atan(gen.terrain.slope(x)))
-	const R := 7.0
-	var th := minf(d / R, 1.1)
-	var rest := d - R * th
-	return Vector3(edge + R * sin(th) + rest * cos(th), ground(edge) - R * (1.0 - cos(th)) - rest * sin(th), atan(gen.terrain.slope(edge)) - th)
+## 24 m of track after another, the last one ends where the street opens.
+func _lay_rails(n: MultiMeshInstance3D, from: float, to: float) -> void:
+	var count := ceili((to - from) / 24.0)
+	if n.multimesh.instance_count == count and is_equal_approx(float(n.get_meta("to", 0.0)), to):
+		return
+	n.set_meta("to", to)
+	n.multimesh.instance_count = count
+	for i in count:
+		n.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(to - 12.0 - 24.0 * i, 0.0, TRACK)))
+		n.multimesh.set_instance_custom_data(i, Color(0.37 * i, 0.0, 0.0, 0.0))
 
 
 # --- the DJ ----------------------------------------------------------------------------------------------------------------------
@@ -552,6 +588,8 @@ func air_source(kind: StringName, half: float) -> Node3D:
 				return null
 			for i in 2:
 				hang(n, "my_cone", "Cone%d" % i, Vector3(-5.4 if i == 0 else 5.4, 4.12, -0.15))
+			n.scale.z = 0.51                       # between the kerb and the letter there are four metres
+			n.position.z = 1.67
 			return n
 		&"devil":
 			if not kit.has("my_disc"):
@@ -561,14 +599,15 @@ func air_source(kind: StringName, half: float) -> Node3D:
 			tip.name = "Tip"
 			n.add_child(tip)
 			var d := hang(tip, "my_disc", "Disc")
-			d.scale = Vector3.ONE * (half + 0.4) / 7.0
+			d.scale = Vector3.ONE * SPINNER / 7.0
+			n.position.z = 0.9
 			return n
 		&"sink":
 			return box("my_horn")
 	return null
 
 
-func play_air_source(kind: StringName, node: Node3D, on: float, _dt: float) -> void:
+func play_air_source(kind: StringName, node: Node3D, on: float, dt: float) -> void:
 	var t := Stage.now
 	match kind:
 		&"thermal", &"vent":
@@ -583,9 +622,20 @@ func play_air_source(kind: StringName, node: Node3D, on: float, _dt: float) -> v
 				c.scale = Vector3.ONE * 0.53
 		&"devil":                                  # a record that has lost its player, still spinning
 			var tip := node.get_node("Tip") as Node3D
-			tip.rotation = Vector3(-1.18 + 0.10 * sin(t * 5.3), 0.0, 0.10 * cos(t * 5.3))
-			tip.position.y = 1.5 + 0.15 * sin(t * 10.6) + ground(node.global_position.x) - node.global_position.y
+			# it spins the way a coin spins before it lies down: flat over the pavement, leaning now this way, now that way.
+			# It follows the hill, and its lowest edge never touches the ground
+			var x := node.global_position.x
+			var hill := atan(gen.terrain.slope(x))
+			var lean := 0.34 + 0.10 * sin(t * 5.3)
+			var side := 0.10 * cos(t * 5.3)
+			tip.basis = Basis(Vector3.BACK, hill + side) * Basis(Vector3.RIGHT, -PI * 0.5 + lean)
+			tip.position.y = ground(x) - node.global_position.y + SPINNER * sin(lean + 0.03) / cos(hill) + 0.32
 			(tip.get_node("Disc") as Node3D).rotation.z = -t * 9.0
+			if fx.r(0, 1) < dt * 14.0:
+				var a := fx.r(0.0, TAU)
+				var rim := Vector3(x + cos(a) * SPINNER, 0.0, node.global_position.z + sin(a) * SPINNER)
+				rim.y = ground(rim.x) + 0.25
+				fx.put(Fx.SCRAP if fx.r(0, 1) < 0.5 else Fx.PUFF, rim, Vector3(-sin(a) * 6.0, fx.r(1.0, 4.5), cos(a) * 2.0), fx.r(0.16, 0.34), fx.r(0.6, 1.1), Color("cdb6dc"), 0.0, 1.5, 1.2, fx.r(-6, 6), 0.0, 0.5)
 		&"sink":
 			node.rotation.z = 0.05 * sin(t * 0.9)
 			node.scale = Vector3(1.0 - 0.03 * kick(), 1.0 + 0.03 * kick(), 1.0)

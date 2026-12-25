@@ -109,7 +109,8 @@ func fold(p: float) -> void:
 
 
 ## Called every frame while flying. mirror: thrown to the left.
-func fly(theta: float, elevator: float, pinch: float, flare: float, load_g: float, dt: float, mirror := false) -> void:
+## shiver: how close the wing is to letting go; the paper starts to tremble before it falls.
+func fly(theta: float, elevator: float, pinch: float, flare: float, load_g: float, dt: float, mirror := false, shiver := 0.0) -> void:
 	var k := 1.0 - exp(-dt * 16.0)
 	_rate = lerpf(_rate, wrapf(theta - _last_theta, -PI, PI) / maxf(dt, 0.001), k)
 	_last_theta = theta
@@ -123,7 +124,25 @@ func fly(theta: float, elevator: float, pinch: float, flare: float, load_g: floa
 	mat.set_shader_parameter("flap_brake", flare * 0.8)
 	mat.set_shader_parameter("wing", lerpf(0.10 + _bend * 0.05, 1.05, _pinch * 0.8))
 	mat.set_shader_parameter("bend", _bend * 0.55)
-	mat.set_shader_parameter("flutter", clampf(absf(_rate) * 0.1 + flare * 0.8 + maxf(load_g - 1.4, 0.0) * 0.4, 0.0, 1.5))
+	mat.set_shader_parameter("flutter", clampf(absf(_rate) * 0.1 + flare * 0.8 + maxf(load_g - 1.4, 0.0) * 0.4 + shiver * 1.3, 0.0, 1.9))
+
+
+## Between two fingers: the keel is pinched, so the wings stand up; they bend and shiver with every move of the hand.
+func in_hand(theta: float, v: Vector2, acc: Vector2, held: float, dt: float) -> void:
+	var k := 1.0 - exp(-dt * 18.0)
+	_rate = 0.0
+	_last_theta = theta
+	body.rotation.z = theta
+	_elevon = lerpf(_elevon, 0.0, k)
+	_pinch = lerpf(_pinch, held, 1.0 - exp(-dt * 12.0))
+	_bend = lerpf(_bend, clampf(0.25 + acc.y * 0.0035 - v.y * 0.03, -1.4, 2.2) * held, k)
+	_roll = lerpf(_roll, ROLL + clampf(v.y * 0.012, -0.25, 0.25), k)
+	inner.rotation = Vector3(_roll, YAW, 0)
+	mat.set_shader_parameter("elevon", _elevon * 0.55)
+	mat.set_shader_parameter("flap_brake", 0.0)
+	mat.set_shader_parameter("wing", lerpf(0.14, 0.80, _pinch) + _bend * 0.05)
+	mat.set_shader_parameter("bend", 0.15 * (1.0 - _pinch) + _bend * 0.55)
+	mat.set_shader_parameter("flutter", clampf(v.length() * 0.022, 0.0, 1.4) * held)
 
 
 func still(theta: float, mirror := false) -> void:
