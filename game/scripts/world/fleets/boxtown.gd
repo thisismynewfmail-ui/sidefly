@@ -18,8 +18,6 @@ const RIGS := {
 		"axles": [[-2.55, 0.92], [2.55, 0.92]],
 		"wheels": ["bf_w_tape", "bf_w_tape"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.845, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.845, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_postie", "at": Vector3(2.3, 2.34, -0.98), "how": "bob", "hz": 1.45, "damp": 0.15, "far": 0.16, "lean": 1.5, "nod": 0.05},
 			{"piece": "bf_box_b", "at": Vector3(-2.4, 5.28, -0.42), "how": "bob", "hz": 1.35, "damp": 0.12, "far": 0.16, "lean": 0.5},
 			{"piece": "bf_box_c", "at": Vector3(-2.34, 6.1, -0.55), "how": "bob", "hz": 1.1, "damp": 0.11, "far": 0.3, "lean": 0.6},
@@ -43,8 +41,6 @@ const RIGS := {
 		"axles": [[-1, 0.7], [1, 0.7]],
 		"wheels": ["bf_w_button", "bf_w_button"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.625, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.625, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_match", "at": Vector3(-1.22, 2.05, -0.62), "how": "whip", "hz": 0.98, "damp": 0.045, "len": 1.7, "wind": 0.002},
 			{"piece": "bf_match", "at": Vector3(-0.74, 2.2, -1.35), "how": "whip", "hz": 1.14, "damp": 0.045, "len": 1.7, "wind": 0.002},
 			{"piece": "bf_match", "at": Vector3(-0.26, 2.12, -0.55), "how": "whip", "hz": 0.9, "damp": 0.045, "len": 1.7, "wind": 0.002},
@@ -71,8 +67,6 @@ const RIGS := {
 		"axles": [[-2.5, 0.92], [2.5, 0.74]],
 		"wheels": ["bf_w_tape", "bf_w_cap"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.845, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.665, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_roll", "at": Vector3(-1.28, 2.24, -0.52), "how": "spin", "gear": 0.112},
 			{"piece": "bf_loose", "at": Vector3(-2.3, 3.02, -0.18), "how": "whip", "hz": 1.3, "damp": 0.26, "len": 1.9, "dir": 228, "wind": 0.29},
 			{"piece": "bf_quiff", "at": Vector3(0.54, 1.56, -1.05), "how": "bob", "hz": 1.55, "damp": 0.15, "far": 0.16, "lean": 1.7, "nod": 0.08},
@@ -97,8 +91,6 @@ const RIGS := {
 		"axles": [[-2.65, 0.84], [2.65, 0.84]],
 		"wheels": ["bf_w_pan", "bf_w_pan"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.765, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.765, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_egg_b", "at": Vector3(-2.85, 1.98, -1.95), "how": "bob", "hz": 1.12, "damp": 0.09, "far": 0.17, "lean": 1.9},
 			{"piece": "bf_egg_a", "at": Vector3(-1.51, 1.98, -1.95), "how": "bob", "hz": 1.26, "damp": 0.09, "far": 0.17, "lean": 1.9},
 			{"piece": "bf_egg_a", "at": Vector3(-0.17, 1.98, -1.95), "how": "bob", "hz": 1.18, "damp": 0.09, "far": 0.17, "lean": 1.9},
@@ -131,8 +123,6 @@ const RIGS := {
 		"axles": [[-1.62, 0.7], [1.62, 0.7]],
 		"wheels": ["bf_w_button", "bf_w_button"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.625, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.625, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_ace", "at": Vector3(-0.36, 1.74, -0.86), "how": "bob", "hz": 1.6, "damp": 0.14, "far": 0.17, "lean": 2, "nod": 0.07},
 			{"piece": "bf_scarf", "at": Vector3(-0.74, 1.88, -0.42), "how": "whip", "hz": 1.35, "damp": 0.26, "len": 1, "dir": 238, "wind": 0.22},
 			{"piece": "bf_scarf", "at": Vector3(-0.72, 1.92, -0.62), "how": "whip", "hz": 1.6, "damp": 0.24, "len": 0.8, "dir": 238, "wind": 0.17},
@@ -159,8 +149,6 @@ const RIGS := {
 		"axles": [[-2.75, 0.88], [2.75, 0.88]],
 		"wheels": ["bf_w_board", "bf_w_board"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.805, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.805, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_peg", "at": Vector3(-2.62, 1.94, -0.98), "how": "bob", "hz": 1.4, "damp": 0.15, "far": 0.16, "lean": 1.4, "nod": 0.05},
 			{"piece": "bf_chair", "at": Vector3(1.44, 3.78, -0.3), "how": "bob", "hz": 1.15, "damp": 0.12, "far": 0.26, "lean": 0.4},
 			{"piece": "bf_lamp", "at": Vector3(3.52, 2.24, -0.62), "how": "whip", "hz": 0.64, "damp": 0.08, "len": 2.6, "wind": 0.004},
@@ -188,8 +176,6 @@ const RIGS := {
 		"axles": [[-2.3, 0.88], [2.3, 0.88]],
 		"wheels": ["bf_w_board", "bf_w_board"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.805, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.805, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_bag", "at": Vector3(-2.26, 1.92, -1), "how": "bob", "hz": 1.45, "damp": 0.15, "far": 0.16, "lean": 1.4, "nod": 0.05},
 			{"piece": "bf_load", "at": Vector3(2.88, 6.7, -0.62), "how": "hang", "len": 1.9, "damp": 1.7, "wind": 0.06},
 			{"piece": "bf_cones", "at": Vector3(1.6, 2.24, -1.5), "how": "bob", "hz": 1.25, "damp": 0.12, "far": 0.12, "lean": 1.8},
@@ -216,8 +202,6 @@ const RIGS := {
 		"axles": [[-2.15, 0.74], [2.15, 0.74]],
 		"wheels": ["bf_w_cap", "bf_w_cap"],
 		"parts": [
-			{"piece": "bf_shade", "at": Vector3(0, -0.665, -1.15), "how": "rod", "rr": 0, "axle": 0},
-			{"piece": "bf_shade", "at": Vector3(0, -0.665, -1.15), "how": "rod", "rr": 0, "axle": 1},
 			{"piece": "bf_stamp", "at": Vector3(-0.2, 1.9, -1), "how": "bob", "hz": 1.5, "damp": 0.15, "far": 0.14, "lean": 1.5, "nod": 0.05},
 			{"piece": "bf_scanner", "at": Vector3(-0.26, 3.3, -0.8), "how": "wag", "amp": 0.12, "hz": 0.32, "mid": 0.27},
 			{"piece": "bf_pink", "at": Vector3(0.46, 3.65, -0.75), "how": "beacon", "hz": 1.7},

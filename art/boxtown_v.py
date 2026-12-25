@@ -235,35 +235,6 @@ def grow(p, k):
     return p
 
 
-# --- what lies under everybody -----------------------------------------------------------------------------------------------------
-def bf_shade():
-    """The shadow an axle takes along. It lies on the road, not on the springs: how="rod" with rr=0, joint in the hub.
-
-    Dark ink, as thin as the light allows: the print takes its cover from between two pixels of a black label, where it fades."""
-    p = Piece(400)
-    u0, v0, u1, v1, asp = DECALS["chip"]
-    n = 22
-    # from the middle outwards: how far, how dark
-    rings = [(0.0, 0.965), (0.40, 0.95), (0.62, 0.84), (0.82, 0.52), (1.0, 0.02)]
-    a, b = 1.52, 1.86
-    y0 = v0 * 2048.0                                                       # the lower rim of the label, in pixels from below
-    rows = []
-    for q, d in rings:
-        rows.append(([p.bm.verts.new((math.cos(math.tau * i / n) * a * q, math.sin(math.tau * i / n) * b * q, 0)) for i in range(n)] if q else [p.bm.verts.new((0, 0, 0))], d))
-    before = set(), set()
-    for (ra, da), (rb, db) in zip(rows, rows[1:]):
-        for i in range(n):
-            k = (i + 1) % n
-            vs, ds = ((ra[0], rb[i], rb[k]), (da, db, db)) if len(ra) == 1 else ((ra[i], rb[i], rb[k], ra[k]), (da, db, db, da))
-            f = p.bm.faces.new(vs)
-            p._paint((f,), "#17131f", PRINT)
-            for l, d in zip(f.loops, ds):
-                l[p.uv].uv = ((u0 + u1) / 2 + 0.002 * l.vert.co.x, (y0 - 0.5 + d) / 2048.0)
-    p._end(before)
-    p.box(0.02, 0.02, 0.01, "#17131f", mat=PLASTIC).move(0, 0, -0.08)
-    return p
-
-
 # --- wheels ------------------------------------------------------------------------------------------------------------------------
 def bf_w_tape():
     """A tyre on a roll of parcel tape. r = 0.92, 0.64 wide."""
@@ -936,7 +907,7 @@ def bf_post():
     inside(p, offset(w1, 0.10), "#241c38", 1.7)
     p.sheet(offset(w1, -0.14), "#4d6fc0", t=0, mat=PAPER).move(0.10, 1.65, 0.04)
     p.box(0.42, 0.7, 0.9, shade(RED, 0.6), mat=KNIT).move(1.72, 1.1, 2.1)
-    helm(p, 2.94, 2.50, 1, 0.70, MARINE)
+    helm(p, 3.00, 2.36, 1, 0.70, MARINE)
     groove(p, [(1.50, 1.30), (1.50, 3.52), (2.86, 3.50), (3.40, 2.26), (3.62, 2.04)], 0.035, 0.045)
     p.box(0.30, 0.10, 0.09, CHROME, mat=TIN, bottom=True).move(1.80, 0.0, 2.18)
     p.decal([(1.42, 1.92), (1.52, 1.92), (1.52, 2.10), (1.42, 2.10)], CHROME, TIN, y=0.03)
@@ -1040,7 +1011,7 @@ def bf_tape():
     # cockpit
     p.sheet([(0.06, 1.34), (1.10, 1.34), (1.14, 1.92), (-0.04, 1.80)], "#1b1630", t=0, mat=PAPER).move(0, 1.72, 0)
     p.box(0.26, 1.1, 0.66, RED, mat=PLASTIC).move(0.14, 1.35, 1.34)
-    helm(p, 1.14, 2.02, 1, 0.92, "#ff86ac")
+    helm(p, 1.17, 1.84, 1, 0.92, "#ff86ac", 0.32)
     p.wire(bent([(1.34, 0.58, 2.00), (1.14, 0.58, 2.58), (1.14, 2.00, 2.58), (1.34, 2.00, 2.00)], 0.12), 0.05, CHROME, TIN, k=6)
     p.poly([(1.32, 0.59, 2.04), (1.14, 0.59, 2.54), (1.14, 1.98, 2.54), (1.32, 1.98, 2.04)], "#9fd8ff", GLASS)
     # the cutter, folded over the nose
@@ -1133,15 +1104,18 @@ def bf_soap():
     """A fruit crate with ambitions."""
     p = Piece(504)
     ax, r = 1.62, 0.70
-    c = "#ff9a30"
+    c = "#ff6416"
     floor_(p, -2.0, 2.0, 0.62, 0.20, 1.3, y=0.45)
     y, d = 0.32, 1.30
     low = [(-2.10, 0.80), (2.06, 0.80), (2.20, 1.15), (-2.34, 1.15)]
     mid = [(-2.36, 1.19), (2.20, 1.19), (2.18, 1.52), (-2.30, 1.52)]
     tail = [(-2.22, 1.56), (-0.92, 1.56), (-0.98, 2.00), (-1.36, 2.02), (-2.02, 1.80)]
     hood = [(0.42, 1.56), (2.14, 1.56), (2.04, 1.80), (0.50, 1.92)]
-    for i, o in enumerate((low, mid, tail, hood)):
-        p.sheet(o, shade(c, (0.96, 1.04, 1.0, 1.05)[i]), t=d, mat=WOOD, bevel=0.05, side_mat=WOOD).move(0, y, 0)
+    for i, o in enumerate((low, mid, tail, hood)):                             # painted by hand, twice, and still one sees the planks
+        p.sheet(o, shade(c, (0.90, 1.0, 0.97, 1.04)[i]), t=d, mat=PLASTIC, bevel=0.05, side_mat=PLASTIC).move(0, y, 0)
+    p.decal([(-2.31, 1.29), (2.19, 1.29), (2.185, 1.42), (-2.30, 1.42)], LETTER, PAPER, y=y - 0.012)
+    for x0, z0, w, h in ((-2.02, 0.88, 0.62, 0.05), (1.10, 1.03, 0.78, 0.04), (-1.72, 1.64, 0.50, 0.035), (0.72, 1.74, 0.66, 0.04), (-0.70, 0.99, 0.30, 0.04)):
+        p.decal(rect(w, h, x0 + w / 2, z0), "#c98a4a", WOOD, y=y - 0.008)        # where it has worn off
     p.box(4.0, d - 0.2, 0.7, "#2a1a18", mat=PAPER).move(-0.05, y + d / 2 + 0.05, 0.84)
     for x in (-0.86, 0.40):
         p.box(0.13, 0.10, 0.78, "#e9c07a", mat=WOOD).move(x, y - 0.03, 0.78)
@@ -1376,7 +1350,7 @@ def bf_cop():
     for w in (w1, w2):
         p.sheet(offset(w, -0.10), "#5a62b8", t=0, mat=PAPER).move(-0.04, 1.62, 0.02)
     p.box(0.40, 0.6, 0.7, "#8a7ae0", mat=KNIT).move(0.56, 1.0, 1.92)
-    helm(p, -0.72, 2.36, -1, 0.85, LETTER, 0.32)
+    helm(p, -0.80, 2.20, -1, 0.85, LETTER, 0.30)
     # on the roof: two lamps, the scanner's foot, a horn
     p.box(1.10, 1.0, 0.13, "#2a2636", mat=PLASTIC).move(0.76, 1.05, 3.23)
     for x, q in ((0.46, "#ff2464"), (1.08, "#2a6bff")):
@@ -1558,7 +1532,7 @@ def bf_step():
 
 NEON_POWER = 14.0
 PROPS = [
-    ("bf_shade", bf_shade, 0.4), ("bf_w_tape", bf_w_tape, 1.3), ("bf_w_cap", bf_w_cap, 1.3), ("bf_w_pan", bf_w_pan, 1.3), ("bf_w_button", bf_w_button, 1.3), ("bf_w_board", bf_w_board, 1.3),
+    ("bf_w_tape", bf_w_tape, 1.3), ("bf_w_cap", bf_w_cap, 1.3), ("bf_w_pan", bf_w_pan, 1.3), ("bf_w_button", bf_w_button, 1.3), ("bf_w_board", bf_w_board, 1.3),
     ("bf_postie", bf_postie, 1.4), ("bf_quiff", bf_quiff, 1.4), ("bf_hen", bf_hen, 1.4), ("bf_ace", bf_ace, 1.4), ("bf_peg", bf_peg, 1.3), ("bf_bag", bf_bag, 1.3), ("bf_stamp", bf_stamp, 1.3),
     ("bf_box_b", bf_box_b, 1.2), ("bf_box_c", bf_box_c, 1.2), ("bf_peep", bf_peep, 1.2), ("bf_tag", bf_tag, 1.0), ("bf_flag", bf_flag, 0.9), ("bf_whip", bf_whip, 0.8), ("bf_brake", bf_brake, 0.3),
     ("bf_roll", bf_roll, 1.3), ("bf_loose", bf_loose, 1.0), ("bf_egg_a", bf_egg_a, 1.3), ("bf_egg_b", bf_egg_b, 1.3), ("bf_chick", bf_chick, 1.3), ("bf_whisk", bf_whisk, 0.8),
@@ -1571,19 +1545,11 @@ PROPS = [
 ]
 BODIES = ("bf_tub", "bf_post", "bf_cart", "bf_tape", "bf_eggs", "bf_soap", "bf_move", "bf_lift", "bf_cop")
 AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in BODIES)
-
-
-def shades(*axles):
-    """Under every axle the shadow it drags along. axles: radius, first and second axle."""
-    return [("bf_shade", (0.0, 1.15, 0.075 - r), "rod", dict(rr=0.0, axle=i)) for i, r in enumerate(axles)]
-
-
-
 RIGS = {
     # to the right: the near lane
     "post": dict(body="bf_post", nose=4.55, tail=-4.55, high=4.5, axles=[(-2.55, 0.92), (2.55, 0.92)], wheels="bf_w_tape", track=(0.08, 2.30),
                  hz=1.5, damp=0.26, cg=1.5, pull=1.75, top=1.0, belly=0.56, belly_nose=0.70, belly_tail=0.62, puff=(-4.55, 0.3, 0.72),
-                 parts=shades(0.92, 0.92) + [("bf_postie", (2.30, 0.98, 2.34), "bob", dict(hz=1.45, damp=0.15, far=0.16, lean=1.5, nod=0.05)),
+                 parts=[("bf_postie", (2.30, 0.98, 2.34), "bob", dict(hz=1.45, damp=0.15, far=0.16, lean=1.5, nod=0.05)),
                         ("bf_box_b", (-2.40, 0.42, 5.28), "bob", dict(hz=1.35, damp=0.12, far=0.16, lean=0.5)),
                         ("bf_box_c", (-2.34, 0.55, 6.10), "bob", dict(hz=1.10, damp=0.11, far=0.30, lean=0.6)),
                         ("bf_peep", (-0.36, 0.80, 4.36), "peep", dict(up=0.72, off=0.4)),
@@ -1592,19 +1558,19 @@ RIGS = {
                         ("bf_brake", (-4.22, -0.10, 1.69), "brake")]),
     "cart": dict(body="bf_cart", nose=2.05, tail=-2.05, high=3.2, axles=[(-1.0, 0.70), (1.0, 0.70)], wheels="bf_w_button", track=(0.06, 2.15),
                  hz=1.9, damp=0.18, cg=1.4, pull=6.0, belly=0.58,
-                 parts=shades(0.70, 0.70) + [("bf_match", (-1.22, 0.62, 2.05), "whip", dict(hz=0.98, damp=0.045, len=1.7, wind=0.002)), ("bf_match", (-0.74, 1.35, 2.20), "whip", dict(hz=1.14, damp=0.045, len=1.7, wind=0.002)),
+                 parts=[("bf_match", (-1.22, 0.62, 2.05), "whip", dict(hz=0.98, damp=0.045, len=1.7, wind=0.002)), ("bf_match", (-0.74, 1.35, 2.20), "whip", dict(hz=1.14, damp=0.045, len=1.7, wind=0.002)),
                          ("bf_match", (-0.26, 0.55, 2.12), "whip", dict(hz=0.90, damp=0.045, len=1.7, wind=0.002)), ("bf_match", (0.28, 1.30, 2.24), "whip", dict(hz=1.08, damp=0.045, len=1.7, wind=0.002)),
                          ("bf_match", (0.72, 0.60, 2.02), "whip", dict(hz=0.94, damp=0.045, len=1.7, wind=0.002)), ("bf_match", (1.22, 1.20, 2.16), "whip", dict(hz=1.20, damp=0.045, len=1.7, wind=0.002))]),
     "tape": dict(body="bf_tape", nose=4.60, tail=-4.05, high=3.4, axles=[(-2.50, 0.92), (2.50, 0.74)], wheels=["bf_w_tape", "bf_w_cap"], track=(0.0, 2.55),
                  hz=1.95, damp=0.22, cg=0.8, pull=2.9, top=1.14, belly=0.48, belly_nose=0.80, belly_tail=0.70, puff=(-1.45, 0.12, 0.66),
-                 parts=shades(0.92, 0.74) + [("bf_roll", (-1.28, 0.52, 2.24), "spin", dict(gear=0.112)),
+                 parts=[("bf_roll", (-1.28, 0.52, 2.24), "spin", dict(gear=0.112)),
                         ("bf_loose", (-2.30, 0.18, 3.02), "whip", dict(hz=1.3, damp=0.26, len=1.9, dir=228.0, wind=0.29)),
                         ("bf_quiff", (0.54, 1.05, 1.56), "bob", dict(hz=1.55, damp=0.15, far=0.16, lean=1.7, nod=0.08)),
                         ("bf_whip", (-3.62, 1.7, 2.38), "whip", dict(hz=1.25, damp=0.05, len=1.2, wind=0.014)),
                         ("bf_brake", (-3.88, 0.22, 1.93), "brake")]),
     "eggs": dict(body="bf_eggs", nose=4.50, tail=-4.62, high=4.8, axles=[(-2.65, 0.84), (2.65, 0.84)], wheels="bf_w_pan", track=(0.10, 2.40),
                  hz=1.35, damp=0.24, cg=1.6, pull=1.5, top=0.94, belly=0.58, belly_nose=0.72, belly_tail=0.72,
-                 parts=shades(0.84, 0.84) + [("bf_egg_b", (EGGS[0] + 0.67, 1.95, 1.98), "bob", dict(hz=1.12, damp=0.09, far=0.17, lean=1.9)),
+                 parts=[("bf_egg_b", (EGGS[0] + 0.67, 1.95, 1.98), "bob", dict(hz=1.12, damp=0.09, far=0.17, lean=1.9)),
                         ("bf_egg_a", (EGGS[1] + 0.67, 1.95, 1.98), "bob", dict(hz=1.26, damp=0.09, far=0.17, lean=1.9)),
                         ("bf_egg_a", (EGGS[2] + 0.67, 1.95, 1.98), "bob", dict(hz=1.18, damp=0.09, far=0.17, lean=1.9)),
                         ("bf_egg_b", (EGGS[3] + 0.67, 1.95, 1.98), "bob", dict(hz=1.32, damp=0.09, far=0.17, lean=1.9)),
@@ -1618,7 +1584,7 @@ RIGS = {
                         ("bf_brake", (-4.36, 0.47, 1.65), "brake")]),
     "soap": dict(body="bf_soap", nose=2.62, tail=-3.05, high=2.3, axles=[(-1.62, 0.70), (1.62, 0.70)], wheels="bf_w_button", track=(0.05, 1.95),
                  hz=2.4, damp=0.20, cg=0.8, pull=2.3, top=1.22, belly=0.60, belly_nose=0.80, belly_tail=1.0, puff=(0.55, 0.0, 1.2),
-                 parts=shades(0.70, 0.70) + [("bf_ace", (-0.36, 0.86, 1.74), "bob", dict(hz=1.60, damp=0.14, far=0.17, lean=2.0, nod=0.07)),
+                 parts=[("bf_ace", (-0.36, 0.86, 1.74), "bob", dict(hz=1.60, damp=0.14, far=0.17, lean=2.0, nod=0.07)),
                         ("bf_scarf", (-0.74, 0.42, 1.88), "whip", dict(hz=1.35, damp=0.26, len=1.0, dir=238.0, wind=0.22)),
                         ("bf_scarf", (-0.72, 0.62, 1.92), "whip", dict(hz=1.60, damp=0.24, len=0.8, dir=238.0, wind=0.17)),
                         ("bf_pennant", (-1.70, 1.4, 1.86), "whip", dict(hz=1.6, damp=0.06, len=1.1, wind=0.018)),
@@ -1627,7 +1593,7 @@ RIGS = {
     # to the left: the far lane
     "move": dict(body="bf_move", nose=4.75, tail=-4.78, high=5.2, axles=[(-2.75, 0.88), (2.75, 0.88)], wheels="bf_w_board", track=(0.10, 2.40),
                  hz=1.15, damp=0.22, cg=2.3, pull=1.25, top=0.92, belly=0.58, belly_nose=0.60, belly_tail=0.70, puff=(4.80, 0.4, 0.72),
-                 parts=shades(0.88, 0.88) + [("bf_peg", (-2.62, 0.98, 1.94), "bob", dict(hz=1.40, damp=0.15, far=0.16, lean=1.4, nod=0.05)),
+                 parts=[("bf_peg", (-2.62, 0.98, 1.94), "bob", dict(hz=1.40, damp=0.15, far=0.16, lean=1.4, nod=0.05)),
                         ("bf_chair", (1.44, 0.30, 3.78), "bob", dict(hz=1.15, damp=0.12, far=0.26, lean=0.40)),
                         ("bf_lamp", (3.52, 0.62, 2.24), "whip", dict(hz=0.64, damp=0.08, len=2.6, wind=0.004)),
                         ("bf_plant", (-0.42, 0.85, 5.24), "whip", dict(hz=1.6, damp=0.12, len=1.2, wind=0.010)),
@@ -1635,7 +1601,7 @@ RIGS = {
                         ("bf_brake", (4.52, -0.06, 1.56), "brake")]),
     "lift": dict(body="bf_lift", nose=4.15, tail=-4.32, high=4.0, axles=[(-2.30, 0.88), (2.30, 0.88)], wheels="bf_w_board", track=(0.10, 2.40),
                  hz=1.45, damp=0.26, cg=1.6, pull=1.55, top=0.98, belly=0.58, belly_nose=0.70, belly_tail=0.70, puff=(-0.80, 2.3, 4.5), chimney=True,
-                 parts=shades(0.88, 0.88) + [("bf_bag", (-2.26, 1.0, 1.92), "bob", dict(hz=1.45, damp=0.15, far=0.16, lean=1.4, nod=0.05)),
+                 parts=[("bf_bag", (-2.26, 1.0, 1.92), "bob", dict(hz=1.45, damp=0.15, far=0.16, lean=1.4, nod=0.05)),
                         ("bf_load", (2.88, 0.62, 6.70), "hang", dict(len=1.9, damp=1.7, wind=0.06)),
                         ("bf_cones", (1.60, 1.5, 2.24), "bob", dict(hz=1.25, damp=0.12, far=0.12, lean=1.8)),
                         ("bf_beacon", (-2.90, 0.70, 3.78), "beacon", dict(hz=1.1)),
@@ -1643,7 +1609,7 @@ RIGS = {
                         ("bf_brake", (4.04, -0.06, 1.58), "brake")]),
     "cop": dict(body="bf_cop", nose=4.12, tail=-4.14, high=3.3, axles=[(-2.15, 0.74), (2.15, 0.74)], wheels="bf_w_cap", track=(0.12, 2.20),
                 hz=1.75, damp=0.22, cg=0.9, pull=2.6, top=1.10, belly=0.48, belly_nose=0.52, belly_tail=0.52, puff=(4.05, 0.6, 0.55),
-                parts=shades(0.74, 0.74) + [("bf_stamp", (-0.20, 1.0, 1.90), "bob", dict(hz=1.50, damp=0.15, far=0.14, lean=1.5, nod=0.05)),
+                parts=[("bf_stamp", (-0.20, 1.0, 1.90), "bob", dict(hz=1.50, damp=0.15, far=0.14, lean=1.5, nod=0.05)),
                        ("bf_scanner", (-0.26, 0.80, 3.30), "wag", dict(amp=0.12, hz=0.32, mid=0.27)),
                        ("bf_pink", (0.46, 0.75, 3.65), "beacon", dict(hz=1.7)),
                        ("bf_blue", (1.08, 0.75, 3.65), "beacon", dict(hz=1.35)),

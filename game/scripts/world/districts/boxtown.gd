@@ -90,7 +90,6 @@ class Parcel:
 	var lean_v := 0.0
 	var at := Vector2.ZERO                 ## its middle, from here on
 	var v := Vector2.ZERO
-	var spin := 0.0
 
 
 static func look() -> Dictionary:
@@ -181,6 +180,15 @@ func crowd_node(mm: MultiMesh, dropping := false) -> MultiMeshInstance3D:
 	return n
 
 
+## Something to lay shadows on the street with. It counts in metres of the street, wherever its owner stands or leans.
+func shadows(owner_: Node3D) -> Shades:
+	var s := Shades.new(gen.terrain)
+	s.name = "Shades"
+	s.top_level = true
+	owner_.add_child(s)
+	return s
+
+
 ## The lowest ground under something big and stiff. It may sink into a hill, but nothing of it hangs in the air.
 func under(x: float, half: float) -> float:
 	var lo := 1e9
@@ -209,7 +217,12 @@ static func shuttle(t: float, far: float, speed: float, push: float, wait: float
 # --- the houses ------------------------------------------------------------------------------------------------------------------
 
 ## The street has dips and houses have flat floors: wherever one would hang in the air, somebody has laid steps of board under it.
+## And every house darkens the pavement at its foot.
 func make_steps(_a: Landmarks.Actor) -> Node3D:
+	var n := Node3D.new()
+	var dark := shadows(n)
+	dark.begin()
+	dark.put(-16.2, -27.8, Vector2(13.2, 5.2), 0.0, 0.0, 0.0, 0.10)        # home
 	var at: Array[Transform3D] = []
 	for l in stage.city.lanes:
 		if l.kind != "towers" or l.z < -40.0:
@@ -229,12 +242,15 @@ func make_steps(_a: Landmarks.Actor) -> Node3D:
 					var wide := half + 0.9 + 0.8 * i
 					at.append(Transform3D(Basis.from_scale(Vector3(wide / 10.0, 1.0, 1.0)), Vector3(x, l.y - 0.8 * i, t.origin.z + 1.5 + 0.9 * i)))
 					i += 1
+				var out := 0.9 * i + 0.6 if i > 0 else 0.0           # how far the lowest step sticks out
+				dark.put(x, t.origin.z + out - 3.8, Vector2(half + 0.8 * i + 0.9, 5.2), 0.0, 0.0, 0.0, 0.10)
+	dark.flush()
 	var mm := crowd("bf_step", at.size())
-	if mm == null:
-		return null
-	for i in at.size():
-		mm.set_instance_transform(i, at[i])
-	return crowd_node(mm, true)
+	if mm:
+		for i in at.size():
+			mm.set_instance_transform(i, at[i])
+		n.add_child(crowd_node(mm, true))
+	return n
 
 
 func play_steps(_a: Landmarks.Actor, _dt: float) -> void:
@@ -271,6 +287,7 @@ func make_scarecrow(a: Landmarks.Actor) -> Node3D:
 	arm.position = Vector3(0.85, 1.85, 0.2)
 	n.add_child(arm)
 	n.position = Vector3(a.x, ground(a.x), -2.2)
+	shadows(n)
 	n.set_meta("sway", Vector2.ZERO)                       # its body is a box on a bolt: angle and speed
 	n.set_meta("react", func(e: Dictionary, act: Landmarks.Actor) -> void:
 		if e.kind == &"special" and e.what == &"scarecrow" and not act.node.has_meta("hat"):
@@ -293,12 +310,15 @@ func play_scarecrow(a: Landmarks.Actor, dt: float) -> void:
 	# every car that goes by behind its back gives it a push of air
 	var s: Vector2 = a.node.get_meta("sway")
 	var wind := 0.0
-	for x in stage.traffic.on_road:
-		wind += exp(-pow((x - a.x - 1.5) / 3.2, 2.0))
+	for i in stage.traffic.on_road.size():
+		wind += stage.traffic.draught[i] * exp(-pow((stage.traffic.on_road[i] - a.x - 1.5) / 3.2, 2.0))
 	var n := clampi(ceili(dt / 0.01), 1, 12)
 	for i in n:
 		s.y += (-wind * 0.9 - s.x * 62.0 - s.y * 2.2) * minf(dt, 0.12) / n
 		s.x += s.y * minf(dt, 0.12) / n
+	var dark := a.node.get_node("Shades") as Shades
+	dark.begin()
+	dark.put(a.x, -2.2, Vector2(1.9, 1.7), 0.0, 0.0, 0.95)
 	a.node.set_meta("sway", s)
 	a.node.rotation.z = s.x + 0.006 * sin(t * 2.0)
 	if a.node.has_meta("hat"):
@@ -311,6 +331,9 @@ func play_scarecrow(a: Landmarks.Actor, dt: float) -> void:
 		var foot := h.at + Vector2(0, -0.40).rotated(h.turn)
 		hat.top_level = true                                  # it has left the head for good
 		hat.transform = Transform3D(Basis(Vector3.BACK, h.turn), Vector3(a.x + foot.x, y0 + foot.y, lerpf(hat.position.z, -2.05, 1.0 - exp(-dt * 3.0)) if hat.position.z < -0.5 else -2.65))
+		var up := maxf(h.at.y - 0.4 - ground(a.x + h.at.x) + y0, 0.0)          # its shadow waits for it below, faint as long as it is high
+		dark.put(a.x + h.at.x, hat.position.z, Vector2.ONE * (1.6 + 0.14 * up), 0.0, 0.0, 0.8 if up < 0.3 else 0.0, clampf(0.25 + up * 0.11, 0.0, 0.96) if up > 0.02 else 0.0)
+	dark.flush()
 
 
 # --- two paper plates, one resident, a beam --------------------------------------------------------------------------------------
@@ -405,6 +428,11 @@ func make_stacker(a: Landmarks.Actor) -> Node3D:
 	var load_ := box("bs_load", true)
 	load_.name = "Load"
 	n.add_child(load_)
+	var dark := shadows(n)
+	dark.begin()
+	for x: float in [-12.0, 12.0]:
+		dark.put(a.x + x, n.position.z - 3.6, Vector2(9.0, 5.2), 0.0, 0.0, 0.0, 0.0)
+	dark.flush()
 	n.set_meta("load", Weight.new(14.5, 0.22))
 	n.set_meta("look", Vector2.ZERO)
 	return n
@@ -447,6 +475,10 @@ func make_crane(a: Landmarks.Actor) -> Node3D:
 	var hook := box("bv_hook", true)
 	hook.name = "Hook"
 	n.add_child(hook)
+	var dark := shadows(n)
+	dark.begin()
+	dark.put(a.x, n.position.z - 2.6, Vector2(5.2, 4.2), -3.0, 3.0, 0.9, 0.15)
+	dark.flush()
 	n.set_meta("load", Weight.new(28.0, 0.09))
 	return n
 
@@ -482,6 +514,14 @@ func make_belt(a: Landmarks.Actor) -> Node3D:
 			b.name = String(q[0]).trim_prefix("bf_").capitalize()
 			b.position = q[1]
 			n.add_child(b)
+	var dark := shadows(n)
+	dark.begin()
+	dark.put(a.x + mid, n.position.z - 4.0, Vector2(9.5, 5.3), 0.0, 0.0, 0.0, 0.05)
+	for x: float in [-7.2, -0.6]:
+		dark.put(a.x + x, n.position.z - 1.8, Vector2(1.5, 1.5), 0.0, 0.0, 0.7, 0.25)
+	for i in runs * 2:
+		dark.put(a.x + 6.0 + 12.0 * i, n.position.z - 1.8, Vector2(1.5, 1.5), 0.0, 0.0, 0.7, 0.25)
+	dark.flush()
 	n.set_meta("foam", Vector2.ZERO)                       # how far it is pressed down, and how fast that changes
 	n.set_meta("deep", floor_ + FOAM)
 	var caps := crowd("bf_roller", runs * 12)
