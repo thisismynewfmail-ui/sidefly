@@ -181,6 +181,9 @@ func journey(skill: float, every: float, throws: int) -> void:
 		var top := 0.0
 		while main.play.mode == Play.Mode.FLIGHT and t - began < 500.0:
 			top = maxf(top, main.play.session.m.y)
+			if main.help.on and find_btn(main, "Got it"):
+				print("CARD at %d m" % int(main.play.session.world_x()))
+				await click(middle(find_btn(main, "Got it")))
 			if t >= next:
 				next = t + every
 				await frame(true)
