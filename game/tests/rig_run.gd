@@ -75,8 +75,7 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 							worst = "%s behind %s" % [u.rigs[0].def.body, v.rigs[0].def.body]
 					for g in u.rigs:
 						for k in g.hub.size():
-							var r: float = g.def.axles[k][1]
-							var d: float = g.hub[k] - r - street.call(g.x + float(g.def.axles[k][0]) - r * sin(g.p))
+							var d := g.gap(k, street)
 							touches += 1
 							if absf(d) > 0.02:
 								air += 1.0
@@ -88,7 +87,7 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 						for q in 9:
 							var bx := lerpf(g.def.tail, g.def.nose, q / 8.0)
 							var low: float = g.def.get("belly_tail", floor_) if q == 0 else (g.def.get("belly_nose", floor_) if q == 8 else floor_)
-							var c: float = g.y + bx * sin(g.p) + low - street.call(g.x + bx)
+							var c: float = g.y + bx * sin(g.p) + low * cos(g.p) - street.call(g.x + bx * cos(g.p) - low * sin(g.p))
 							if c < belly:
 								belly = c
 								belly_of = "%s at %.1f" % [g.def.body, bx]

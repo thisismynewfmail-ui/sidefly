@@ -389,7 +389,9 @@ func _show_helpers(dt: float) -> void:
 		var home := pos + Vector3(cos(a) * 3.3, 1.7 + sin(a) * 1.5, sin(a * 2.0) * 1.2)
 		if not want:
 			home = pos + Vector3(26.0 + i * 5.0, 26.0 + i * 3.0, -8.0)
+		home.y = maxf(home.y, _floor(home.x, home.y) + 1.3)
 		c.position = c.position.lerp(home, 1.0 - exp(-dt * (5.5 if want else 1.5)))
+		c.position.y = maxf(c.position.y, _floor(c.position.x, c.position.y) + 1.0)
 		c.scale = Vector3.ONE * 0.62
 		c.rotation.z = 0.10 * sin(t * 2.0 + i)
 		var beat := sin(t * 13.0 + i * 1.3)
@@ -495,6 +497,15 @@ func _show_birds(x0: float, x1: float, dt: float) -> void:
 	birds.show_all()
 
 
+## How low a crane may be at x: over the street with all its hills, or over a roof that is just passing.
+func _floor(x: float, y: float) -> float:
+	var g := gen.terrain.height(x, session.clock)
+	var r := session.roof(x)
+	if not r.is_empty() and y > float(r.top) - 0.8:
+		return r.top
+	return g
+
+
 ## The ones that came along fly in a wedge along the way the letter took, so a loop runs through the whole flock.
 func _follow(dt: float) -> void:
 	var s := session
@@ -518,7 +529,8 @@ func _follow(dt: float) -> void:
 		if down:                                                       # they sit down around it and hop about
 			var x := me.x - s.dir * (2.7 + 1.35 * i) if i < 9 else me.x + s.dir * (2.7 + 1.35 * (i - 9))
 			var hop := maxf(sin(now * 5.0 + i * 2.1), 0.0) * (1.0 if fmod(now * 0.31 + i * 0.37, 1.0) < 0.4 else 0.0)
-			b.go(Vector3(x, gen.terrain.height(x, s.clock) + 0.42 + 0.35 * hop, -0.5 + 0.5 * side), 3.6, dt)
+			b.go(Vector3(x, gen.terrain.height(x, s.clock) + 0.42 + 0.35 * hop, 0.1 + 0.4 * side), 3.6, dt)
+			b.p.y = maxf(b.p.y, gen.terrain.height(b.p.x, s.clock) + 0.42)
 			var sits := b.v.length() < 2.5
 			b.open = move_toward(b.open, 0.22 * hop if sits else 1.0, dt * 3.0)
 			b.rate = 11.0
@@ -532,8 +544,17 @@ func _follow(dt: float) -> void:
 		var d := Vector2(ahead.x - q.x, ahead.y - q.y)
 		d = d.normalized() if d.length() > 0.01 else Vector2(s.dir, 0)
 		var across := Vector2(-d.y, d.x) * side * (0.75 + 0.42 * row)
-		var home := Vector3(q.x, q.y, 0.0) - Vector3(d.x, d.y, 0) * (1.5 + 0.42 * i) + Vector3(across.x, across.y + 0.18 * sin(now * 2.7 + i * 1.7), side * (0.5 + 0.2 * row))
+		var home := Vector3(q.x, q.y, q.z) - Vector3(d.x, d.y, 0) * (1.5 + 0.42 * i) + Vector3(across.x, across.y + 0.18 * sin(now * 2.7 + i * 1.7), side * (0.5 + 0.2 * row))
+		# near the ground the wedge folds up: whoever would fly too low rises beside the others, a little higher in every row,
+		# and nobody goes behind the letter, where the street things are
+		var low := _floor(home.x, home.y) + 0.95 + 0.16 * (i % 3)
+		if home.y < low + 1.2:
+			var u := home.y - low
+			home.y = low + (0.0 if u < -1.2 else (u + 1.2) * (u + 1.2) / 4.8)
+		if home.y < low + 4.0 and q.z > -0.5:
+			home.z = maxf(home.z, -0.25)
 		b.go(home, lerpf(3.0, 13.0, smoothstep(0.0, 0.9, b.data.t)), dt)
+		b.p.y = maxf(b.p.y, _floor(b.p.x, b.p.y) + 0.80)
 		b.open = move_toward(b.open, 1.0, dt * 5.0)
 		b.rate = 8.0 + clampf(s.m.speed(), 0.0, 40.0) * 0.28 + 1.2 * sin(i * 3.1)
 		b.wide = 0.8

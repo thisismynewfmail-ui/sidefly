@@ -194,7 +194,7 @@ func _show_best(_cx: float, _hw: float) -> void:
 		_best = Pennant.new()
 		add_child(_best)
 	_best.visible = x < gen.length - 8.0
-	_best.position = Vector3(x, gen.ground(x), -1.6)
+	_best.position = Vector3(x, gen.ground(x), -0.72)              # in front of the rails of Mixtape Mile
 	(_best as Pennant).show_best(float(Game.d.best), session.world_x() > x and session.active())
 
 

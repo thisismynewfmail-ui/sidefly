@@ -6,6 +6,7 @@ import mixtape as M
 PLUM, NIGHT, SOOT, GRAPH, MILK = M.PLUM, M.NIGHT, M.SOOT, M.GRAPH, M.MILK
 MAG, VIO, BLU, LIM = M.MAG, M.VIO, M.BLU, M.LIM
 WARM, CONE, TAPE_ = M.WARM, M.CONE, M.TAPE_
+K = KRAFT
 ROSE = "#a81f66"
 SEA = "#23a596"
 CHERRY = "#d8312c"
@@ -321,14 +322,658 @@ def _tidy(pts, eps=0.02):
     return out
 
 
+# --- the 4:15: a train of cassettes behind a battery ---------------------------------------------------------------------------------
+# Its roofs are all level at 3.4 m: letters like to land there. Nothing sticks up in the middle of them.
+ROOF = 3.4
+
+
+def mv_w_drive():
+    """The driving wheel: a big spool of tape with a weight against the rod. r = 0.80, 0.34 wide."""
+    p = Piece(340)
+    r, w = 0.80, 0.34
+    turned(p, [(r, w / 2), (r, -w * 0.30, STEEL, TIN), (r * 0.96, -w * 0.42, shade(STEEL, 1.35), TIN), (r * 0.80, -w * 0.42, shade(STEEL, 0.7), TIN), (r * 0.78, -w * 0.20, MILK, PLASTIC)], 30)
+    slots = []
+    for i in range(5):
+        a = i * 72 + 36
+        slots.append(shift(smooth([(0.27, -0.13), (0.55, -0.16), (0.55, 0.16), (0.27, 0.13)], 1), 0, 0, 1, a))
+    p.sheet(circle(r * 0.80, 30), MILK, t=0.10, mat=PLASTIC, holes=slots, bevel=0.03).move(0, -0.09, 0)
+    p.sheet(circle(r * 0.78, 20), "#191524", t=0, mat=PLASTIC).move(0, 0.10, 0)
+    p.sheet(shift(arc(0.62, 200, 340, 10) + arc(0.36, 340, 200, 8), 0, 0), MAG, t=0.10, mat=TIN, bevel=0.03).move(0, -0.17, 0)
+    turned(p, [(0.17, 0.0), (0.17, -0.20, CHROME, TIN), (0.10, -0.24, shade(CHROME, 1.2), TIN), (0, -0.24, CHROME, TIN)], 14)
+    turned(p, [(0.09, 0.0), (0.09, -0.24, BRASS, TIN), (0, -0.26, shade(BRASS, 1.3), TIN)], 10, 0.40, 0)
+    return p
+
+
+def mv_w_train():
+    """The toothed reel of a cassette on a steel tyre. r = 0.62, 0.32 wide."""
+    p = Piece(341)
+    r, w = 0.62, 0.32
+    turned(p, [(r, w / 2), (r, -w * 0.30, STEEL, TIN), (r * 0.95, -w * 0.44, shade(STEEL, 1.4), TIN), (r * 0.83, -w * 0.44, shade(STEEL, 0.7), TIN), (r * 0.81, -w * 0.25, MILK, PLASTIC)], 26)
+    pts = []
+    for i in range(6):
+        for u, rr in ((-0.20, 0.30), (-0.13, 0.17), (0.13, 0.17), (0.20, 0.30), (0.5, 0.30)):
+            a = math.tau * (i + u) / 6
+            pts.append((math.cos(a) * rr, math.sin(a) * rr))
+    p.sheet(circle(r * 0.82, 26), MILK, t=0.10, mat=PLASTIC, holes=[pts], bevel=0.03).move(0, -0.11, 0)
+    p.sheet(circle(0.34, 14), "#17131f", t=0, mat=PLASTIC).move(0, 0.02, 0)
+    p.decal(shift(rect(0.05, 0.14, 0, 0.32), 0, 0, 1, 70), MAG, PAPER, y=-0.125)
+    nuts(p, 0.40, 3, -0.11, 0.045)
+    return p
+
+
+def mv_rod():
+    """Couples the two driving wheels. Joint on the pin of the rear one, 1.84 m to the other."""
+    p = Piece(342)
+    p.sheet([(-0.02, -0.075), (1.86, -0.075), (1.86, 0.075), (-0.02, 0.075)], CHROME, t=0.09, mat=TIN, bevel=0.025)
+    for x in (0.0, 1.84):
+        turned(p, [(0.17, 0.09), (0.17, -0.02, CHROME, TIN), (0.13, -0.05, shade(CHROME, 1.2), TIN), (0.08, -0.05, BRASS, TIN), (0, -0.09, shade(BRASS, 1.3), TIN)], 14, x, 0)
+    p.decal(rect(1.2, 0.035, 0.92, -0.017), MAG, PAPER, y=-0.012)
+    return p
+
+
+def _coupler(p, x, s):
+    """Half a coupling: an arm and a hook, reaching over to the next wagon."""
+    p.box(0.42, 0.30, 0.16, STEEL, mat=TIN, bottom=True).move(x + s * 0.16, 1.05, 0.84)
+    p.wire([(x + s * 0.34, 1.0, 0.92), (x + s * 0.52, 0.94, 0.98), (x + s * 0.60, 0.92, 0.86), (x + s * 0.50, 0.90, 0.76)], 0.055, CHROME, TIN)
+    turned(p, [(0.17, 0.06), (0.17, -0.02, shade(STEEL, 0.7), TIN), (0.12, -0.07, CHROME, TIN), (0, -0.08, CHROME, TIN)], 12, 0, 0).turn(90 * s, "Z").move(x + s * 0.14, 0.45, 1.05)
+    return p
+
+
+def mv_loco():
+    """A pocket player for a cab, a battery for a boiler. Nose 3.35, tail -2.75, roof level at 3.4."""
+    p = Piece(343)
+    blue, deep = "#2f62d0", "#203f8c"
+    floor_(p, -2.65, 2.75, 1.02, 0.34, 2.0, y=0.42)
+    # running board above the wheels, with a skirt that lets us see them
+    p.box(3.9, 2.35, 0.14, SOOT, mat=PLASTIC, bottom=True).move(-0.72, 1.18, 1.66)
+    p.wire([(-2.62, -0.02, 1.73), (1.22, -0.02, 1.73)], 0.055, CHROME, TIN)
+    # the cab: a walkman standing on its edge
+    win = rrect(0.98, 0.86, 0.12, -1.80, 2.18, n=3)
+    pillow(p, rrect(1.92, 1.68, 0.20, -1.80, 1.68, n=4), blue, 2.35, 0.14, 3, PLASTIC, holes=[win], hole_deep=0.2)
+    inside(p, offset(win, 0.08), "#2b2142", 1.7)
+    p.sheet(offset(win, -0.18), "#7a5aa8", t=0, mat=PAPER).move(0.06, 1.6, 0.03)
+    p.band(rrect(1.10, 0.98, 0.16, -1.80, 2.12, n=3), 0.07, MILK, -0.02)
+    M.eq(p, -1.80, 1.80, 1.2, 0.24, 8, -0.03)
+    p.box(2.05, 2.55, 0.12, deep, mat=PLASTIC, bottom=True).move(-1.80, 1.18, 3.28)
+    for x in (-2.55, -1.05):
+        M.screw(p, x, 3.12, 0.055, -0.02)
+    # the boiler: a big battery on its side, plus pole first
+    r, cz = 0.80, 2.46
+    for a, b, c, m in ((-0.86, 0.50, "#2a2438", PAPER), (0.50, 1.62, "#d98a3c", FOIL), (1.62, 1.86, "#c9c6d6", TIN)):
+        m0 = p.mark()
+        p.tube(r, b - a, c, 26, mat=m, axis="X", open_=True)
+        p.group(m0).move(a, 1.18, cz)
+    lying(p, [(r, 0.0), (r, 0.06, CHROME, TIN), (r * 0.90, 0.10, shade(CHROME, 0.8), TIN), (r * 0.42, 0.10, shade(CHROME, 1.1), TIN), (r * 0.40, 0.24, CHROME, TIN), (0, 0.24, shade(CHROME, 1.2), TIN)], 24, 1, 1.86, 1.18, cz)
+    for x in (-0.55, 0.46, 1.60):
+        p.wire([(x, 1.18 + math.cos(a) * (r + 0.02), cz + math.sin(a) * (r + 0.02)) for a in [math.pi + math.pi * i / 12 - math.pi / 2 for i in range(13)]][::-1], 0.045, CHROME, TIN, k=5)
+    p.text("9V", 0.60, "#f0b429", 0.03, "BarlowCondensed-Bold", -0.18, 1.18 - r - 0.035, cz - 0.22, res=2)
+    p.text("+", 0.70, "#2a2438", 0.03, "BarlowCondensed-Bold", 1.08, 1.18 - r - 0.035, cz - 0.24, res=1)
+    # piano keys for a roof
+    for i in range(6):
+        p.box(0.46, 2.0, 0.15, (MILK, "#8d87a6", MILK, MILK, "#8d87a6", MAG)[i], mat=PLASTIC, bottom=True).move(-0.62 + 0.49 * i, 1.18, ROOF - 0.15)
+    # nose: lamp, funnel, comb
+    headlamp(p, 2.12, 2.62, 0.30, 1, 0.55, long=11.0, power=0.5)
+    m0 = p.mark()
+    spun(p, [(0.20, 0), (0.17, 0.5, "#2a2438", PLASTIC), (0.17, 0.82, "#2a2438", PLASTIC), (0.30, 1.10, "#2a2438", PLASTIC), (0.31, 1.18, MAG, PLASTIC), (0.24, 1.16, "#120e18", PLASTIC), (0.0, 1.0, "#120e18", PLASTIC)], 18)
+    p.group(m0).move(2.28, 1.18, 3.05)
+    p.box(1.0, 2.2, 0.55, deep, mat=PLASTIC, bottom=True).move(2.28, 1.18, 1.12)
+    pillow(p, [(1.76, 1.10), (2.84, 1.10), (2.84, 1.62), (1.76, 1.72)], blue, 0.4, 0.07, 2, PLASTIC).move(0, -0.02, 0)
+    for i in range(6):
+        y = 0.15 + i * 0.42
+        p.stick((2.72, y, 1.18), (3.32, y, 0.26), 0.055, MILK if i % 2 else MAG, 6, PLASTIC)
+    p.stick((3.26, 0.05, 0.34), (3.26, 2.35, 0.34), 0.06, CHROME, 6, TIN)
+    p.stick((2.86, 0.02, 1.24), (2.86, 2.38, 1.24), 0.08, CHROME, 8, TIN)
+    # cylinder the rods come out of, whistle, steps
+    lying(p, [(0, 0), (0.24, 0.0, shade(STEEL, 0.8), TIN), (0.24, 0.62, STEEL, TIN), (0.17, 0.66, CHROME, TIN), (0, 0.66, CHROME, TIN)], 14, 1, 1.18, 0.02, 1.32)
+    for z in (0.42, 0.78):
+        p.box(0.52, 0.34, 0.07, "#c98f4e", mat=WOOD, bottom=True).move(-2.45, 0.02, z)
+    p.stick((-2.66, -0.02, 0.44), (-2.66, -0.02, 1.7), 0.035, CHROME, 5, TIN)
+    _coupler(p, -2.72, -1)
+    taillamp(p, -2.66, 2.0, 0.11, 0.30, 0.02)
+    underglow(p, -1.5, 1.9, BLU, 0.50, y=0.9)
+    return p
+
+
+def _wagon(seed, shell, stripe, title, paper):
+    """One cassette, four metres long, on two axles. Roof 3.4."""
+    p = Piece(seed)
+    floor_(p, -1.85, 1.85, 0.92, 0.28, 2.0, y=0.40)
+    w, z0 = 3.92, 1.06
+    h = ROOF - z0 - 0.07
+    pocket = rrect(2.62, 0.78, 0.38, 0, z0 + 0.96, n=5)
+    pillow(p, rrect(w, h, 0.20, 0, z0, n=4), shell, 2.42, 0.13, 3, PLASTIC, holes=[pocket], hole_deep=0.26)
+    # the sticker, with a hole for the window, lines and handwriting
+    p.sheet(rrect(3.50, 1.62, 0.10, 0, z0 + 0.52, n=2), paper, t=0, mat=PAPER, holes=[offset(pocket, 0.05)]).move(0, -0.022, 0)
+    p.decal(rect(3.50, 0.15, 0, z0 + 0.60), stripe, PAPER, y=-0.040)
+    p.decal(rect(3.50, 0.05, 0, z0 + 0.80), INK, PAPER, y=-0.040)
+    p.printed(title, 0.10, z0 + 1.93, 0.40, -0.05, 0, paper, w=2.9)
+    # behind the window: a lit room, brown tape, somebody on their way home
+    inside(p, offset(pocket, 0.10), "#f0bd6a", 1.1)
+    for x, rr in ((-0.80, 0.46), (0.80, 0.30)):
+        p.sheet([(max(-1.24, min(1.24, q[0])), max(z0 + 1.0, min(z0 + 1.70, q[1]))) for q in circle(rr, 18, x, z0 + 1.35)], TAPE_, t=0, mat=PLASTIC).move(0, 0.34, 0)
+    p.band([(-1.20, z0 + 1.02), (1.20, z0 + 1.02)], 0.05, TAPE_, 0.33, False, PLASTIC)
+    trap = [(-1.30, z0 + 0.03), (1.30, z0 + 0.03), (1.18, z0 + 0.44), (-1.18, z0 + 0.44)]
+    p.sheet(trap, shade(shell, 1.18), t=0.10, mat=PLASTIC, bevel=0.03).move(0, -0.09, 0)
+    for x in (-0.86, 0.86):
+        p.sheet(circle(0.075, 10, x, z0 + 0.24), "#17131f", t=0, mat=PLASTIC).move(0, -0.10, 0)
+    for sx in (-1.78, 1.78):
+        for sz in (z0 + 0.20, z0 + h - 0.20):
+            M.screw(p, sx, sz, 0.06, -0.02)
+    # roof: corrugated, with a rail on the far side only
+    p.slab(w - 0.12, 2.46, 0.12, K_ROOF, layers=1, joints=False, frame=0.02).move(0, 0.02, ROOF - 0.12)
+    for x in (-1.7, 0.0, 1.7):
+        p.stick((x, 2.35, ROOF), (x, 2.35, ROOF + 0.42), 0.035, CHROME, 5, TIN)
+    p.stick((-1.7, 2.35, ROOF + 0.42), (1.7, 2.35, ROOF + 0.42), 0.04, CHROME, 5, TIN)
+    # ladder at the end, springs over the axles
+    for z in range(5):
+        p.stick((-1.98, 0.10, 1.25 + 0.42 * z), (-1.98, 0.62, 1.25 + 0.42 * z), 0.03, CHROME, 5, TIN)
+    for x in (-1.2, 1.2):
+        leaf(p, x, 1.10, 0.95, y=-0.02)
+        p.sheet(rrect(0.34, 0.40, 0.08, x, 0.44, n=2), shade(STEEL, 0.75), t=0.10, mat=TIN, bevel=0.03).move(0, 0.34, 0)
+    _coupler(p, -1.95, -1)
+    _coupler(p, 1.95, 1)
+    underglow(p, -0.45, 0.45, stripe if stripe != INK else MAG, 0.62, y=0.6)
+    return p
+
+
+K_ROOF = "#8a5fa8"
+
+
+def mv_wag_a():
+    return _wagon(344, ROSE, BLU, "tape_b", MILK)
+
+
+def mv_wag_b():
+    return _wagon(345, "#1f8f8a", MAG, "tape_a", "#efe0b8")
+
+
+def mv_wag_tail():
+    """The last one: a matchbox drawer with a veranda, where the conductor stands."""
+    p = Piece(346)
+    floor_(p, -1.95, 1.85, 0.92, 0.28, 2.0, y=0.40)
+    z0 = 1.10
+    h = ROOF - 0.16 - z0
+    door = rrect(0.78, 1.52, 0.10, -0.32, z0 + 0.06, n=2)
+    w1 = rrect(0.86, 0.74, 0.10, 0.92, z0 + 0.86, n=2)
+    pillow(p, rrect(2.72, h, 0.14, 0.52, z0, n=3), "#d1452f", 2.36, 0.12, 3, WOOD, holes=[door, w1], hole_deep=0.2)
+    inside(p, offset(door, 0.06), "#3a2350", 1.5)
+    inside(p, offset(w1, 0.06), "#f0bd6a", 1.0)
+    p.band(rrect(0.98, 0.86, 0.14, 0.92, z0 + 0.80, n=2), 0.07, MILK, -0.02)
+    p.band(rrect(0.90, 1.62, 0.14, -0.32, z0 + 0.02, n=2), 0.06, MILK, -0.02)
+    p.wire([(0.92, 0.0, z0 + 0.88), (0.92, 0.0, z0 + 1.58)], 0.03, MILK, WOOD)
+    p.decal(rect(2.62, 0.16, 0.52, z0 + 0.10), MILK, PAPER, y=-0.02)
+    p.printed("matchbox", 0.98, z0 + 0.47, 0.50, -0.03, 0, "#d1452f")
+    # veranda with a rail of matches
+    for x in (-1.86, -1.48, -1.10):
+        p.stick((x, 0.02, 1.16), (x, 0.02, 1.98), 0.05, "#e3c08c", 6, WOOD)
+        p.ball(0.075, "#d9322b", 8, 5, PAPER).move(x, 0.02, 2.02)
+    p.stick((-1.92, 0.02, 1.86), (-1.02, 0.02, 1.86), 0.04, "#c98f4e", 6, WOOD)
+    for x in (-1.84,):
+        for y in (0.12, 2.2):
+            p.stick((x, y, 1.16), (x, y, ROOF - 0.12), 0.055, CHROME, 6, TIN)
+    p.slab(4.0, 2.56, 0.16, "#5a4a9c", layers=1, joints=False, frame=0.03).move(-0.02, -0.04, ROOF - 0.16)
+    for x in (-1.2, 1.2):
+        leaf(p, x, 1.10, 0.95, y=-0.02)
+        p.sheet(rrect(0.34, 0.40, 0.08, x, 0.44, n=2), shade(STEEL, 0.75), t=0.10, mat=TIN, bevel=0.03).move(0, 0.34, 0)
+    _coupler(p, 1.95, 1)
+    taillamp(p, -1.96, 1.30, 0.13, 0.34, 0.02)
+    marks = p.mark()
+    p.neon([(-0.7, ROOF - 0.26), (1.75, ROOF - 0.26)], MAG, r=0.035, y=-0.09, glow=6)
+    p.group(marks)
+    underglow(p, -0.45, 0.45, MAG, 0.62, y=0.6)
+    return p
+
+
+def mv_conductor():
+    """Out on the veranda, whistle in his mouth."""
+    p = Piece(347)
+    cork_man(p, 0.40, 0.92, "#2f7bff", -1, grin=None)
+    flat_cap(p, 0.92, 0.44, "#26336e", -1, KNIT)
+    p.stick((-0.36, -0.22, 0.36), (-0.62, -0.26, 0.36), 0.05, BRASS, 6, TIN)
+    return p
+
+
+def mv_rider():
+    """Somebody with a window seat."""
+    p = Piece(348)
+    spool_man(p, 0.34, 0.74, "#19a37a", 1, "#8a5cf0")
+    return p
+
+
+def mv_lantern():
+    """A red lantern on a hook. Joint at the hook."""
+    p = Piece(349)
+    p.wire([(0, 0, 0), (0.05, 0, -0.10), (0, 0, -0.18)], 0.02, CHROME, TIN)
+    p.tube(0.15, 0.06, "#2a2438", 12, mat=TIN).move(0, 0, -0.24)
+    p.tube(0.12, 0.26, "#ff4a3a", 12, mat=NEON).move(0, 0, -0.50)
+    p.tube(0.16, 0.06, "#2a2438", 12, mat=TIN).move(0, 0, -0.56)
+    p.halo(0, -0.37, 0.95, "#ff4a3a", -0.16, 14, 0.9, 0.137)
+    return p
+
+
+def mv_rail():
+    """24 m of track, level with the pavement: two strips of tape, lolly sticks underneath. Follows the road."""
+    p = Piece(350)
+    L = 24.0
+    p._quad((-L / 2, -0.42, 0.035), (L, 0, 0), (0, 3.2, 0), "#2a2340", PLASTIC)
+    n = 14
+    for i in range(n):
+        x = -L / 2 + L * (i + 0.5) / n
+        p._quad((x - 0.27, -0.30, 0.055), (0.54, 0, 0), (0, 2.95, 0), shade("#c9a06a", p.rng.uniform(0.86, 1.08)), WOOD, 1.0)
+    for y in (0.12, 2.25):
+        p._quad((-L / 2, y - 0.17, 0.075), (L, 0, 0), (0, 0.34, 0), "#4a3a5e", PLASTIC)
+        p._quad((-L / 2, y - 0.09, 0.095), (L, 0, 0), (0, 0.16, 0), "#cfc8e0", FOIL)
+    p.cut_x(1.5)
+    return p
+
+
+# --- a microphone that wanted to see the world ------------------------------------------------------------------------------------------
+def mv_scoot():
+    """Three wheels, one seat, a very loud horn."""
+    p = Piece(360)
+    lying(p, [(0, -1.72), (0.20, -1.70, "#2b2737", PLASTIC), (0.25, -1.2, "#2b2737", PLASTIC), (0.40, 0.70, "#38324a", PLASTIC), (0.46, 0.76, CHROME, TIN), (0.46, 0.92, CHROME, TIN), (0.40, 0.96, shade(CHROME, 0.7), TIN)], 20, 1, 0, 0.75, 1.12)
+    m = p.mark()
+    p.ball(0.66, "#c9c6da", 22, 12, FOIL, 3.0, stripes="#a9a5c2")
+    for z in (-0.02,):
+        p.tube(0.70, 0.14, MAG, 24, mat=PLASTIC).move(0, 0, z - 0.07)
+    p.group(m).turn(90, "Y").move(1.52, 0.75, 1.20)
+    p.sheet(circle(0.16, 14, 0.02, 1.16), LIM, t=0.06, mat=PULSE).move(0, 0.30, 0)
+    p.box(0.55, 0.16, 0.12, "#8d87a6", mat=TIN, bottom=True).move(-0.55, 0.38, 1.10)
+    # seat, handlebar, mudguards, fork
+    pillow(p, smooth([(-1.05, 1.42), (-0.20, 1.42), (-0.14, 1.62), (-0.95, 1.66), (-1.18, 2.02), (-1.34, 1.96)], 2), "#d8312c", 0.9, 0.09, 3, KNIT).move(0, 0.28, 0)
+    p.stick((0.92, 0.75, 1.40), (0.52, 0.75, 2.30), 0.055, CHROME, 7, TIN)
+    p.stick((0.52, 0.20, 2.30), (0.52, 1.30, 2.30), 0.05, CHROME, 7, TIN)
+    for y in (0.16, 1.28):
+        p.stick((0.52, y - 0.06, 2.30), (0.52, y + 0.10, 2.30), 0.085, MAG, 8, KNIT)
+    fender(p, -1.12, 0.66, 0.78, 20, 170, 0.6, "#d8312c", 0.07, -0.16)
+    fender(p, 1.20, 0.66, 0.78, 28, 150, 0.6, "#d8312c", 0.07, -0.16)
+    p.stick((1.20, 0.06, 0.66), (0.98, 0.40, 1.24), 0.055, CHROME, 7, TIN)
+    p.stick((-1.12, 0.06, 0.66), (-0.62, 0.40, 1.06), 0.055, CHROME, 7, TIN)
+    headlamp(p, 0.98, 1.86, 0.20, 1, 0.45, long=8.0)
+    taillamp(p, -1.40, 1.44, 0.10, 0.24, 0.40)
+    p.digits(7, -0.10, 1.12, 0.36, 0.27, "#38324a")
+    underglow(p, -0.5, 0.6, LIM, 0.40, y=0.6)
+    return p
+
+
+def mv_cord():
+    """The microphone's cable with a plug on it, dragging along in the wind. Joint at its end; it lies back to the left."""
+    p = Piece(361)
+    pts = [(0, 0, 0), (-0.45, 0, -0.10), (-0.9, 0, 0.05), (-1.35, 0, -0.06), (-1.75, 0, 0.02)]
+    p.wire(bent3(pts), 0.05, "#2b2737", PLASTIC, k=6)
+    lying(p, [(0, 0), (0.12, 0, MAG, PLASTIC), (0.12, 0.30, MAG, PLASTIC), (0.06, 0.33, BRASS, TIN), (0.06, 0.52, BRASS, TIN), (0, 0.62, shade(BRASS, 1.3), TIN)], 10, -1, -1.74, 0, 0.02)
+    return p
+
+
+def bent3(P, n=3):
+    """A smooth line through 3D points."""
+    out = []
+    V = [Vector(q) for q in P]
+    for i in range(len(V) - 1):
+        a, b, c, d = V[max(i - 1, 0)], V[i], V[i + 1], V[min(i + 2, len(V) - 1)]
+        for k in range(n):
+            t = k / n
+            q = 0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
+            out.append((q.x, q.y, q.z))
+    return out + [tuple(V[-1])]
+
+
+def mv_racer():
+    """Goggles, scarf, no patience."""
+    p = Piece(362)
+    p.box(0.52, 0.5, 0.75, "#3b57aa", mat=DENIM).move(0, 0, -0.70)
+    for y in (-0.30, 0.30):
+        p.stick((0.10, y, -0.20), (0.92, y * 1.5, 0.02), 0.085, "#3b57aa", 7, DENIM)
+        p.ball(0.12, "#efe3c8", 9, 6, KNIT).move(0.95, y * 1.5, 0.03)
+    peg_man(p, 1.10, "#ff8a1f", 1, scarf=LIM)
+    p.wire([(-0.34, -0.29, 0.92), (0.36, -0.29, 0.92)], 0.05, "#2a2438", PLASTIC)
+    return p
+
+
+def mv_scarf():
+    """The two ends of the scarf. Joint at the neck; they point left."""
+    p = Piece(363)
+    for i, (d, l) in enumerate(((0.10, 1.05), (-0.12, 0.85))):
+        p.sheet([(0, 0.08 + d), (0, -0.08 + d), (-l * 0.5, -0.02 + d * 1.6), (-l, -0.10 + d * 1.2), (-l, 0.12 + d * 1.2), (-l * 0.5, 0.18 + d * 1.6)][::-1], shade(LIM, 0.9 - 0.2 * i), t=0.03, mat=KNIT, bevel=0).move(0, 0.05 * i, 0)
+    return p
+
+
+# --- the turntable truck -------------------------------------------------------------------------------------------------------------------
+def mv_deck():
+    """A record player on its side goes to the party. Everybody can see what is on."""
+    p = Piece(370)
+    cream, orange = "#efe0b8", "#e8702a"
+    r, ax = 1.0, 2.62
+    floor_(p, -4.25, 4.0, 0.72, 0.42, 2.4, y=0.30)
+    leaf(p, -ax, 0.78)
+    leaf(p, ax, 0.78)
+    # the player: plinth, platter well, plinth edge of plywood
+    m = p.mark()
+    pillow(p, rrect(5.35, 3.62, 0.22, -1.42, 1.16, n=4), orange, 1.7, 0.16, 3, PLASTIC)
+    p.sheet(rrect(5.02, 3.28, 0.14, -1.42, 1.33, n=3), cream, t=0.05, mat=WOOD, bevel=0.02).move(0, -0.05, 0)
+    turned(p, [(1.52, 0.0), (1.52, -0.12, STEEL, TIN), (1.46, -0.16, shade(STEEL, 1.35), TIN), (1.40, -0.12, shade(STEEL, 0.6), TIN), (0, -0.10, "#2a2438", PLASTIC)], 34, -1.86, 3.14, -0.05)
+    for i in range(30):
+        a = math.tau * i / 30
+        p.sheet(circle(0.028, 6, -1.86 + math.cos(a) * 1.49, 3.14 + math.sin(a) * 1.49), "#ffb35a", t=0, mat=NEON).move(0, -0.215, 0)
+    turned(p, [(0.36, 0), (0.36, -0.10, "#2a2438", PLASTIC), (0.30, -0.16, "#4a425e", PLASTIC), (0.16, -0.16, CHROME, TIN), (0, -0.26, CHROME, TIN)], 20, 0.58, 4.02, -0.05)
+    M.knob(p, 0.62, 2.62, 0.20, -0.06, "#2a2438", None, deg=30, n=14, tall=0.14)
+    M.knob(p, 0.62, 2.10, 0.20, -0.06, "#2a2438", None, deg=-50, n=14, tall=0.14)
+    p.sheet(rrect(0.30, 0.18, 0.05, -0.08, 1.52, n=2), "#d8312c", t=0.10, mat=PLASTIC, bevel=0.03).move(0, -0.15, 0)
+    p.sheet(rrect(0.30, 0.18, 0.05, 0.30, 1.52, n=2), "#2a2438", t=0.10, mat=PLASTIC, bevel=0.03).move(0, -0.15, 0)
+    p.printed("album_a", -0.02, 1.98, 0.62, -0.07, -8, cream)
+    p.group(m)
+    p.slab(5.5, 2.0, 0.22, K, layers=1, joints=False).move(-1.42, 0.02, 0.96)
+    # the cab is an amplifier: valves glow on its roof
+    zb = 0.80
+    cab = [(1.34, zb + 0.16)] + arch(ax, r, 1.20, zb + 0.16) + [(4.18, zb + 0.10), (4.36, 1.30), (4.30, 2.06), (3.86, 2.24), (3.46, 3.30), (3.20, 3.44), (1.34, 3.44)]
+    w1 = [(1.72, 2.22), (3.42, 2.18), (3.08, 3.14), (1.72, 3.16)]
+    pillow(p, _tidy(cab), "#57497e", 2.5, 0.20, 4, TIN, holes=[w1], hole_deep=0.2, hole_col="#2a2140").move(0, 0.04, 0)
+    inside(p, offset(w1, 0.10), "#2b2142", 1.6)
+    p.sheet(offset(w1, -0.16), "#7a5aa8", t=0, mat=PAPER).move(0.12, 1.55, 0.05)
+    steering(p, 2.96, 2.44, 1, 0.85)
+    p.decal([(1.42, 1.86), (4.28, 1.74), (4.27, 1.90), (1.42, 2.04)], orange, PAPER, y=0.02)
+    groove(p, [(1.56, 1.08), (1.56, 2.10), (1.60, 3.26), (3.10, 3.28), (3.56, 2.10), (3.62, 1.96)], 0.035, 0.05)
+    p.printed("vu_meter", 3.92, 1.56, 0.34, 0.02, 0, "#57497e")
+    p.box(1.9, 1.9, 0.16, STEEL, mat=TIN).move(2.28, 1.3, 3.42)
+    for i, x in enumerate((1.72, 2.30, 2.88)):
+        h = 0.92 if i != 1 else 1.12
+        p.tube(0.25, 0.12, "#2a2438", 14, mat=PLASTIC).move(x, 1.0, 3.58)
+        p.tube(0.11, h * 0.62, "#ff9a3a", 10, mat=NEON).move(x, 1.0, 3.72)
+        p.halo(x, 3.95, 0.75, "#ff9a3a", 0.70, 14, 0.7, 0.2 + i * 0.2)
+        spun(p, [(0.22, 0), (0.24, h * 0.5, "#d9d4ea", GLASS), (0.19, h * 0.86, "#d9d4ea", GLASS), (0.0, h, CHROME, TIN)], 14, x, 1.0, 3.70)
+    fender(p, -ax, r, 1.10, 6, 174, 0.75, orange, 0.11, -0.24)
+    fender(p, ax, r, 1.18, 2, 178, 0.75, orange, 0.11, -0.24)
+    headlamp(p, 4.26, 1.60, 0.30, 1, -0.08, long=10.0)
+    taillamp(p, -4.10, 1.40, 0.14, 0.46, -0.02)
+    bumper(p, 4.44, 0.92, 2.4, 0.16, y=0.0)
+    p.box(0.30, 0.10, 0.09, CHROME, mat=TIN, bottom=True).move(1.86, 0.0, 1.82)
+    underglow(p, -1.3, 1.3, WARM, 0.44)
+    return p
+
+
+def mv_platter():
+    """The record that is on. 1.38 in radius; it turns as fast as a record turns."""
+    p = Piece(371)
+    M.record(p, 0, 0, 1.38, 0, "disc_b", "#f0b429", n=36, ridges=4, t=0.05, hole=True, spin=20)
+    p.decal(shift(rect(0.10, 0.34, 0, 0.86), 0, 0, 1, 35), "#d9b382", TAPE, y=-0.05)
+    return p
+
+
+def mv_tone():
+    """Its arm. Joint at the pivot; it points down to the left, onto the record."""
+    p = Piece(372)
+    pts = [(0, 0, 0), (-0.05, -0.04, -0.55), (-0.34, -0.05, -1.05), (-0.98, -0.05, -1.32)]
+    p.wire(bent3(pts), 0.045, CHROME, TIN, k=6)
+    p.stick((0, 0, 0), (0.05, 0, 0.36), 0.10, "#2a2438", 10, PLASTIC)
+    p.sheet(shift(rrect(0.34, 0.20, 0.05, 0, -0.10, n=2), -1.06, -1.35, 1, 24), MAG, t=0.10, mat=PLASTIC, bevel=0.03).move(0, -0.10, 0)
+    return p
+
+
+# --- the other way: a taxi, a radio with two floors, a grand piano ------------------------------------------------------------------------------
+def mv_taxi():
+    """A cassette that learned to drive. It is always going the way you are not."""
+    p = Piece(380)
+    yel, blk = "#f2b61e", "#2a2438"
+    r, ax = 0.86, 2.05
+    zb = 0.58
+    floor_(p, -3.1, 3.1, 0.54, 0.34, 2.1, y=0.42)
+    body = [(-3.42, 0.98), (-3.30, zb)] + arch(-ax, r, 1.08, zb) + arch(ax, r, 1.08, zb) + [(3.24, zb), (3.38, 0.90), (3.34, 1.72), (3.02, 1.98), (1.62, 2.02), (1.34, 3.28), (1.06, 3.46), (-1.12, 3.46), (-1.42, 3.30), (-1.92, 2.04), (-3.16, 1.90), (-3.46, 1.62)]
+    w1 = rrect(1.02, 0.92, 0.42, -0.70, 2.20, n=5)
+    w2 = rrect(1.02, 0.92, 0.42, 0.56, 2.20, n=5)
+    pillow(p, _tidy(body), yel, 2.6, 0.24, 4, PLASTIC, holes=[w1, w2], crown=0.06, hole_deep=0.24)
+    inside(p, [(-1.7, 2.05), (1.4, 2.05), (1.1, 3.3), (-1.2, 3.3)], "#2a2148", 1.7)
+    for w in (w1, w2):
+        p.band(w, 0.09, blk, -0.075)
+        p.sheet(offset(w, -0.12), "#6a4fa0", t=0, mat=PAPER).move(-0.05, 1.66, 0.02)
+    steering(p, -1.10, 2.36, -1, 0.95)
+    p.box(0.5, 0.7, 0.75, "#a81f66", mat=KNIT).move(1.02, 1.05, 2.0)
+    # the check stripe, title sticker, screws in the corners
+    for i in range(22):
+        for j in range(2):
+            if (i + j) % 2 == 0:
+                x = -2.86 + i * 0.262
+                p.decal(rect(0.262, 0.13, x + 0.131, 1.70 + j * 0.13), blk, PAPER, y=-0.075)
+    p.sheet(rrect(1.86, 0.62, 0.06, 0.0, 0.92, n=2), MILK, t=0, mat=PAPER).move(0, -0.072, 0)
+    p.decal(rect(1.86, 0.09, 0.0, 1.00), MAG, PAPER, y=-0.082)
+    p.text("NIGHT FARE", 0.30, INK, 0.02, "BarlowCondensed-Bold", 0.0, -0.095, 1.17, res=1)
+    for x, z in ((-3.12, 1.42), (3.10, 1.42)):
+        M.screw(p, x, z, 0.075, -0.07)
+    groove(p, [(-0.06, 1.62), (-0.06, 3.28)], -0.075, 0.05)
+    groove(p, [(1.24, 0.74), (1.24, 2.10)], -0.075, 0.05)
+    p.box(0.26, 0.10, 0.08, CHROME, mat=TIN, bottom=True).move(0.18, -0.10, 1.98)
+    # the lamp on the roof
+    pillow(p, rrect(1.30, 0.50, 0.12, -0.05, 3.52, n=3), blk, 0.7, 0.08, 2, PLASTIC).move(0, 0.8, 0)
+    p.neon_text("TAXI", 0.40, WARM, -0.05, 0.76, 3.63, glow=3.0)
+    fender(p, -ax, r, 1.05, 4, 178, 0.62, blk, 0.10, -0.24)
+    fender(p, ax, r, 1.05, 2, 176, 0.62, blk, 0.10, -0.24)
+    headlamp(p, -3.40, 1.40, 0.26, -1, -0.04, long=9.0)
+    taillamp(p, 3.30, 1.24, 0.14, 0.40, -0.03)
+    bumper(p, -3.56, 0.74, 2.3, 0.14, y=0.1, s=-1)
+    bumper(p, 3.48, 0.74, 2.3, 0.13, y=0.1)
+    underglow(p, -0.9, 0.9, WARM, 0.36)
+    return p
+
+
+def mv_bus():
+    """A radio with two floors. The dial says where it is going, roughly."""
+    p = Piece(385)
+    wood, dark, cloth = "#a8623a", "#5e3222", "#c98a4e"
+    r, ax = 1.02, 2.95
+    zb = 0.72
+    floor_(p, -4.7, 4.7, 0.62, 0.42, 2.6, y=0.30)
+    leaf(p, -ax, 0.74)
+    leaf(p, ax, 0.74)
+    body = [(-4.92, zb + 0.26)] + arch(-ax, r, 1.22, zb + 0.26) + arch(ax, r, 1.22, zb + 0.26) + [(4.92, zb + 0.26), (4.92, 5.55), (4.55, 6.05), (4.0, 6.25), (-3.7, 6.25), (-4.40, 6.02), (-4.86, 5.35)]
+    ups = [rrect(1.22, 1.02, 0.18, x, 4.55, n=3) for x in (-2.75, -1.15, 0.45, 2.05, 3.65)]
+    cab = [(-4.50, 2.62), (-3.46, 2.62), (-3.46, 3.80), (-4.44, 3.80)]
+    dial = [(0.55 + math.cos(math.radians(a)) * 1.55, 2.32 + math.sin(math.radians(a)) * 1.55) for a in range(180, -1, -12)]
+    pillow(p, _tidy(body), wood, 2.8, 0.22, 4, WOOD, holes=ups + [cab], hole_deep=0.2, hole_col=dark, scale=1.0)
+    inside(p, rrect(8.3, 1.5, 0.1, 0.4, 4.35, n=2), "#e9b45a", 1.5)
+    for i, u in enumerate(ups):
+        p.band(u, 0.10, BRASS, -0.02)
+    inside(p, offset(cab, 0.08), "#2b2142", 1.7)
+    p.sheet(offset(cab, -0.16), "#7a5aa8", t=0, mat=PAPER).move(-0.06, 1.62, 0.04)
+    p.band(cab, 0.09, BRASS, -0.02)
+    steering(p, -4.16, 2.86, -1, 0.85)
+    # grille cloth behind three slats, dial with stations, knobs
+    p.sheet(rrect(1.86, 1.46, 0.18, -2.32, 2.46, n=3), cloth, t=0, mat=KNIT).move(0, -0.02, 0)
+    for i in range(5):
+        p.sheet(rrect(0.12, 1.46, 0.05, -3.04 + 0.36 * i, 2.46, n=2), dark, t=0.10, mat=WOOD, bevel=0.03).move(0, -0.11, 0)
+    p.band(rrect(1.94, 1.54, 0.20, -2.32, 2.42, n=3), 0.09, BRASS, -0.05)
+    p.sheet(dial, "#ffe2a8", t=0, mat=SCREEN).move(0, 0, 0)
+    for f in {f for v in p.last for f in v.link_faces}:
+        for l in f.loops:
+            l[p.col] = (*lin("#fff0c8"), PAPER / 32.0)
+        f[p.edge] = 0
+    p.move(0, -0.02, 0)
+    p.band(dial, 0.12, BRASS, -0.05)
+    for a in range(20, 161, 14):
+        c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+        p.band([(0.55 + c * 1.18, 2.32 + s_ * 1.18), (0.55 + c * 1.40, 2.32 + s_ * 1.40)], 0.05, INK, -0.04, False)
+    p.text("moon   rain   home", 0.22, "#a02818", 0.02, "SpecialElite-Regular", 0.55, -0.045, 2.86, res=1)
+    p.neon(arc(1.66, 178, 2, 18, 0.55, 2.32), WARM, r=0.045, y=-0.10, glow=6)
+    for x, d in ((2.75, 40), (3.75, -60)):
+        M.knob(p, x, 2.90, 0.36, -0.03, dark, BRASS, deg=d, n=18, tall=0.20)
+    p.band([(-4.80, 4.16), (4.86, 4.16)], 0.10, BRASS, -0.02, False)
+    p.band([(-4.82, 2.12), (-4.2, 2.12), (4.86, 2.12)], 0.08, BRASS, -0.02, False)
+    p.printed("poster_dj", 3.10, 3.62, 0.72, -0.03, 4, wood)
+    p.printed("price", 4.30, 3.62, 0.62, -0.03, -8, wood)
+    # roof: a parcel, a suitcase, the socket of the aerial
+    p.box(0.6, 0.6, 0.22, "#2a2438", mat=PLASTIC).move(3.4, 1.6, 6.22)
+    speck_box(p, -1.9, 6.24, 1.3, 0.85, K, 0.7, 1.2, label="stamp_moon")
+    p.sheet(rrect(1.5, 0.95, 0.12, 0.0, 6.24, n=2), "#c2402e", t=0.8, mat=CORK, bevel=0.06).move(0, 0.8, 0)
+    p.wire([(-0.25, 0.86, 7.16), (-0.2, 0.86, 7.32), (0.2, 0.86, 7.32), (0.25, 0.86, 7.16)], 0.04, "#2a2438", PLASTIC)
+    p.wire([(-2.7, 0.9, 6.26), (-2.0, 0.75, 7.14), (0.7, 0.75, 7.22), (0.95, 0.9, 6.26)], 0.03, CREAM, PAPER, k=5)
+    fender(p, -ax, r, 1.20, 2, 178, 0.75, dark, 0.12, -0.24, WOOD)
+    fender(p, ax, r, 1.20, 2, 178, 0.75, dark, 0.12, -0.24, WOOD)
+    headlamp(p, -4.92, 1.62, 0.32, -1, -0.06, long=10.0)
+    taillamp(p, 4.84, 1.42, 0.16, 0.52, -0.03)
+    bumper(p, -5.06, 0.92, 2.6, 0.17, y=0.0, s=-1)
+    bumper(p, 5.02, 0.92, 2.6, 0.15, y=0.0)
+    underglow(p, -1.5, 1.5, WARM, 0.44)
+    return p
+
+
+def mv_needle():
+    """The needle of the big dial. Joint at its foot, 1.35 long, straight up."""
+    p = Piece(386)
+    p.sheet([(-0.045, 0), (0.045, 0), (0.012, 1.30), (-0.012, 1.30)], "#e23b2e", t=0.05, mat=PLASTIC, bevel=0.01)
+    p.sheet(circle(0.15, 14), BRASS, t=0.10, mat=TIN, bevel=0.03).move(0, -0.06, 0)
+    return p
+
+
+def mv_limo():
+    """A grand piano on its way to a concert. The lid stays open, for the sound."""
+    p = Piece(390)
+    lac, wine = "#4a2a66", "#c2246c"
+    r, ax = 0.92, 3.15
+    zb = 0.60
+    floor_(p, -4.9, 4.9, 0.56, 0.36, 2.3, y=0.42)
+    low_ = [(-5.05, 1.02), (-4.86, zb)] + arch(-ax, r, 1.14, zb) + arch(ax, r, 1.14, zb) + [(4.70, zb), (4.95, 0.94), (4.96, 1.78), (4.60, 2.24), (3.2, 2.46), (0.6, 2.52), (-1.45, 2.48), (-3.20, 2.36), (-4.80, 2.10), (-5.12, 1.68)]
+    pillow(p, _tidy(low_), lac, 2.7, 0.15, 3, PLASTIC)
+    p.band([(-4.86, 1.84), (-4.30, 2.02)], 0.05, BRASS, -0.02, False)
+    p.band([(-1.92, 2.16), (0.4, 2.26), (1.95, 2.24)], 0.05, BRASS, -0.02, False)
+    p.band([(4.24, 2.08), (4.78, 1.86)], 0.05, BRASS, -0.02, False)
+    # keys along the flank
+    kx0, kz, kn = -1.62, 1.02, 26
+    pillow(p, rrect(3.62, 0.72, 0.08, 0.02, kz - 0.10, n=2), "#241632", 0.3, 0.06, 2, PLASTIC).move(0, -0.18, 0)
+    for i in range(kn):
+        p.box(0.120, 0.06, 0.50, MILK, mat=PLASTIC, bottom=True).move(kx0 + 0.06 + i * 0.128, -0.22, kz + 0.02)
+        if i % 7 in (0, 1, 3, 4, 5):
+            p.box(0.075, 0.08, 0.30, "#17131f", mat=PLASTIC, bottom=True).move(kx0 + 0.124 + i * 0.128, -0.26, kz + 0.22)
+    # strings under the lid, lid on its stick
+    p.sheet([(0.55, 2.44), (4.20, 2.24), (3.6, 2.60), (0.55, 2.86)], BRASS, t=0.06, mat=TIN, bevel=0.02).move(0, 0.9, 0)
+    for i in range(9):
+        p.stick((0.70 + 0.10 * i, 0.86, 2.46), (3.9 - 0.18 * i, 0.86, 2.36 + 0.03 * i), 0.012, "#ffe2a8", 4, TIN)
+    lid = [(4.55, 2.18), (4.30, 3.10), (3.40, 4.05), (1.90, 4.62), (0.60, 4.55), (0.50, 4.40), (1.80, 4.44), (3.22, 3.90), (4.06, 3.04), (4.36, 2.18)]
+    pillow(p, lid, lac, 1.5, 0.05, 2, PLASTIC, side=shade(lac, 1.3)).move(0, 1.0, 0)
+    p.sheet([(4.36, 2.24), (4.06, 3.04), (3.22, 3.88), (1.80, 4.42), (0.62, 4.38), (0.62, 2.60)], wine, t=0, mat=KNIT).move(0, 2.45, 0)
+    p.stick((1.05, 0.98, 2.56), (1.55, 1.02, 4.44), 0.045, BRASS, 7, TIN)
+    # the driver's place, open, with a windscreen and a red seat
+    pillow(p, smooth([(-2.02, 2.24), (-1.30, 2.32), (-1.18, 3.06), (-1.44, 3.18), (-1.66, 2.66), (-2.02, 2.56)], 1), wine, 1.5, 0.12, 3, KNIT).move(0, 0.55, 0)
+    p.sheet([(-3.36, 2.14), (-3.24, 2.14), (-2.86, 2.92), (-2.98, 2.96)], CHROME, t=1.6, mat=TIN, bevel=0.03).move(0, 0.45, 0)
+    steering(p, -2.74, 2.56, -1, 1.1)
+    # grille of organ pipes
+    for i in range(6):
+        p.tube(0.085, 0.72 - 0.05 * i, BRASS, 8, mat=TIN).move(-4.98 + 0.17 * i, 0.06, 1.02)
+    fender(p, -ax, r, 1.10, 2, 178, 0.66, wine, 0.10, -0.26)
+    fender(p, ax, r, 1.10, 2, 178, 0.66, wine, 0.10, -0.26)
+    headlamp(p, -4.98, 1.60, 0.27, -1, -0.10, BRASS and LAMP_, BRASS, long=9.5)
+    taillamp(p, 4.88, 1.18, 0.14, 0.44, -0.06)
+    bumper(p, -5.24, 0.80, 2.4, 0.13, BRASS, y=0.1, s=-1)
+    bumper(p, 5.06, 0.80, 2.4, 0.13, BRASS, y=0.1)
+    p.printed("disc_a", 4.36, 1.42, 0.42, -0.11, 0, lac)
+    underglow(p, -1.8, 1.8, VIO, 0.36)
+    return p
+
+
+def mv_hammers():
+    """A row of felt hammers. They jump with the music. Joint in the middle of their rail."""
+    p = Piece(391)
+    p.box(2.4, 0.16, 0.12, "#5e3222", mat=WOOD, bottom=True)
+    for i in range(9):
+        x = -1.08 + i * 0.27
+        p.stick((x, 0, 0.08), (x + 0.05, 0, 0.62), 0.028, "#e3c08c", 5, WOOD)
+        p.ball(0.095, "#e8604c" if i % 2 else MILK, 9, 6, KNIT, squash=1.3).move(x + 0.05, 0, 0.68)
+    return p
+
+
+def mv_maestro():
+    """The chauffeur, who is also the pianist. White tie."""
+    p = Piece(392)
+    p.box(0.62, 0.62, 0.70, "#2a2438", mat=KNIT).move(0, 0, -0.62)
+    p.sheet([(-0.16, 0.02), (-0.02, -0.05), (-0.16, -0.12)][::-1], WHITE, t=0.05, mat=PAPER).move(0, -0.36, 0)
+    p.sheet([(0.12, 0.02), (-0.02, -0.05), (0.12, -0.12)], WHITE, t=0.05, mat=PAPER).move(0, -0.36, 0)
+    cork_man(p, 0.42, 0.96, "#a04dff", -1, grin="mouth_ooh")
+    m = p.mark()
+    p.tube(0.52, 0.06, "#2a2438", 18, mat=KNIT)
+    p.tube(0.34, 0.52, "#2a2438", 18, r2=0.38, mat=KNIT, lid="#3a3352")
+    p.tube(0.35, 0.10, MAG, 18, mat=KNIT, open_=True).move(0, 0, 0.05)
+    p.group(m).turn(7, "Y").move(0, 0, 0.95)
+    return p
+
+
+def mv_candles():
+    """Three candles on an arm: it is that kind of piano. Joint at the foot."""
+    p = Piece(393)
+    p.stick((0, 0, 0), (0, 0, 0.55), 0.045, BRASS, 7, TIN)
+    p.wire(bent3([(-0.42, 0, 0.62), (-0.36, 0, 0.44), (0, 0, 0.40), (0.36, 0, 0.44), (0.42, 0, 0.62)]), 0.035, BRASS, TIN, k=6)
+    for x, z in ((-0.42, 0.62), (0, 0.55), (0.42, 0.62)):
+        p.tube(0.10, 0.04, BRASS, 10, mat=TIN).move(x, 0, z)
+        p.tube(0.055, 0.34, MILK, 8, mat=PLASTIC).move(x, 0, z + 0.04)
+        p.ball(0.06, "#ffc45a", 8, 6, NEON, squash=1.9).move(x, 0, z + 0.48)
+        p.halo(x, z + 0.48, 0.55, "#ffb04a", -0.08, 12, 0.8, 0.3 + x)
+    return p
+
+
+# --- in the air -----------------------------------------------------------------------------------------------------------------------------
+def mv_ball():
+    """A mirror ball with the evening off. It carries its own loudspeaker."""
+    p = Piece(395)
+    n, rings, r = 18, 10, 1.75
+    for j in range(rings):
+        for i in range(n):
+            a0, a1 = math.tau * i / n, math.tau * (i + 1) / n
+            b0, b1 = math.pi * j / rings, math.pi * (j + 1) / rings
+            if math.sin((a0 + a1) / 2) > 0.3:
+                continue
+            P = [Vector((math.cos(a) * math.sin(b), math.sin(a) * math.sin(b), math.cos(b))) * r for a, b in ((a0, b1), (a1, b1), (a1, b0), (a0, b0))]
+            cen = sum(P, Vector()) / 4
+            P = [cen + (q - cen) * 0.90 for q in P]
+            c = ("#d9d3ea", "#b9b2d4", "#8f86b4", "#e8c2e0", "#a9c0ee")[(i * 5 + j * 3 + (i * j) % 7) % 5]
+            f = p.bm.faces.new([p.bm.verts.new(q) for q in P])
+            f.normal_update()
+            if f.normal.dot(cen) < 0:
+                f.normal_flip()
+            p._paint((f,), c, FOIL, 3.0)
+    p.ball(r * 0.965, "#3b3458", 18, 10, PLASTIC)
+    p.tube(0.36, 0.36, CHROME, 12, mat=TIN).move(0, 0, r - 0.04)
+    p.tube(0.30, 0.24, CHROME, 12, mat=TIN).move(0, 0, -r - 0.16)
+    for a in (-52, 52):                                            # two small propellers keep it up
+        x, z = math.sin(math.radians(a)) * r, math.cos(math.radians(a)) * r
+        p.stick((x * 0.95, 0, z * 0.95), (x * 1.25, 0, z * 1.25), 0.06, CHROME, 6, TIN)
+    return p
+
+
+def mv_prop():
+    """A propeller seen from the side: a blur would be a lie, so it turns. Joint in its middle."""
+    p = Piece(396)
+    p.ball(0.12, MAG, 10, 6, PLASTIC)
+    for k in (-1, 1):
+        p.sheet([(q[0] * k, q[1]) for q in smooth([(0.05, -0.05), (0.85, -0.13), (0.98, 0.02), (0.80, 0.13), (0.05, 0.06)], 1)][::k], MILK, t=0.04, mat=PLASTIC, bevel=0)
+    return p
+
+
+def mv_speaker():
+    """The loudspeaker that dangles below. Joint at the top of its cords."""
+    p = Piece(397)
+    for x in (-1, 1):
+        p.stick((0, 0, 0), (x * 0.60, 0, -1.10), 0.03, CHROME, 5, TIN)
+    pillow(p, rrect(1.56, 1.66, 0.14, 0, -2.76, n=3), PLUM, 1.1, 0.10, 3, CARD, holes=[circle(0.54, 18, 0, -1.92)], hole_deep=0.3).move(0, -0.5, 0)
+    M.speaker(p, 0, -1.92, 0.55, y=-0.5, n=18, cap_=MAG, screws=4, deep=0.3)
+    for x in (-0.52, 0.52):
+        M.screw(p, x, -2.62, 0.06, -0.52)
+    M.dot(p, 0.0, -2.60, 0.07, LIM, -0.54, 6)
+    return p
+
+
 NEON_POWER = 14.0
 PROPS = [
     ("mv_w_reel", mv_w_reel, 1.3), ("mv_w_record", mv_w_record, 1.3), ("mv_w_gold", mv_w_gold, 1.3), ("mv_w_cd", mv_w_cd, 1.3), ("mv_w_knob", mv_w_knob, 1.3),
+    ("mv_w_drive", mv_w_drive, 1.3), ("mv_w_train", mv_w_train, 1.3), ("mv_rod", mv_rod, 0.8),
     ("mv_reel", mv_reel, 1.2), ("mv_dj", mv_dj, 1.4), ("mv_sock", mv_sock, 1.4), ("mv_peg", mv_peg, 1.4), ("mv_spool", mv_spool, 1.4), ("mv_dice", mv_dice, 1.0),
-    ("mv_aerial", mv_aerial, 0.8), ("mv_aerial2", mv_aerial2, 0.8), ("mv_cone", mv_cone, 1.2), ("mv_brake", mv_brake, 0.3),
-    ("mv_coupe", mv_coupe, 1.5), ("mv_van", mv_van, 1.4),
+    ("mv_racer", mv_racer, 1.3), ("mv_conductor", mv_conductor, 1.3), ("mv_rider", mv_rider, 1.2), ("mv_maestro", mv_maestro, 1.3),
+    ("mv_aerial", mv_aerial, 0.8), ("mv_aerial2", mv_aerial2, 0.8), ("mv_cone", mv_cone, 1.2), ("mv_brake", mv_brake, 0.3), ("mv_lantern", mv_lantern, 0.8), ("mv_cord", mv_cord, 0.8), ("mv_scarf", mv_scarf, 0.8),
+    ("mv_platter", mv_platter, 1.1), ("mv_tone", mv_tone, 0.8), ("mv_needle", mv_needle, 0.8), ("mv_hammers", mv_hammers, 0.9), ("mv_candles", mv_candles, 0.8),
+    ("mv_prop", mv_prop, 0.8), ("mv_speaker", mv_speaker, 1.2),
+    ("mv_coupe", mv_coupe, 1.5), ("mv_van", mv_van, 1.4), ("mv_scoot", mv_scoot, 1.5), ("mv_deck", mv_deck, 1.3), ("mv_taxi", mv_taxi, 1.4), ("mv_bus", mv_bus, 1.2), ("mv_limo", mv_limo, 1.3), ("mv_ball", mv_ball, 1.1),
+    ("mv_loco", mv_loco, 1.5), ("mv_wag_a", mv_wag_a, 1.3), ("mv_wag_b", mv_wag_b, 1.3), ("mv_wag_tail", mv_wag_tail, 1.3), ("mv_rail", mv_rail, 0.5),
 ]
-AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in ("mv_coupe", "mv_van"))
+_BODIES = ("mv_coupe", "mv_van", "mv_scoot", "mv_deck", "mv_taxi", "mv_bus", "mv_limo", "mv_loco", "mv_wag_a", "mv_wag_b", "mv_wag_tail")
+AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in _BODIES)
+_TRAIN = dict(axles=[(-1.2, 0.62), (1.2, 0.62)], wheels="mv_w_train", track=(0.12, 2.25), hz=4.2, damp=0.45, cg=0.5, belly=0.75, nose=2.0, tail=-2.0, high=ROOF)
+_PEOPLE = [("mv_reel", (-0.80, 0.30, 2.41), "spin", dict(gear=0.20)), ("mv_reel", (0.80, 0.30, 2.41), "spin", dict(gear=0.26)),
+           ("mv_rider", (-0.06, 0.62, 2.02), "bob", dict(hz=2.4, damp=0.2, far=0.12, lean=0.8, nod=0.05))]
 RIGS = {
     "coupe": dict(body="mv_coupe", nose=4.35, tail=-4.6, high=3.1, axles=[(-2.38, 0.86), (2.38, 0.86)], wheels="mv_w_reel", track=(0.12, 2.25),
                   hz=1.9, damp=0.24, cg=0.9, pull=4.2, top=1.12, belly=0.52, belly_nose=0.50, puff=(-4.6, 0.7, 0.8),
@@ -343,4 +988,46 @@ RIGS = {
                        ("mv_sock", (2.62, 1.0, 2.02), "bob", dict(hz=2.1, damp=0.16, far=0.24, lean=0.8, nod=0.06)),
                        ("mv_aerial2", (-4.05, 1.9, 4.68), "whip", dict(hz=1.5, damp=0.05, len=1.9)),
                        ("mv_brake", (-4.42, -0.12, 1.67), "brake")]),
+    "scoot": dict(body="mv_scoot", nose=2.2, tail=-1.95, high=2.6, axles=[(-1.12, 0.66), (1.20, 0.66)], wheels="mv_w_cd", track=(0.12, 1.35),
+                  hz=2.3, damp=0.22, cg=1.0, pull=5.5, top=1.22, belly=0.5, puff=(-1.7, 0.75, 1.0),
+                  parts=[("mv_racer", (-0.52, 0.72, 2.20), "bob", dict(hz=2.4, damp=0.2, far=0.14, lean=0.7, nod=0.04)),
+                         ("mv_scarf", (-0.72, 0.66, 2.34), "whip", dict(hz=1.3, damp=0.10, len=1.0, dir=180, wind=0.010)),
+                         ("mv_cord", (-1.70, 0.75, 1.12), "whip", dict(hz=0.9, damp=0.10, len=1.8, dir=180, wind=0.004)),
+                         ("mv_brake", (-1.42, 0.30, 1.56), "brake")]),
+    "deck": dict(body="mv_deck", nose=4.65, tail=-4.4, high=4.8, axles=[(-2.62, 1.0), (2.62, 1.0)], wheels="mv_w_gold", track=(0.10, 2.4),
+                 hz=1.5, damp=0.24, cg=1.7, pull=2.8, top=0.92, belly=0.70, belly_nose=0.76, belly_tail=0.74, puff=(-4.4, 0.6, 0.9),
+                 parts=[("mv_platter", (-1.86, -0.20, 3.14), "spin", dict(idle=0.555)), ("mv_tone", (0.58, -0.30, 4.02), "wag", dict(amp=0.035, hz=0.12, mid=0.04)),
+                        ("mv_sock", (2.42, 1.0, 1.82), "bob", dict(hz=2.1, damp=0.16, far=0.24, lean=0.8, nod=0.06)),
+                        ("mv_aerial", (3.12, 1.9, 3.44), "whip", dict(hz=1.6, damp=0.06, len=1.7)),
+                        ("mv_brake", (-4.10, -0.12, 1.63), "brake")]),
+    "taxi": dict(body="mv_taxi", nose=3.62, tail=-3.72, high=3.5, axles=[(-2.05, 0.86), (2.05, 0.86)], wheels="mv_w_reel", track=(0.12, 2.25),
+                 hz=1.7, damp=0.20, cg=1.1, pull=3.8, top=1.1, belly=0.54, puff=(3.5, 0.6, 0.7),
+                 parts=[("mv_peg", (-0.56, 1.02, 1.98), "bob", dict(hz=2.3, damp=0.18, far=0.18, lean=0.9, nod=0.06)),
+                        ("mv_dice", (-1.08, 0.52, 3.10), "hang", dict(len=0.45, damp=1.2)),
+                        ("mv_aerial", (2.4, 1.8, 1.98), "whip", dict(hz=1.8, damp=0.07, len=1.6)),
+                        ("mv_brake", (3.30, -0.16, 1.44), "brake")]),
+    "bus": dict(body="mv_bus", nose=5.15, tail=-5.25, high=6.25, axles=[(-2.95, 1.02), (2.95, 1.02)], wheels="mv_w_knob", track=(0.10, 2.5),
+                hz=1.25, damp=0.20, cg=2.4, pull=2.4, top=0.85, belly=0.60, belly_nose=0.74, belly_tail=0.74, puff=(5.1, 0.6, 0.8),
+                parts=[("mv_needle", (0.55, -0.06, 2.34), "wag", dict(amp=0.85, hz=0.06)),
+                       ("mv_peg", (-3.98, 1.0, 2.42), "bob", dict(hz=2.0, damp=0.18, far=0.2, lean=0.8, nod=0.05)),
+                       ("mv_rider", (-2.75, 0.7, 4.02), "peep", dict(up=0.42, off=0.0)), ("mv_rider", (0.45, 0.7, 4.02), "peep", dict(up=0.42, off=2.0)), ("mv_conductor", (2.05, 0.7, 3.92), "peep", dict(up=0.42, off=4.0)),
+                       ("mv_aerial2", (3.4, 1.6, 6.42), "whip", dict(hz=1.3, damp=0.05, len=2.0)),
+                       ("mv_brake", (4.84, -0.12, 1.68), "brake")]),
+    "limo": dict(body="mv_limo", nose=5.2, tail=-5.4, high=2.5, axles=[(-3.15, 0.92), (3.15, 0.92)], wheels="mv_w_record", track=(0.12, 2.35),
+                 hz=1.35, damp=0.16, cg=0.9, pull=3.2, top=1.0, belly=0.54, belly_nose=0.62, belly_tail=0.62, puff=(5.0, 0.6, 0.7),
+                 parts=[("mv_hammers", (2.25, 0.80, 2.42), "beat", dict(by=0.0, grow=0.22, on=0)),
+                        ("mv_maestro", (-1.98, 1.15, 2.86), "bob", dict(hz=2.0, damp=0.16, far=0.2, lean=0.8, nod=0.08)),
+                        ("mv_candles", (-0.55, 1.2, 2.44), "whip", dict(hz=2.6, damp=0.10, len=0.9)),
+                        ("mv_brake", (4.88, -0.18, 1.40), "brake")]),
+    "ball": dict(body="mv_ball", nose=2.4, tail=-2.4, high=2.0, axles=[(-0.9, 0.1), (0.9, 0.1)], wheels="", floats=True, hz=0.8, damp=0.35, cg=0.4, round=2.0, pull=1.2,
+                 parts=[("mv_speaker", (0, 0, -1.86), "hang", dict(len=1.9, damp=0.5, wind=0.35)), ("mv_prop", (-1.72, 0, 1.35), "spin", dict(idle=5.3)), ("mv_prop", (1.72, 0, 1.35), "spin", dict(idle=-5.7))]),
+    # the 4:15. It does not run in a lane; mixtape.gd takes it out of the station
+    "loco": dict(body="mv_loco", nose=3.35, tail=-2.75, high=ROOF, axles=[(-1.72, 0.80), (0.12, 0.80), (2.02, 0.62)], wheels=["mv_w_drive", "mv_w_drive", "mv_w_train"], track=(0.12, 2.25),
+                 hz=4.0, damp=0.45, cg=0.5, belly=0.95, belly_nose=0.20, puff=(2.28, 1.18, 4.3), chimney=True,
+                 parts=[("mv_rod", (0, -0.20, 0), "rod", dict(axle=0, rr=0.40)), ("mv_spool", (-1.72, 0.85, 2.02), "bob", dict(hz=2.2, damp=0.2, far=0.14, lean=0.8, nod=0.06)),
+                        ("mv_brake", (-2.66, -0.06, 2.15), "brake")]),
+    "wag_a": dict(_TRAIN, body="mv_wag_a", parts=_PEOPLE),
+    "wag_b": dict(_TRAIN, body="mv_wag_b", parts=_PEOPLE),
+    "wag_tail": dict(_TRAIN, body="mv_wag_tail", parts=[("mv_conductor", (-1.36, 0.70, 1.86), "bob", dict(hz=1.9, damp=0.18, far=0.14, lean=0.7, nod=0.05)),
+                                                          ("mv_lantern", (-1.84, -0.10, 3.20), "hang", dict(len=0.6, damp=0.5, wind=0.10)), ("mv_brake", (-1.96, -0.10, 1.47), "brake")]),
 }

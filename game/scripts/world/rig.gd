@@ -107,7 +107,7 @@ func settle(at: float, road: Callable) -> void:
 	var mx := 0.0
 	var my := 0.0
 	for i in n:
-		hub[i] = road.call(x + _ax[i]) + _r[i]
+		hub[i] = road.call(x + _ax[i]) + _r[i] / cos(atan(0.5 * (road.call(x + _ax[i] + 1.0) - road.call(x + _ax[i] - 1.0))))
 		hub_v[i] = 0.0
 		down[i] = 1
 		mx += _ax[i] / n
@@ -117,8 +117,10 @@ func settle(at: float, road: Callable) -> void:
 	for i in n:
 		num += (_ax[i] - mx) * (hub[i] - _r[i] - my)
 		den += (_ax[i] - mx) * (_ax[i] - mx)
-	p = num / den if den > 0.01 else atan((road.call(x + 1.0) - road.call(x - 1.0)) * 0.5)
-	y = my - p * mx
+	p = atan(num / den) if den > 0.01 else atan((road.call(x + 1.0) - road.call(x - 1.0)) * 0.5)
+	y = my - sin(p) * mx
+	for i in n:                                          # once more, now that the slope is known
+		hub[i] = road.call(x + _ax[i] * cos(p) - _r[i] * sin(p)) + _r[i] / cos(p)
 	vy = 0.0
 	w = 0.0
 	_fresh = true
@@ -136,7 +138,7 @@ func ride(dt: float, nx: float, nv: float, acc: float, road: Callable) -> void:
 	var n := clampi(ceili(dt / H), 1, 10)
 	var h := minf(dt, 0.1) / n
 	var x0 := x
-	turn += nx - x0
+	turn += (nx - x0) / maxf(cos(p), 0.3)
 	v = nv
 	a = acc
 	clock += dt
@@ -151,11 +153,12 @@ func _step(h: float, road: Callable) -> void:
 	var fy := 0.0
 	var mo := 0.0
 	var sp := sin(p)
+	var cp := maxf(cos(p), 0.3)
 	for i in _ax.size():
 		var r := _r[i]
 		var arm := _ax[i]
-		var g: float = road.call(x + arm - r * sp) + r
-		var mount := y + sp * arm + r - lift[i]
+		var g: float = road.call(x + arm * cp - r * sp) + r / cp
+		var mount := y + sp * arm + r * cp - lift[i]
 		var mv := vy + w * arm
 		if floats:
 			hub_v[i] = (g - hub[i]) / h if not _fresh else 0.0
@@ -186,7 +189,7 @@ func _step(h: float, road: Callable) -> void:
 	if not floats:
 		scrape = maxf(scrape - h * 2.0, 0.0)
 		for e in _ends:                                # chin and tail: they scrape, they do not dig
-			var c: float = road.call(x + e.x - e.y * sp) + 0.03 - (y + sp * e.x + e.y)
+			var c: float = road.call(x + e.x * cp - e.y * sp) + 0.03 - (y + sp * e.x + e.y * cp)
 			if c > 0.0:
 				var f := (_k * 6.0) * c - _c * 1.5 * minf(vy + w * e.x - v * sp, 0.0)
 				fy += f
@@ -288,7 +291,13 @@ func pose() -> Transform3D:
 func wheel(i: int, side: int) -> Transform3D:
 	var r := _r[i]
 	var track: Array = def.track
-	return Transform3D(Basis(Vector3.BACK, -turn / r), Vector3(x + _ax[i] - r * sin(p), hub[i], z + float(track[side])))
+	return Transform3D(Basis(Vector3.BACK, -turn / r), Vector3(x + _ax[i] * cos(p) - r * sin(p), hub[i], z + float(track[side])))
+
+
+## How far wheel i is off the road, metres. Negative: it has sunk in.
+func gap(i: int, road: Callable) -> float:
+	var cp := maxf(cos(p), 0.3)
+	return hub[i] - _r[i] / cp - road.call(x + _ax[i] * cp - _r[i] * sin(p))
 
 
 func bit_pose(b: Bit, body: Transform3D) -> Transform3D:
@@ -307,7 +316,7 @@ func bit_pose(b: Bit, body: Transform3D) -> Transform3D:
 		"coil":
 			var i: int = b.d.get("axle", 0)
 			var top := body * b.at
-			var foot := Vector3(x + _ax[i] - _r[i] * sin(p), hub[i], top.z)
+			var foot := Vector3(x + _ax[i] * cos(p) - _r[i] * sin(p), hub[i], top.z)
 			var d := top - foot
 			var long := maxf(d.length(), 0.05)
 			return Transform3D(Basis(Vector3.BACK, atan2(-d.x, d.y)) * Basis.from_scale(Vector3(1.0, long / float(b.d.long), 1.0)), foot)
@@ -318,4 +327,4 @@ func bit_pose(b: Bit, body: Transform3D) -> Transform3D:
 
 ## How high its roof is above a point of the road, for whoever wants to land on it.
 func roof(at: float) -> float:
-	return y + float(def.high) + sin(p) * (at - x)
+	return y + float(def.high) / maxf(cos(p), 0.3) + tan(p) * (at - x)

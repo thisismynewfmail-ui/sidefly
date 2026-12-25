@@ -62,6 +62,7 @@ var _snap := true
 var _slow := 1.0
 var _slow_t := 0.0
 var _wind := 0.0
+var _deep := 0.0                         ## how far behind its usual place the letter is: on a roof
 var _still_t := 0.0
 var _rest: Dictionary = {}
 var _grab_t := 0.0
@@ -449,7 +450,7 @@ func _process(real_dt: float) -> void:
 		Mode.FLIGHT:
 			_fly(dt)
 		Mode.STILL:
-			session.clock += dt
+			session.idle(dt)
 			_still_t += dt
 			if _gate_t < 0.0:
 				plane.still(session.m.theta, session.dir < 0.0)
@@ -467,9 +468,15 @@ func _process(real_dt: float) -> void:
 				p.y = maxf(p.y, minf(session.view_y(), gen.terrain.height(p.x, session.clock) + 0.3))
 		if mode == Mode.STILL and _gate_t >= 0.0:
 			p = _gate_p
-		plane.position = Vector3(p.x, p.y, 0.0)
+		# a letter on a roof lies in the middle of it; everywhere else it is in front of everything
+		var deep := 0.0
+		if (mode == Mode.FLIGHT or mode == Mode.STILL) and not session.riding.is_empty():
+			deep = -2.1 * smoothstep(3.2, 0.7, session.m.y - float(session.riding.top))
+		_deep = lerpf(_deep, deep, 1.0 - exp(-real_dt * 7.0))
+		plane.position = Vector3(p.x, p.y, _deep)
+		trail.position.z = _deep
 		stage.plane_at = p
-		backing.position = Vector3(p.x, p.y, -1.6 * plane.scale.x)
+		backing.position = Vector3(p.x, p.y, _deep - 1.6 * plane.scale.x)
 		backing.rotation.z = plane.body.rotation.z
 		backing.scale = Vector3.ONE * plane.scale.x * (_cam.z / 50.0 if mode == Mode.FLIGHT else 1.0)
 		_back = move_toward(_back, 0.0 if mode == Mode.OFF else (0.50 if mode != Mode.FLIGHT else 0.34), real_dt * 0.8)
@@ -547,7 +554,7 @@ func _arm(p: Vector2) -> Vector2:
 
 
 func _hold(dt: float) -> void:
-	session.clock += dt
+	session.idle(dt)
 	if mode == Mode.HELD:
 		_in_hand(dt)
 	else:
@@ -887,9 +894,13 @@ func _snap_after_punch(dx: float) -> void:
 
 func _shade(p: Vector2) -> void:
 	var g := gen.terrain.height(p.x, session.clock)
+	var lean := gen.terrain.slope(p.x, session.clock)
+	if _deep < -0.8 and not session.riding.is_empty():                # it falls on the roof
+		g = session.riding.top
+		lean = session.riding.slope
 	var h := maxf(p.y - g, 0.0)
-	shadow.position = Vector3(p.x + h * 0.10, g + 0.06, -h * 0.10)
-	shadow.rotation.z = atan(gen.terrain.slope(p.x, session.clock))
+	shadow.position = Vector3(p.x + h * 0.10, g + 0.06, _deep - h * 0.10)
+	shadow.rotation.z = atan(lean)
 	shadow.scale = Vector3.ONE * (1.0 + h * 0.03)
 	(shadow.material_override as ShaderMaterial).set_shader_parameter("dark", 0.62 * exp(-h / 14.0))
 	shadow.visible = h < 60.0 and stage.world != 3
