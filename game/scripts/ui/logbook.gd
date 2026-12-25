@@ -87,15 +87,28 @@ func close() -> void:
 func _layout() -> void:
 	var s := size
 	var w := minf(1560.0, s.x - 50.0)
-	var h := minf(930.0, s.y - 70.0)
+	var h := minf(930.0 if s.x > s.y * 0.95 else 1380.0, s.y - 70.0)
 	board.size = Vector2(w, h)
 	board.home = Vector2((s.x - w) * 0.5, (s.y - h) * 0.5 - 6.0)
 	var n := _tabs.size()
-	var bw := minf(280.0, (w - 200.0) / n - 12.0)
+	var room := w - 56.0 - 132.0                             # up to the red button
+	var bw := minf(280.0, room / n - 12.0)
+	var words := bw >= 205.0                                 # in a narrow window only the open page says its name
+	var fs := 36
+	while words and Ui.width(Ui.BIG, "Handbook", fs) + fs * 1.25 > bw - 46.0 and fs > 20:
+		fs -= 1
+	var x := 56.0
 	for i in n:
-		_tabs[i].size = Vector2(bw, 78)
-		_tabs[i].font_size = 36 if bw > 250.0 else (28 if bw > 190.0 else 22)
-		_tabs[i].position = Vector2(56.0 + i * (bw + 12.0), 30.0)
+		var b := _tabs[i]
+		var here: bool = TABS[i][0] == tab
+		var c := bw if words else (264.0 if here else clampf((room - 276.0) / (n - 1) - 12.0, 72.0, 118.0))
+		b.text = TABS[i][1] if words or here else ""
+		b.tip = "" if b.text != "" else String(TABS[i][1])
+		b.font_size = fs if words else 34
+		b.custom_minimum_size = Vector2(c, 78)
+		b.size = Vector2(c, 78)
+		b.position = Vector2(x, 30.0)
+		x += c + 12.0
 	shut_.position = Vector2(w - 120.0, 26.0)
 	flip.visible = tab == "stamps"
 	flip.text = "Stamps" if page.hidden_ones else "Secrets"
@@ -265,7 +278,7 @@ class Page extends Control:
 			while Ui.width(Ui.BOLD, c.title, fs) > q.size.x - 20.0 and fs > 9: fs -= 1
 			Ui.say(self, Ui.BOLD, c.title, Vector2(q.get_center().x, q.end.y - q.size.y * 0.09 - 3.0), fs, INK, 0.5)
 		if pick >= 0:
-			_line(cells[pick].card.title, "Click to read the whole card.")
+			_line(cells[pick].card.title, Ui.tap("Click to read the whole card."))
 		else:
 			_line("%d cards" % cells.size(), "Everything you have met so far. More as you fly on.")
 
@@ -300,7 +313,7 @@ class Page extends Control:
 				_line(a.name, a.text, Color(INK, 0.7))
 		else:
 			var got := cells.filter(func(c: Dictionary) -> bool: return c.found).size()
-			_line("%d of %d" % [got, cells.size()], "secret stamps. Point at one for a hint." if hidden_ones else "stamps. Point at one to see what it takes.", Pal.VIOLET_DARK if hidden_ones else Color("a02818"))
+			_line("%d of %d" % [got, cells.size()], Ui.tap("secret stamps. Point at one for a hint." if hidden_ones else "stamps. Point at one to see what it takes."), Pal.VIOLET_DARK if hidden_ones else Color("a02818"))
 
 	func _letter() -> void:
 		var h := size.y
@@ -380,7 +393,7 @@ class Page extends Control:
 		if pick >= 0:
 			var p := Papers.LIST[pick]
 			if cells[pick].found:
-				_line(p.name, "This is what you are folded from now." if Game.d.paper == p.id else "Click to fold yourself from this one.")
+				_line(p.name, "This is what you are folded from now." if Game.d.paper == p.id else Ui.tap("Click to fold yourself from this one."))
 			else:
 				_line("?", p.how, Pal.VIOLET_DARK)
 		else:

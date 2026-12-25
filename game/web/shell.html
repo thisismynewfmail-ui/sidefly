@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Par Avion</title>
 <meta name="claude:search" content="Par Avion is a side-view paper plane throwing game. The player grabs a letter folded into a paper plane, throws it with the mouse or a finger through a huge neon city built of cardboard scraps, collects coins, buys upgrades, steers with WASD and travels district by district towards the Moon. Similar to launch and distance games such as Learn to Fly or Flight.">
+<link rel="icon" href="icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 @font-face{font-family:Hand;src:url(hand.woff2);font-display:block}
@@ -15,6 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a49;touch-action:n
 #box>img{position:absolute;top:-20px;height:calc(100% + 40px);width:calc(50% + 2px);object-fit:cover}
 #left{left:0;filter:brightness(.9)}
 #right{left:calc(50% - 1px)}
+@media (max-aspect-ratio:4/5){#box>#left,#box>#right{left:-20px;width:calc(100% + 40px);height:calc(50% + 2px);top:0}#box>#right{top:calc(50% - 1px)}#box>#strip{top:74.5%}}
 #strip{position:absolute;left:50%;top:54%;width:min(78vw,980px);height:clamp(74px,11vh,104px);transform:translate(-50%,-50%) rotate(-.8deg);
  background:linear-gradient(180deg,#fffdf6 0,#f5efe0 100%);box-shadow:0 5px 14px #2b160066,0 1px 0 #fff inset;
  clip-path:polygon(0 6%,.7% 16%,0 27%,.8% 38%,0 50%,.7% 61%,0 73%,.8% 84%,0 95%,1% 100%,99% 100%,100% 94%,99.3% 82%,100% 71%,99.2% 60%,100% 48%,99.3% 36%,100% 25%,99.2% 14%,100% 4%,99% 0,1% 0)}
@@ -24,6 +26,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a49;touch-action:n
 #plane{position:absolute;left:0;top:0;width:clamp(64px,10vh,92px);transform:translate(-62%,-56%);filter:drop-shadow(0 4px 3px #2b160055)}
 #moon{position:absolute;right:2.4%;top:42%;height:92%;transform:translateY(-50%);filter:drop-shadow(0 3px 5px #2b160044)}
 #words{position:absolute;left:0;right:0;bottom:5%;text-align:center;font:clamp(17px,2.7vh,25px)/1 Hand,cursive;color:#1b2a49}
+@media (max-width:760px){#words{right:clamp(68px,10.4vh,100px)}}
+.bad #way{display:none}
+.bad #words{left:4%;right:clamp(84px,13vh,124px);top:0;bottom:0;display:flex;align-items:center;justify-content:center;line-height:1.05;text-wrap:balance}
+@media (max-width:520px){.bad #strip{height:112px}.bad #moon{height:60%}.bad #words{right:84px;font-size:16px}}
 @media (prefers-reduced-motion:no-preference){#plane{animation:bob 1.5s ease-in-out infinite alternate}}
 @keyframes bob{from{margin-top:-3px}to{margin-top:4px}}
 </style>
@@ -46,14 +52,14 @@ const canvas = $('canvas');
 // --- the way to the Moon ------------------------------------------------------------------------------------------------
 
 const got = {};
-let first = [], shown = 0, over = false;
+let first = [], shown = 0, warm = 0, over = false;
 const LINES = ['finding the scissors', 'cutting out the streets', 'folding the wings', 'plugging in the neon', 'hanging up the Moon', 'asking for a little wind'];
 const say = s => { if ($('words').textContent !== s) $('words').textContent = s; };
 function step() {
 	if (over) return;
 	const all = first.reduce((a, n) => a + (SIZES[n] || 0), 0) || 1;
 	const now = first.reduce((a, n) => a + Math.min(got[n] || 0, SIZES[n] || 0), 0) / all;
-	shown += (now - shown) * .09;
+	shown += (now * .78 + warm * .22 - shown) * .09;
 	const p = (Math.min(shown, 1) * 88).toFixed(2) + '%';
 	$('plane').style.left = p;
 	$('done').style.width = p;
@@ -62,6 +68,7 @@ function step() {
 }
 function trouble(text) {
 	step.bad = true;
+	$('box').classList.add('bad');
 	say(text);
 }
 
@@ -170,6 +177,8 @@ window.parAvion = {
 	share: id => Math.min(1, (got[`parcels/${id}.pck`] || 0) / (SIZES[`parcels/${id}.pck`] || 1)),
 	/** Bring this one along with the first load next time. */
 	keep(id) { try { localStorage.setItem('par-avion-district', id); } catch (e) {} },
+	/** The game prepares its shaders, 0 to 1. */
+	warm(share) { warm = share; },
 	/** The first street is built: open the box. */
 	ready() {
 		over = true;

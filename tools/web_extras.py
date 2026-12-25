@@ -17,6 +17,9 @@ for n in ("flap_l", "flap_r"):
     Image.open(f"{ui}/{n}.webp").convert("RGB").save(f"{out}/{n}.webp", quality=82, method=6)
 Image.open(f"{ui}/plane_letter.webp").save(f"{out}/plane.webp", quality=90, method=6)
 Image.open(f"{ui}/moon.webp").save(f"{out}/moon.webp", quality=88, method=6)
+Image.open(f"{ui}/icon.png").resize((128, 128), Image.LANCZOS).save(f"{out}/icon.png", optimize=True)
+if os.path.exists(f"{out}/index.png"):                                        # the engine's own start picture, never shown
+    os.remove(f"{out}/index.png")
 o = subset.Options()
 o.flavor = "woff2"
 f = subset.load_font(f"{root}/game/assets/fonts/GochiHand-Regular.ttf", o)

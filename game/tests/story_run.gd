@@ -1,10 +1,12 @@
 extends RefCounted
 ## Steps: [wait, s]  [until, STATE, most seconds]  [mode, MODE, most seconds]  [shot]  [say]
 ##        [btn, "words on it"]  [click, x, y]  [press, x, y]  [move, x, y, s]  [let]      (positions in shares of the window)
+##        [get, "path.to.property"]  prints it        [touch, 1]  a finger instead of the mouse
 ##        [tap, key]  [down, key]  [up, key]     [finger, i, x, y]  [slide, i, x, y, s]  [lift, i]
 ##        [phase, NAME, most seconds]  [seed, n]  [four, id, id, id, id]  [corner, 0-3]  [flap, 0-3]  [over_flap, 0-3]  [fold_by_hand, how far]      (Madame Crease)
 ##        [snapper, metres before it, open or shut (1, 0), coins at stake]      puts the flying letter in front of the next one
 ##        [journey, skill, seconds between pictures, throws]    a pilot plays the real game: throw, land, map, shop, throw ...
+##        [monkey, seconds, seed, seconds between pictures]    presses everything at the worst moment, then checks that one can still play
 ##        [jerk, x, y, x, y]  a whole swing between two pictures
 ##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
@@ -20,6 +22,7 @@ var shots := 0
 var fingers := {}
 var return_to := 0.0
 var cards := false
+var by_touch := false
 
 
 func send(e: InputEvent) -> void:
@@ -32,6 +35,15 @@ func to_window(p: Vector2) -> Vector2:
 
 
 func mouse_to(p: Vector2) -> void:
+	if by_touch:
+		if held:
+			var d := InputEventScreenDrag.new()
+			d.position = to_window(p)
+			d.relative = d.position - to_window(mouse)
+			mouse = p
+			send(d)
+		mouse = p
+		return
 	var e := InputEventMouseMotion.new()
 	e.position = to_window(p)
 	e.global_position = e.position
@@ -44,6 +56,12 @@ func mouse_to(p: Vector2) -> void:
 
 func button(p: Vector2, down: bool) -> void:
 	held = MOUSE_BUTTON_MASK_LEFT if down else 0
+	if by_touch:
+		var d := InputEventScreenTouch.new()
+		d.position = to_window(p)
+		d.pressed = down
+		send(d)
+		return
 	var e := InputEventMouseButton.new()
 	e.position = to_window(p)
 	e.global_position = e.position
@@ -163,6 +181,149 @@ func journey(skill: float, every: float, throws: int) -> void:
 		print("throw %d from %d to %d in %.0f s, %d m up, coins %d" % [n + 1, int(from), int(main.play.session.world_x()), t - began, int(top), main.play.session.coins])
 
 
+## Tells about every mistake the engine reports, together with what was done just before.
+class Ear extends Logger:
+	var last: Array[String] = []
+	var told := 0
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _notify: bool, kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		if kind == ERROR_TYPE_WARNING or told > 6:
+			return
+		told += 1
+		print("MISTAKE %s %s:%d %s %s\n   after: %s" % [function, file, line, code, rationale, " | ".join(last)])
+
+
+func _all_btns(n: Node, to: Array) -> void:
+	for c in n.get_children(true):
+		if c is Control and not (c as Control).is_visible_in_tree():
+			continue
+		if c is Btn:
+			if c.enabled and not String(c.text) in ["Start over", "Full screen"] and c.pic != "g_full":
+				to.append(c)
+		elif c is Control and c.has_method("_gui_input") and c.mouse_filter == Control.MOUSE_FILTER_STOP and c.size.x < 900.0:
+			to.append(c)                                          # stamps of the shop, Madame's tag, sliders
+		_all_btns(c, to)
+
+
+func monkey(seconds: float, seed_: int, every: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	seed(seed_)
+	var game: Node = main.get_node("/root/Game")
+	var ear := Ear.new()
+	OS.add_logger(ear)
+	var end := t + seconds
+	var next := t + every
+	var seen := {}
+	var down := {}
+	var n := 0
+	const KEYS := ["W", "A", "S", "D", "Space", "Shift", "Escape", "Enter", "P", "Up", "Down", "Left", "Right", "B"]
+	const SIZES := [Vector2i(1280, 720), Vector2i(800, 600), Vector2i(500, 900), Vector2i(640, 360), Vector2i(1600, 520)]
+	while t < end:
+		n += 1
+		var d := r.randf()
+		var what := ""
+		var at := main.Now.find_key(main.now) as String
+		if main.fortune.phase != 0: at += "/" + str(FortuneScreen.Phase.find_key(main.fortune.phase))
+		if main.help.on: at += "/help"
+		if main.menus.on != "": at += "/" + str(main.menus.on)
+		if main.logbook.on: at += "/logbook"
+		seen[at] = seen.get(at, 0) + 1
+		if (main.menus.on != "" or main.logbook.on) and r.randf() < 0.3:
+			ear.last.append(at + " leaves")
+			key("Escape", true)
+			await frame()
+			key("Escape", false)
+		elif d < 0.34:
+			var all := []
+			_all_btns(main, all)
+			if all.size() > 0:
+				var b: Control = all[r.randi() % all.size()]
+				what = "btn '%s%s'" % [b.text, b.pic] if b is Btn else "on " + str(b.get_script().resource_path.get_file()) + " " + str(b.get_class())
+				ear.last.append(at + " " + what)
+				await click(middle(b))
+		elif d < 0.46:
+			var p := Vector2(r.randf(), r.randf())
+			ear.last.append("%s click %.2f %.2f" % [at, p.x, p.y])
+			for i in r.randi_range(1, 3): await click(p)
+		elif d < 0.64:                                            # throws, good ones and nonsense
+			var from: Vector2 = tree.root.get_final_transform() * (main.play.on_screen(main.play.held) as Vector2) / Vector2(DisplayServer.window_get_size())
+			if r.randf() < 0.2: from = Vector2(r.randf(), r.randf())
+			var to := from + Vector2.from_angle(-deg_to_rad(r.randf_range(-10, 70) if r.randf() < 0.8 else r.randf_range(0, 360))) * r.randf_range(0.1, 0.5)
+			ear.last.append("%s drag %.2f %.2f to %.2f %.2f" % [at, from.x, from.y, to.x, to.y])
+			mouse_to(from)
+			await frame()
+			button(mouse, true)
+			var m := r.randi_range(1, 9)
+			for i in m:
+				mouse_to(from.lerp(to, (i + 1.0) / m))
+				await frame()
+				if r.randf() < 0.03: key("Escape", true); key("Escape", false)
+			button(mouse, false)
+		elif d < 0.84:
+			var k: String = KEYS[r.randi() % KEYS.size()]
+			ear.last.append("%s key %s" % [at, k])
+			key(k, not down.get(k, false))
+			down[k] = not down.get(k, false)
+			await frame()
+			if r.randf() < 0.6 and down[k]:
+				key(k, false)
+				down[k] = false
+		elif d < 0.86:
+			var z: Vector2i = SIZES[r.randi() % SIZES.size()]
+			ear.last.append("%s window %s" % [at, z])
+			tree.root.size = z
+			await frame()
+		else:
+			for i in r.randi_range(2, 50): await frame()
+		if ear.last.size() > 7: ear.last.remove_at(0)
+		if t >= next:
+			next = t + every
+			await frame(true)
+			await RenderingServer.frame_post_draw
+			tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+			shots += 1
+		var s: FlightSession = main.play.session
+		if game.d.coins < 0 or game.d.flock < 0 or (s and not is_finite(s.m.x + s.m.y + s.m.vx + s.m.vy)):
+			print("WRONG NUMBERS coins %d cranes %d  after: %s" % [game.d.coins, game.d.flock, " | ".join(ear.last)])
+			break
+	for k: String in down:
+		if down[k]: key(k, false)
+	print("MONKEY %d things in %d s: %s" % [n, int(seconds), seen])
+	print("   %d throws, %d coins, %d cranes, district %d, stamps %d" % [game.d.throws_total, game.d.coins, game.d.flock, game.d.world, (game.d.awards as Dictionary).size() if "awards" in game.d else 0])
+	# somebody sensible takes over: the game must get back to a throw
+	tree.root.size = Vector2i(1280, 720)
+	var begin := t
+	while t - begin < 60.0:
+		await frame()
+		if main.curtain.busy:
+			continue
+		if main.help.on: await click(middle(find_btn(main, "Got it")))
+		elif main.logbook.on or main.menus.on != "": key("Escape", true); await frame(); key("Escape", false); for i in 8: await frame()
+		elif main.fortune.phase != 0:
+			for w: String in ["Keep it", "Back"]:
+				if find_btn(main, w): await click(middle(find_btn(main, w))); break
+			for i in 12: await frame()
+		elif main.now == main.Now.SHOP: await click(middle(find_btn(main, "Take off") if find_btn(main, "Take off") else find_btn(main, "Skip")))
+		elif main.now == main.Now.BROWSE: key("Escape", true); await frame(); key("Escape", false); for i in 20: await frame()
+		elif main.now == main.Now.TITLE: await click(middle(find_btn(main, "Fly on") if find_btn(main, "Fly on") else find_btn(main, "Play")))
+		elif main.now == main.Now.STREET:
+			if main.play.mode == Play.Mode.READY and t - begin > 1.0: break
+		else:
+			await click(Vector2(0.5, 0.9))
+			for i in 10: await frame()
+	if main.now != main.Now.STREET or main.play.mode != Play.Mode.READY:
+		print("DEAD END ", main.describe(), " after: ", " | ".join(ear.last))
+	else:
+		main.play.throw(0.9, 0.5)
+		for i in 20: await frame()
+		print("RECOVERED after %.1f s, %s" % [t - begin, main.describe()] if main.play.mode == Play.Mode.FLIGHT else "NO THROW " + str(main.describe()))
+	await frame(true)
+	await RenderingServer.frame_post_draw
+	tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+	shots += 1
+	OS.remove_logger(ear)
+
+
 func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 	tree = t_
 	out = prefix
@@ -192,6 +353,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						await click(middle(find_btn(main, "Got it")))
 						for i in 20: await frame()
 				if not is_now.call(): print("NOT REACHED ", q[1], " ", main.describe())
+			"touch": by_touch = bool(q[1])                           # from here on a finger does what the mouse did
 			"cards": cards = bool(q[1])                              # close help cards by itself while it waits
 			"shot":
 				await frame(true)
@@ -200,6 +362,9 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				print("shot %d t %.1f %s" % [shots, t, main.describe()])
 				shots += 1
 			"say": print("t %.1f %s" % [t, main.describe()])
+			"get":
+				var r := resolve(q[1])
+				print("t %.1f %s = %s" % [t, q[1], (r[0] as Object).get(r[1])])
 			"under":                                             # what a click here would hit
 				mouse_to(Vector2(q[1], q[2]))
 				await frame()
@@ -330,6 +495,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						break
 				await frame()
 			"journey": await journey(float(q[1]), float(q[2]), int(q[3]))
+			"monkey": await monkey(float(q[1]), int(q[2]), float(q[3]))
 			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
 			"put": main.play.place(q[1])
 			"call":

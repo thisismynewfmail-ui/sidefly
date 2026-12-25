@@ -146,8 +146,7 @@ func place(x: float) -> void:
 	plane.set_glow(0.0)
 	plane.set_flame(false)
 	guide.setup(sweet, session.stats)
-	_finger = -1
-	steer_touch = 0.0
+	_let_go()
 	held = Vector2(x, gen.ground(x) + 0.30)
 	held_v = Vector2.ZERO
 	held_a = 0.10
@@ -186,6 +185,7 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not input_on:
+		_let_go()                                        # a card is open: whatever the finger does now is meant for the card
 		return
 	if e is InputEventScreenTouch:                       # fingers steer by themselves: the other thumb may be on a button
 		touch = true
@@ -193,11 +193,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			_finger = e.index
 			_touch_from = e.position
 		elif not e.pressed and e.index == _finger:
-			_finger = -1
-			steer_touch = 0.0
+			_let_go()
 		return
 	if e is InputEventScreenDrag:
 		touch = true
+		if mode == Mode.FLIGHT and _finger < 0:          # it stayed on the glass the whole time
+			_finger = e.index
+			_touch_from = e.position
 		if mode == Mode.FLIGHT and e.index == _finger:
 			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
 		return
@@ -220,6 +222,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 var _touch_from := Vector2.ZERO
 var _finger := -1                        ## the one that steers
+
+
+func _let_go() -> void:
+	_finger = -1
+	steer_touch = 0.0
 
 
 func kick() -> void:

@@ -46,6 +46,10 @@ func _init() -> void:
 	slot.size = Vector2(440, 62)
 	slot.k = 0.8
 	add_child(slot)
+	var head := _Head.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.size = slot.size
+	slot.add_child(head)
 
 
 func open(data: Dictionary, best: bool) -> void:
@@ -76,7 +80,7 @@ func open(data: Dictionary, best: bool) -> void:
 ## The receipt hangs beside the sign, or below it if the window is too narrow for both; then everything shrinks until it fits.
 func _layout() -> void:
 	var beside := size.x >= 1370.0
-	scale = Vector2.ONE * (1.0 if beside else clampf(size.y / (800.0 + 46.0 * _lines.size()), 0.55, 1.0))
+	scale = Vector2.ONE * (1.0 if beside else clampf(size.y / (814.0 + 46.0 * _lines.size()), 0.55, 1.0))
 	var s := size / scale
 	var w := minf(820.0, s.x - 80.0)
 	sign_.size = Vector2(w, 330)
@@ -189,7 +193,7 @@ func _throw_coins() -> void:
 
 func _receipt_rect() -> Rect2:
 	var s := slot.position + Vector2(24, 34)
-	var full := 34.0 + 46.0 * _lines.size() + 92.0
+	var full := 48.0 + 46.0 * _lines.size() + 92.0
 	var f := clampf((t - 0.45) / (0.17 * _lines.size() + 0.4), 0.0, 1.0)
 	return Rect2(s.x, s.y, slot.size.x - 48.0, full * Ui.ease_out(f))
 
@@ -207,7 +211,7 @@ func _draw() -> void:
 		var p := a.lerp(m, u).lerp(m.lerp(b, u), u)
 		Ui.pic(self, "coin_foil" if Game.level("foil") > 0 else "coin", p, 52.0 - 10.0 * u, Color.WHITE, c.spin * c.t)
 	if on and t > _end + 0.5:
-		Ui.strip(self, "tap to go on" if hud.play.touch else "click to go on", Vector2(size.x * 0.5, size.y - 50.0 - 4.0 * sin(t * 4.0)) / scale, minf((t - _end - 0.5) * 3.0, 1.0))
+		Ui.strip(self, Ui.tap("click to go on"), Vector2(size.x * 0.5, size.y - 50.0 - 4.0 * sin(t * 4.0)) / scale, minf((t - _end - 0.5) * 3.0, 1.0))
 
 
 func _receipt() -> void:
@@ -215,10 +219,10 @@ func _receipt() -> void:
 	if r.size.y < 30.0:
 		return
 	Ui.shadow(self, r, Vector2(8, 14), 0.4, 0.5)
-	var end_h := 40.0
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y - end_h)), Color("f6f0e0"))
-	Ui.nine(self, "receipt_end", Rect2(r.position.x, r.end.y - end_h - 24, r.size.x, 64), Color.WHITE, 1.0)
-	var y := r.position.y + 48.0
+	var top := r.position.y - 20.0                           # its upper edge stays inside the slot, its lower one behind the zigzag
+	Ui.nine(self, "paper", Rect2(r.position.x, top, r.size.x, r.end.y - 34.0 - top), Color.WHITE, 0.8)
+	Ui.nine(self, "receipt_end", Rect2(r.position.x, r.end.y - 64.0, r.size.x, 64), Color.WHITE, 1.0)
+	var y := r.position.y + 62.0                              # clear of the slot it comes out of
 	for i in mini(_printed, _lines.size()):
 		if y + 20.0 > r.end.y:
 			break
@@ -267,6 +271,11 @@ const REMARKS := [
 	[5000.0, ["That's not a throw, that's a holiday.", "Birds stop for lunch on that route.", "You'd see it from the Moon. Hello, Moon."]],
 	[1.0e9, ["The Moon can probably hear it.", "I ran out of buses.", "Maps are getting nervous."]],
 ]
+
+
+class _Head extends Control:
+	func _draw() -> void:
+		Ui.say(self, Ui.BIG, "Pay slip", size * 0.5 + Vector2(0, -2), 31, Color("cfdcff"), 0.5)
 
 
 class _Face extends Control:

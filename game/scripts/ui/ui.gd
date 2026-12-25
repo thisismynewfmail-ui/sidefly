@@ -16,9 +16,15 @@ const CUT := {
 	"plate": [30, 30, 30, 30, true], "rail": [40, 20, 40, 20, false], "tape": [30, 16, 30, 16, false], "chain": [0, 0, 0, 0, false], "stick": [0, 0, 0, 0, false],
 }
 
+static var fingers := false              ## played with fingers: hints say "tap" and there is no keyboard to talk about
 static var parts := {}
 static var _tex := {}
 static var _ink: ShaderMaterial
+
+
+## "Click ..." for a mouse, "Tap ..." for fingers.
+static func tap(text: String) -> String:
+	return text.replace("Click", "Tap").replace("click", "tap").replace("Point at one", "Tap one") if fingers else text
 
 
 static func tex(id: String) -> Texture2D:

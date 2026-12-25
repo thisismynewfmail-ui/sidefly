@@ -103,19 +103,34 @@ func _ready() -> void:
 	await _unpack(Game.d.world, Game.d.x[Game.d.world])
 	play.open(Game.d.world, Game.d.x[Game.d.world])
 	title.open(true)
+	_warming(0.04)
 	await get_tree().process_frame
+	_warming(0.12)
 	await get_tree().process_frame
-	await Warm.all(play.stage.cam)
+	await Warm.all(play.stage.cam, func(f: float) -> void: _warming(0.2 + 0.8 * f))
 	await _warm_cast()
 	var t0 := Time.get_ticks_msec()
 	while not play.stage.skyline.ready_() and Time.get_ticks_msec() - t0 < 4000:
 		await get_tree().process_frame
 	started = true
 	Parcels.ready()
+	curtain.way(-1.0)
 	await curtain.open()
 	if not Game.settled.is_empty():                         # the game was closed in the middle of a fortune
 		toasts.piece("Kept for you", "Madame Crease", "mad_shut", "%s: %s" % [Fortunes.get_def(Game.settled.id).name, Game.settled.say])
 		Game.settled = {}
+
+
+## The first start after an installation takes a moment, on slow machines a long one: the letter shows how far it is.
+func _warming(f: float) -> void:
+	Parcels.warm(f)
+	var ms := Time.get_ticks_msec()
+	if _warm_from == 0:
+		_warm_from = ms
+	elif ms - _warm_from > 350:
+		curtain.way(f)
+
+var _warm_from := 0
 
 
 ## In the browser a district may still be on its way. The box stays shut until it is here.
@@ -125,9 +140,9 @@ func _unpack(w: int, x: float) -> void:
 	while not Parcels.here(id):
 		t += get_process_delta_time()
 		if t > 0.4:
-			curtain.note("unpacking %s, %d %%" % [Worlds.get_def(w).name, floori(Parcels.share(id) * 100.0)])
+			curtain.way(Parcels.share(id), "unpacking " + String(Worlds.get_def(w).name))
 		await get_tree().process_frame
-	curtain.note("")
+	curtain.way(-1.0)
 	Parcels.keep(id)
 
 
@@ -186,14 +201,15 @@ func _quality() -> void:
 
 ## Keep it smooth: fewer pixels in the city when the machine is short of breath. The interface always stays sharp.
 func _breathe(dt: float) -> void:
-	if Game.setting("quality") != "auto" or curtain.busy or dt > 0.25:
+	_long = _long + 1 if dt > 0.25 else 0                     # one long picture is a hiccup, several are a slow machine
+	if Game.setting("quality") != "auto" or curtain.busy or not started or dt > 0.25 and _long < 4:
 		return
-	_ms = lerpf(_ms, dt * 1000.0, 0.05)
+	_ms = lerpf(_ms, minf(dt, 0.4) * 1000.0, 0.05 if dt < 0.1 else 0.3)
 	_slow_for = _slow_for + dt if _ms > 21.0 else 0.0
 	_fast_for = _fast_for + dt if _ms < 17.6 else 0.0
 	var v := get_viewport()
 	if _slow_for > 0.9 and v.scaling_3d_scale > 0.5:
-		_sharpness(maxf(v.scaling_3d_scale - 0.12, 0.5))
+		_sharpness(maxf(v.scaling_3d_scale - (0.12 if _ms < 40.0 else 0.25), 0.5))
 		_slow_for = 0.0
 		_ms = 17.0
 		_quick_fail += 1
@@ -202,6 +218,7 @@ func _breathe(dt: float) -> void:
 		_fast_for = 0.0
 
 var _quick_fail := 0
+var _long := 0
 
 
 ## New buffers: the first picture drawn into them has no light in it, so nobody gets to see that one.
@@ -273,6 +290,15 @@ func _coach() -> void:
 	hud.hint = h
 
 
+## Fingers or a mouse: the hints say "tap" or "click".
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		play.touch = true
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION:
+		play.touch = false
+	Ui.fingers = play.touch
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and now == Now.TITLE:
 		_keys.append(e.physical_keycode if e.physical_keycode else e.keycode)
@@ -296,7 +322,9 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- title ------------------------------------------------------------------------------------------------------------------------------
 
 func _on_play() -> void:
-	if now != Now.TITLE or curtain.busy:
+	while curtain.busy:                                      # pressed while the box still opens: it counts
+		await get_tree().process_frame
+	if now != Now.TITLE:
 		return
 	title.close()
 	if not Game.d.intro and Game.d.world == 0 and Game.d.throws_total == 0:
@@ -538,7 +566,8 @@ func _to_shop() -> void:
 		shop.open())
 	if shop.first_visit:
 		help.open({"title": "The Workshop", "kicker": "Every third throw", "ink": "red", "pic": "up_arm",
-			"text": "Spend your coins on the letter. Point at a stamp to see what it does, click it to glue it on. In a hurry? Skip."})
+			"text": "Spend your coins on the letter. Tap a stamp to see what it does, tap it again to glue it on. In a hurry? Skip." if play.touch
+				else "Spend your coins on the letter. Point at a stamp to see what it does, click it to glue it on. In a hurry? Skip."})
 
 
 func _on_bought(id: String) -> void:

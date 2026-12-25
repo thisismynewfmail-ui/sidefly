@@ -160,4 +160,4 @@ func _done() -> void:
 
 func _draw() -> void:
 	if _hint > 0.01:
-		Ui.strip(self, "tap to hurry" if play.touch else "click to hurry", Vector2(size.x - 150.0, size.y - 60.0), _hint)
+		Ui.strip(self, Ui.tap("click to hurry"), Vector2(size.x - 150.0, size.y - 60.0), _hint)

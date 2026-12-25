@@ -10,14 +10,16 @@ const LIST: Array[Dictionary] = [
 	{"id": "crease", "name": "Crisp Creases", "world": 0, "max": 10, "base": 110, "growth": 1.86, "ink": "blue",
 		"text": "Sharper folds, less drag. You glide further from every metre of height."},
 	{"id": "steer", "name": "Flight Controls", "world": 0, "max": 5, "base": 320, "growth": 3.0, "ink": "red",
-		"text": "Cut flaps into the wings and steer with W A S D."},
+		"text": "Cut flaps into the wings and steer with W A S D.",
+		"touch": "Cut flaps into the wings and steer: touch the sky, slide up or down."},
 	{"id": "foil", "name": "Foil Coins", "world": 0, "max": 10, "base": 140, "growth": 1.98, "ink": "gold",
 		"text": "Shinier coins. Each one is worth more."},
 	{"id": "wax", "name": "Wax Belly", "world": 0, "max": 5, "base": 130, "growth": 2.2, "ink": "blue",
 		"text": "A candle rubbed on the keel. Landings slide on and on."},
 
 	{"id": "band", "name": "Rubber Band", "world": 1, "max": 5, "base": 1200, "growth": 2.5, "ink": "red",
-		"text": "Press Space in the air for a kick of speed."},
+		"text": "Press Space in the air for a kick of speed.",
+		"touch": "Tap the red button in the air for a kick of speed."},
 	{"id": "clip", "name": "Paperclip Magnet", "world": 1, "max": 6, "base": 800, "growth": 2.1, "ink": "gold",
 		"text": "Coins lean towards you as you pass."},
 	{"id": "bone", "name": "Bone Folder", "world": 1, "max": 4, "base": 1100, "growth": 2.6, "ink": "violet", "met": true,
@@ -38,7 +40,8 @@ const LIST: Array[Dictionary] = [
 		"text": "Some coins come out inked in gold, worth five of the others."},
 
 	{"id": "rocket", "name": "Match Rocket", "world": 4, "max": 6, "base": 40000, "growth": 2.0, "ink": "red",
-		"text": "Hold Shift to burn. Real thrust, as long as the match lasts."},
+		"text": "Hold Shift to burn. Real thrust, as long as the match lasts.",
+		"touch": "Hold the orange button to burn. Real thrust, as long as the match lasts."},
 	{"id": "gyro", "name": "Gyroscope", "world": 4, "max": 3, "base": 34000, "growth": 2.6, "ink": "blue",
 		"text": "Senses a stall before you do and eases the nose down."},
 
