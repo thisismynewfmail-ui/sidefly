@@ -91,6 +91,10 @@ A rigid body in the side view, 240 steps a second, drawn in between.
 * **The 4:15** runs on its own track a step behind the letter, so it never hides it. The engine pulls, every hill pulls too, and
   each wagon leans with its two axles. Its roofs are the only moving ground a letter can land on (`FlightSession.roof`).
 * **Cranes** that follow the letter fly along the way it took, but above every hill and every roof.
+* **The pavement** (`scripts/world/pavement.gd`): trees and lamps are stems that bend in the letter's wind and swing back, boxes
+  rock on their edges and hop when it lands next to them, buoys nod. Lorries and the gusts that run along the street do it too.
+  Only what somebody pushed is worked out; the shape is bent in the shader (`nudge`).
+* **Power-ups** hang on springs: whoever shoots past pulls them along for a moment.
 * `tests/clip.gd` measures for a whole district what sinks into the street, stands in a lane or hides the letter.
 
 ## 5. Districts
