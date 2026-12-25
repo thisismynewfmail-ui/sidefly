@@ -286,7 +286,7 @@ func _draw() -> void:
 			c = here + Vector2(-60.0, -150.0)
 		if c.x < 24.0:
 			c.x = 24.0
-		Ui.say(self, Ui.HAND, t, c, 44, Color(1.0, 0.97, 0.88, a), 0.0, 11, Color(0.07, 0.05, 0.16, 0.85 * a))
+		Ui.aside(self, Ui.HAND, t, c, 44, Color(1.0, 0.97, 0.88), 0.0, a)
 		# a small arrow, drawn by hand
 		var pts := PackedVector2Array()
 		for i in 13:

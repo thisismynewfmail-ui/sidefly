@@ -147,6 +147,15 @@ static func say(ci: CanvasItem, font: Font, s: String, at: Vector2, size: int, c
 	return w
 
 
+## A small line that floats over the city. It brings a little dusk along, so it reads at a glance on white card and on
+## neon alike. Returns its width.
+static func aside(ci: CanvasItem, font: Font, s: String, at: Vector2, size: int, col: Color, align := 0.0, alpha := 1.0) -> float:
+	var w := width(font, s, size)
+	var r := Rect2(at.x - w * align, at.y - size * 0.34, w, size * 0.68)
+	shadow(ci, r, Vector2.ZERO, 0.78 * alpha, size / 58.0)
+	return say(ci, font, s, at, size, Color(col, col.a * alpha), align, ceili(size * 0.3), Color(0.07, 0.05, 0.16, 0.92 * alpha))
+
+
 ## Fonts sit differently in their boxes; this puts capitals in the middle.
 static func _lift(font: Font, size: int) -> float:
 	if font == BIG:
