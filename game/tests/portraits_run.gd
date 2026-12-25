@@ -92,6 +92,22 @@ func _one(n: String, dir: String) -> void:
 		for i in 60:
 			m.tick(0.05)
 		await snap(path)
+	elif n == "res_edge" or n == "res_dark":                   # the Stagehand, the lamp of the sky
+		var kit := SetKit.get_set("loft")
+		var q := Node3D.new()
+		root.add_child(q)
+		if n == "res_edge":
+			q.add_child(kit.piece("lf_palm"))
+			var arm := kit.piece("lf_arm")
+			arm.position.y = 1.0
+			q.add_child(arm)
+			q.rotation.z = 0.42
+			aim(2.3, -3.3, 18.0)
+		else:
+			q.add_child(kit.piece("lf_lamp"))
+			aim(-1.7, -6.6, 19.0)
+		light(cam.position)
+		await snap(path)
 	elif n.begins_with("plane_"):                              # the plane in one of its papers
 		var p := PlaneView.new()
 		root.add_child(p)

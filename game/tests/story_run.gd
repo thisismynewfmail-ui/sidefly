@@ -4,6 +4,7 @@ extends RefCounted
 ##        [tap, key]  [down, key]  [up, key]     [finger, i, x, y]  [slide, i, x, y, s]  [lift, i]
 ##        [phase, NAME, most seconds]  [seed, n]  [four, id, id, id, id]  [corner, 0-3]  [flap, 0-3]  [over_flap, 0-3]  [fold_by_hand, how far]      (Madame Crease)
 ##        [snapper, metres before it, open or shut (1, 0), coins at stake]      puts the flying letter in front of the next one
+##        [journey, skill, seconds between pictures, throws]    a pilot plays the real game: throw, land, map, shop, throw ...
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -114,6 +115,49 @@ func resolve(path: String) -> Array:
 	for i in parts.size() - 1:
 		o = o.get(parts[i])
 	return [o, parts[-1]]
+
+
+## Everything a player goes through, one throw after the other, by somebody who never gets tired.
+func journey(skill: float, every: float, throws: int) -> void:
+	var pilot := Autopilot.new(skill, 5)
+	main.play.auto = pilot
+	var next := t + every
+	var world: int = main.play.world
+	for n in throws:
+		var end := t + 60.0
+		while main.play.mode != Play.Mode.READY or main.now != main.Now.STREET or main.curtain.busy:
+			await frame()
+			var b: Control = null
+			if main.now == main.Now.SHOP and not main.curtain.busy:
+				b = find_btn(main, "Take off") if find_btn(main, "Take off") else find_btn(main, "Skip")
+			if main.help.on and find_btn(main, "Got it"):
+				b = find_btn(main, "Got it")
+			if b:
+				await click(middle(b))
+			if t > end:
+				print("STUCK ", main.describe())
+				return
+		if main.play.world != world:
+			print("ARRIVED in world ", main.play.world, " after ", n, " throws, t ", int(t))
+			return
+		var a := pilot.throw_for(PlaneStats.build(main.get_node("/root/Game").d.levels, []), main.play.sweet)
+		var from: float = main.play.session.world_x()
+		main.play.throw(clampf(0.97 if a[2] else 0.9, 0.1, 1.0), a[1])
+		await frame()
+		var began := t
+		var top := 0.0
+		while main.play.mode == Play.Mode.FLIGHT and t - began < 500.0:
+			top = maxf(top, main.play.session.m.y)
+			if t >= next:
+				next = t + every
+				await frame(true)
+				await RenderingServer.frame_post_draw
+				tree.root.get_texture().get_image().save_png("%s_%d.png" % [out, shots])
+				print("shot %d t %.1f x %d y %d v %d" % [shots, t, int(main.play.session.world_x()), int(main.play.session.m.y), int(main.play.session.m.speed())])
+				shots += 1
+			else:
+				await frame()
+		print("throw %d from %d to %d in %.0f s, %d m up, coins %d" % [n + 1, int(from), int(main.play.session.world_x()), t - began, int(top), main.play.session.coins])
 
 
 func run(t_: SceneTree, prefix: String, steps: Array) -> void:
@@ -250,6 +294,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						sp.phase = (0.34 if int(q[2]) else 0.80) - (se.clock + (float(q[1]) - 2.0) / v) / FlightSession.BITE
 						break
 				await frame()
+			"journey": await journey(float(q[1]), float(q[2]), int(q[3]))
 			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
 			"put": main.play.place(q[1])
 			"call":

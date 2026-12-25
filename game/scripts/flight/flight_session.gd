@@ -11,6 +11,15 @@ const STEP := FlightModel.STEP
 const TRAIN := 13.0                ## full speed of the tape train
 const TRAIN_PULL := 1.6            ## seconds it takes to pull away
 
+# The sky is a cloth. Whoever climbs all the way up sees the beam it hangs from, the things the weather is made with,
+# and the Stagehand, who throws letters back into the picture.
+const EDGE := 165.0                ## from here on you see how it is done
+const LID := 178.0                 ## right under the beam: no way through
+const LOFT_STEP := 110.0           ## from one hook on the beam to the next
+const LOFT: Array[StringName] = [&"lamp", &"stars", &"fan", &"can"]
+const REACH := 0.50                ## seconds the Stagehand's arm is on its way
+const GRIP := 0.90                 ## and that long it has got you
+
 class Wave:
 	var x: float
 	var v: float
@@ -77,6 +86,10 @@ var burning := false
 var waves: Array[Wave] = []
 var in_wave := false
 var riding: Dictionary = {}    ## the train under us, if any
+var hand := -1.0               ## seconds since the Stagehand reached for us, -1 before
+var t_rain := 0.0              ## out of the watering can
+var loft_time := 0.0           ## spent up there
+var broke := false             ## the lamp, of all things
 
 # interpolation
 var px := 0.0
@@ -107,6 +120,11 @@ var _waves_caught := 0
 var _whale_used := false
 var _rng := RandomNumberGenerator.new()
 var _touch_t := 0.0
+var _hand_p := Vector2.ZERO
+var _hand_v := Vector2.ZERO
+var _hand_a := 0.0
+var _fans := 0
+var _rain_pay := 0.0
 
 
 func _init(level: LevelGen, plane: PlaneStats) -> void:
@@ -229,6 +247,11 @@ func _tick() -> void:
 
 	if _tick_n % 60 == 1:
 		gen.ensure(x + 700.0)
+	if hand >= 0.0:
+		hand += dt
+		if in_hand():
+			_in_hand(dt)
+			return
 
 	_ex = 0.0
 	_ey = 0.0
@@ -319,6 +342,10 @@ func _tick() -> void:
 	m.vx += _ex * dt
 	m.vy += _ey * dt
 	m.step(dt, control, brake, dive, _wx * dir, _wy, ground, thrust, world.density, g_scale)
+	if m.y > LID - 16.0:
+		_lid(dt)
+	if t_rain > 0.0:
+		_rain(dt)
 	x = world_x()
 	y = m.y
 	apex = maxf(apex, m.height)
@@ -748,9 +775,8 @@ func _watch(x: float, y: float, dt: float) -> void:
 	if m.height > 34.0 and gen.index == 0 and not _seen.has(&"sun"):
 		_seen[&"sun"] = true
 		emit(&"sun", {})
-	if y > 165.0 and not _seen.has(&"edge"):
-		_seen[&"edge"] = true
-		emit(&"edge", {"x": x, "y": y})
+	if y > EDGE and phase == Phase.AIR:
+		_loft(x, y, dt)
 
 	if stats.whale_call and not _whale_used and phase == Phase.AIR and t > 1.5 and m.height < 3.2 and m.vy < -0.5:
 		_whale_used = true
@@ -822,6 +848,114 @@ func _watch(x: float, y: float, dt: float) -> void:
 						s.done = true
 						emit(&"special", {"what": &"clock", "x": s.x, "y": s.y})
 
+
+# --- Behind the sky ---------------------------------------------------------------------------------------------
+
+## What hangs on the k-th hook of a district, and where its middle is.
+static func loft_thing(w: int, k: int) -> Dictionary:
+	return {"k": k, "what": LOFT[posmod(k + w, 4)], "x": (k + 0.5) * LOFT_STEP, "y": 175.2 - 2.4 * absf(sin(k * 2.7 + w))}
+
+
+func _loft(x: float, y: float, dt: float) -> void:
+	if not _seen.has(&"edge"):
+		_seen[&"edge"] = true
+		emit(&"edge", {"x": x, "y": y})
+	loft_time += dt
+	var it := loft_thing(gen.index, roundi(x / LOFT_STEP - 0.5))
+	var key := "loft%d" % int(it.k)
+	if not _seen.has(key) and Vector2(x - float(it.x), (y - float(it.y)) * 0.85).length() < 4.6:      # right under the beam one bumps into everything
+		_seen[key] = true
+		loft_time += 1.2                                    # that was loud
+		it.value = 0
+		match it.what:
+			&"stars":
+				it.value = stats.coin_value * 20 * (2 if t_double > 0.0 else 1) * (2 if stats.golden else 1)
+				coins += int(it.value)
+			&"fan":                                         # it was built for clouds, and its battery does not last
+				_push(12.0 * pow(0.62, _fans), 0.5)
+				_fans += 1
+			&"can":
+				t_rain = 5.5
+			&"lamp":
+				broke = true
+		emit(&"loft", it)
+	if hand < 0.0 and loft_time > 3.6 and y > EDGE + 3.0 and t_comet <= 0.0 and t_bolt <= 0.0 and t_kite <= 0.0:
+		hand = 0.0
+		emit(&"hand", {"x": x, "y": y})
+
+
+## Under the beam the draught turns every climb into level flight. Turning costs nothing and gives nothing.
+func _lid(dt: float) -> void:
+	var s := m.speed()
+	var top := s * sin(clampf((LID - m.y) * 0.12, -0.12, PI * 0.5))
+	if m.vy <= top or s < 0.5:
+		return
+	var was := m.path_angle()
+	m.vy = lerpf(m.vy, top, 1.0 - exp(-dt * 18.0))
+	m.vx = (1.0 if m.vx >= 0.0 else -1.0) * sqrt(maxf(s * s - m.vy * m.vy, 0.0))
+	m.theta += wrapf(m.path_angle() - was, -PI, PI)
+
+
+func _rain(dt: float) -> void:
+	t_rain -= dt
+	_rain_pay += dt
+	if _rain_pay > 0.25:
+		_rain_pay -= 0.25
+		var pay := maxi(1, roundi(stats.coin_value * 0.3))
+		coins += pay
+		emit(&"rain_pay", {"value": pay})
+
+
+## Caught, swung back, thrown: when he lets go the letter is faster than any hand down there could make it.
+func _in_hand(dt: float) -> void:
+	var u := hand - REACH
+	if u <= dt:
+		_hand_p = Vector2(m.x, m.y)
+		_hand_v = Vector2(m.vx, m.vy).limit_length(22.0)
+		_hand_a = wrapf(m.theta, -PI, PI)
+		m.sep = 0.0
+		m.elevator = 0.0
+		emit(&"grip", {"x": world_x(), "y": m.y})
+	var speed := hand_speed()
+	# time, place, speed there, pitch
+	var way := [[0.0, Vector2.ZERO, _hand_v, _hand_a], [0.26, Vector2(1.6, 0.5), Vector2.ZERO, 0.12],
+		[0.66, Vector2(-4.6, 1.5), Vector2.ZERO, 0.50], [GRIP, Vector2(2.6, 0.2), Vector2(speed, -0.03 * speed), -0.03]]
+	var i := 0
+	while i < 2 and u > float(way[i + 1][0]):
+		i += 1
+	var a: Array = way[i]
+	var b: Array = way[i + 1]
+	var w: float = b[0] - a[0]
+	var s := clampf((u - float(a[0])) / w, 0.0, 1.0)
+	var p: Vector2 = _hand_p + (a[1] as Vector2) * ((1.0 + 2.0 * s) * (1.0 - s) * (1.0 - s)) + (a[2] as Vector2) * w * (s * (1.0 - s) * (1.0 - s)) \
+		+ (b[1] as Vector2) * (s * s * (3.0 - 2.0 * s)) + (b[2] as Vector2) * w * (s * s * (s - 1.0))
+	m.vx = (p.x - m.x) / dt
+	m.vy = (p.y - m.y) / dt
+	m.x = p.x
+	m.y = p.y
+	m.theta = lerpf(a[3], b[3], smoothstep(0.0, 1.0, s))
+	m.omega = 0.0
+	m.height = m.y - gen.terrain.height(world_x(), clock)
+	if u + dt >= GRIP:
+		hand = REACH + GRIP
+		m.launch(p.x, p.y, speed, -0.03)
+		m.pinch = 0.6
+		m.height = p.y - gen.terrain.height(world_x(), clock)
+		_turn = 0.0
+		_last_path = m.path_angle()
+		emit(&"flick", {"x": world_x(), "y": m.y, "speed": speed})
+
+
+func in_hand() -> bool:
+	return hand >= REACH and hand < REACH + GRIP
+
+
+## How hard he throws.
+func hand_speed() -> float:
+	return maxf(stats.throw_max * 1.12, 32.0)
+
+
+# --- The Snapper --------------------------------------------------------------------------------------------------
 
 ## A mouth on strings: how far it is open, 0 to 1. phase: every one keeps its own time.
 const BITE := 2.6                  ## seconds from one bite to the next

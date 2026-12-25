@@ -15,6 +15,7 @@ static func book(g: Node, e: Dictionary) -> bool:
 		&"skim": return g.award("skim")
 		&"sun": return g.award("sun")
 		&"edge": return g.award("edge")
+		&"loft": return e.what == &"lamp" and g.award("dark")
 		&"kite_end": return g.find_charm("feather")
 		&"stars": return _both(g, "stars", "pebble")
 		&"train": return _both(g, "train", "ticket")

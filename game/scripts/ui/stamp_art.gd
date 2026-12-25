@@ -13,11 +13,15 @@ const ART := {
 	"left": ["8b4fe0", "pic", "ch_stamp"], "home": ["2c2f63", "window", 0], "m42": ["8b4fe0", "txt", "42"], "m404": ["5a6390", "txt", "404"], "round": ["3f7fd8", "txt", "00"],
 	"dart": ["e8543f", "turn", 1.35], "upside": ["2bc4a6", "turn", 3.05], "short": ["7a8699", "txt", "< 5"], "sun": ["1b1c4c", "pic", "moon_cap"],
 	"ufo": ["2c7a5a", "pic", "res_ufo"], "train": ["c93a68", "pic", "ch_ticket"], "window": ["7c2440", "pic", "ch_matchbook"], "ape": ["c23a2a", "pic", "res_ape"],
-	"whale": ["14586a", "pic", "ch_spout"], "torii": ["e8543f", "pic", "res_torii"], "clock": ["5c4324", "pic", "res_clock"], "edge": ["123c5c", "pic", "res_edge"],
+	"whale": ["14586a", "pic", "ch_spout"], "torii": ["e8543f", "pic", "res_torii"], "clock": ["5c4324", "pic", "res_clock"], "edge": ["123c5c", "pic", "res_edge"], "dark": ["2a2140", "pic", "res_dark"],
 	"stars": ["1b1c4c", "dots", 0], "tune": ["eeb033", "pic", "g_music"], "code": ["2c7a5a", "txt", "B A"], "nap": ["2c2f63", "txt", "z z z"],
 	"cranes1": ["8b4fe0", "pic", "crane_gold"], "cranes18": ["5d2fa8", "pic", "plane_foil"], "letter": ["3f7fd8", "pic", "letter"],
 	"fortune": ["8b4fe0", "pic", "mad_shut"], "vee": ["3f7fd8", "vee", 5], "seven": ["d99a1c", "folds", 7], "house": ["c23a2a", "torn", 0], "snap3": ["c93a68", "pic", "snapper"],
 }
+
+
+const MIDDLE := {"boxtown": 0.62, "mixtape": 0.40, "market": 0.50, "harbour": 0.42, "clockworks": 0.5}      ## where in the skyline to look
+static var _maps := {}
 
 
 static func paper(ci: CanvasItem, r: Rect2, col := Color.WHITE) -> void:
@@ -79,11 +83,13 @@ static func draw(ci: CanvasItem, r: Rect2, id: String, found := true, secret := 
 		"turn":
 			Ui.pic(ci, "plane_letter", c, 190 * u, Color.WHITE, float(a[2]))
 		"map":
-			var tx: Texture2D = load("res://assets/map/%s_far.webp" % a[2]) if ResourceLoader.exists("res://assets/map/%s_far.webp" % a[2]) else null
-			if tx:
-				var s := tx.get_size()
-				var w := s.y * 0.96 * f.size.x / f.size.y
-				ci.draw_texture_rect_region(tx, Rect2(f.position + Vector2(0, f.size.y * 0.06), f.size * Vector2(1, 0.94)), Rect2(s.x * 0.5 - w * 0.5, 0, w, s.y * 0.94))
+			if not _maps.has(a[2]):                              # kept: a picture that is let go of while it is on screen turns white
+				_maps[a[2]] = load("res://assets/map/%s_far.webp" % a[2])
+			var tx: Texture2D = _maps[a[2]]
+			var s := tx.get_size()
+			var h := f.size.y * 0.97
+			var w := s.y * f.size.x / h                          # as much of the skyline as fits
+			ci.draw_texture_rect_region(tx, Rect2(f.position + Vector2(0, f.size.y - h), Vector2(f.size.x, h)), Rect2(s.x * MIDDLE.get(a[2], 0.5) - w * 0.5, 0, w, s.y))
 		"loop":
 			for k in int(a[2]):
 				var o := c + Vector2((k - (int(a[2]) - 1) * 0.5) * 46, 8) * u

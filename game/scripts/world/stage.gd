@@ -32,6 +32,9 @@ var moon_view := Vector3.ZERO     ## screen x, y and size of the Moon while a sc
 var moon_doze := 1.0
 var moon_near := 0.0              ## then it hangs this far from the camera, in front of the towers, like the letters
 var late := 0.0                   ## 1: however far you are, it is the middle of the night
+var out := 0.0                    ## 1: somebody has bumped into the lamp, only neon and windows are left
+var moon_top := Vector2.ZERO      ## where the string is tied on, in half pictures from the middle
+var hem := 1e9                    ## height of the hem of the sky, once it hangs in the picture: the Moon stays below it
 var dim := 1.0                    ## house lights: below 1 the city steps back behind what is in front
 var watch_letter := true
 var _moon_v := Vector3.ZERO
@@ -169,6 +172,10 @@ func _show_moon(dt: float) -> void:
 		r = lerpf(r, _moon_v.z, u)
 		if moon_near > 0.0:
 			far = exp(lerpf(log(far), log(moon_near), clampf(u * 1.6 - 0.6, 0.0, 1.0)))
+	if hem < 1e6:                                     # behind the scenes one sees that it hangs on a string
+		var y := cam.unproject_position(Vector3(cam.position.x, hem, -12.0)).y / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+		at.y = minf(at.y, 1.0 - 2.0 * y - 0.07 - r)
+	moon_top = at + Vector2(0, r * 0.985)
 	moon.hang(cam, aspect, at, r, far)
 	var p := cam.unproject_position(Vector3(plane_at.x, plane_at.y, 0.0))
 	var s := get_viewport().get_visible_rect().size
@@ -250,8 +257,10 @@ func apply_zone(f: float) -> void:
 		return (a[k] as Color).lerp(b[k], t)
 	var mixf := func(k: String) -> float:
 		return lerpf(a[k], b[k], t)
+	var lit := 1.0 - 0.86 * out
 	for k: String in ["top", "mid", "low", "cloud"]:
-		sky.set_shader_parameter(k, mixc.call(k))
+		var c: Color = mixc.call(k)
+		sky.set_shader_parameter(k, Color(c.r * lit, c.g * lit, c.b * lit, c.a))
 	sky.set_shader_parameter("stars", mixf.call("stars"))
 	if studio:
 		return
@@ -259,12 +268,12 @@ func apply_zone(f: float) -> void:
 		var l := c.srgb_to_linear()
 		return Vector4(l.r * m, l.g * m, l.b * m, m)
 	var g := RenderingServer.global_shader_parameter_set
-	g.call("g_key", lin.call(mixc.call("key"), mixf.call("key_m") * _dim))
-	g.call("g_sky", lin.call(mixc.call("amb"), mixf.call("amb_m") * _dim))
+	g.call("g_key", lin.call(mixc.call("key"), mixf.call("key_m") * _dim * (1.0 - 0.97 * out)))
+	g.call("g_sky", lin.call(mixc.call("amb"), mixf.call("amb_m") * _dim * (1.0 - 0.88 * out)))
 	g.call("g_street", lin.call(mixc.call("street"), mixf.call("street_m") * _dim))
-	var fg: Vector4 = lin.call(mixc.call("fog"), 1.0)
+	var fg: Vector4 = lin.call(mixc.call("fog"), lit * lit)
 	fg.w = mixf.call("fog_a")
-	var f2: Vector4 = lin.call(mixc.call("fog2"), 1.0)
+	var f2: Vector4 = lin.call(mixc.call("fog2"), lit * lit)
 	f2.w = mixf.call("fog_h")
 	g.call("g_fog", fg)
 	g.call("g_fog2", f2)

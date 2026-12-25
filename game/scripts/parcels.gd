@@ -4,7 +4,7 @@ extends RefCounted
 ## brings the others while the game is already running (game/web/shell.html, tools/build_web.sh). Anywhere else everything
 ## is there from the start and nothing here does anything.
 
-const LIST := ["mixtape", "market", "harbour", "clockworks", "skyhook", "fortune"]
+const LIST := ["mixtape", "market", "harbour", "clockworks", "skyhook", "fortune", "loft"]
 
 static var _here := {}
 static var _page: JavaScriptObject = null
@@ -17,7 +17,7 @@ static func page() -> JavaScriptObject:
 	return _page
 
 
-## Is this district (or "fortune", Madame Crease with everything she owns) unpacked? If not, it is asked for.
+## Is this district (or "fortune", Madame Crease with everything she owns, or "loft", what is above the sky) unpacked? If not, it is asked for.
 static func here(id: String) -> bool:
 	if not OS.has_feature("web") or not LIST.has(id) or _here.has(id):
 		return true

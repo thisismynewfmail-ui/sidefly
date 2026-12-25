@@ -98,6 +98,15 @@ func on_event(e: Dictionary) -> void:
 				shout("Doubled!" if int(e.value) <= 0 else "Doubled! +%s" % Ui.num(int(e.value)), Vector2(e.x + 9.0, e.y + 5.5), Color("ffd76a"), 80)
 			else:
 				shout("Chomp!" if int(e.value) <= 0 else "Chomp! -%s" % Ui.num(int(e.value)), Vector2(e.x + 7.0, e.y + 5.5), Color("ff8a78"), 76)
+		&"loft":
+			var up := Vector2(e.x + 2.0, e.y - 9.5)
+			match e.what:
+				&"lamp": shout("Oops.", up, Pal.PAPER, 76)
+				&"stars": shout("+" + Ui.num(int(e.value)), up, Color("ffd76a"), 76)
+				&"fan": shout("Whoosh!", up, Color("7df0d8"), 68)
+				&"can": shout("Paper rain!", up, Color("9fd0ff"), 64)
+		&"hand": shout("What did the sign say?!" if s.broke else "Psst! Back in the picture!", here + Vector2(2, -13), Color("ffe2a8"), 58)
+		&"flick": shout("And... action!", here + Vector2(8, -12), Color("ffd76a"), 66)
 		&"torii": shout("%d / 7" % int(e.n), here + Vector2(0, 5), Color("ff9c8a"), 54)
 
 
@@ -442,9 +451,10 @@ func _near_plane(s: FlightSession) -> void:
 		Ui.say(self, Ui.BOLD, "STALL", r.get_center(), 40, Color(1, 1, 1, a), 0.5)
 		if Game.d.throws_total < 25 and s.stats.steer > 0 and not play.touch:
 			Ui.key(self, "S", c + Vector2(-26, 62), 52.0, 0.5 + 0.5 * sign(sin(_t * 9.0)))
-	if s.m.height > 34.0:
+	if s.m.height > 34.0 and play.attic < 0.99:
 		var t := "%d m up" % roundi(s.m.height)
-		Ui.say(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Color(1, 1, 1, 0.85), 0.5, 8, Color(0.07, 0.05, 0.16, 0.8))
+		var k := 1.0 - smoothstep(0.7, 0.99, play.attic)
+		Ui.say(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Color(1, 1, 1, 0.85 * k), 0.5, 8, Color(0.07, 0.05, 0.16, 0.8 * k))
 	if s.stats.compass:
 		_compass(s, here)
 

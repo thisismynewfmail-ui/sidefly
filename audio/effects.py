@@ -1344,6 +1344,106 @@ def bite():
     return hot(mix((0, 1.30, shut), (0.095, 0.40, _munch(4, 1.25, 0.080)), (0.185, 0.50, boing), (0.183, 0.55, spit)), 1.15, 0.06)
 
 
+# --- behind the sky -----------------------------------------------------------------------------------------------------
+
+def _tin(size=1.0, key="tin"):
+    """A paper nose meets a big tin barrel."""
+    r = rng("tin", key)
+    f = np.array([196.0, 327.0, 511.0, 742.0, 1190.0, 1730.0, 2440.0]) / size
+    y = modes(secs(0.55), f, [0.50, 0.62, 0.48, 0.36, 0.26, 0.15, 0.09], np.array([0.20, 0.17, 0.15, 0.12, 0.09, 0.06, 0.04]) * size, r.uniform(0, 1.2, 7))
+    return mix((0, 1.0, y), (0, 0.7, dab(0.010, (key, "tip"), ("bp", 2100.0, 0.7), ("lp", 6500.0))))
+
+
+def _relay(key="relay", size=1.0):
+    """The big switch in the box on the wall."""
+    a = mix((0, 0.8, dab(0.009, (key, 0), ("bp", 1750.0 / size, 0.9), ("lp", 6000.0))), (0, 0.5, modes(secs(0.10), np.array([310.0, 540.0, 905.0]) / size, [0.6, 0.4, 0.25], [0.035, 0.028, 0.02])))
+    return mix((0, 0.45, a), (0.024, 1.0, a))
+
+
+@sound(-12)
+def lightsout():
+    """Somebody has walked into the lamp that lights the sky. Bonk, clack, and the hum of it all runs down."""
+    d = 1.15
+    n = secs(d)
+    t = time(n)
+    f = 98.0 * 2.0 ** (-1.7 * np.clip((t - 0.10) / 0.85, 0, 1) ** 1.3)
+    p = turn(f)
+    hum = sum(np.sin(TAU * k * p + 0.5 * k) * g for k, g in ((1, 0.8), (2, 1.0), (3, 0.45), (4, 0.42), (6, 0.26), (8, 0.16), (10, 0.10)))
+    hum = sweep(hum, "lp", 420.0 + 2600.0 * np.exp(-np.maximum(t - 0.08, 0) / 0.16), 0.8) * curve(t, (0, 0), (0.03, 0.25), (0.11, 1.0), (0.45, 0.55), (0.9, 0.12), (d, 0))
+    return ring(mix((0, 0.85, _tin(1.0)), (0.10, 0.95, _relay()), (0, 0.30, hum), (0.12, 0.16, glints(0.4, 7, "filament", t60=0.10))), "box", 0.18, 0.35)[:secs(1.5)]
+
+
+@sound(-15)
+def lightson():
+    """Tick. Tick-tick. Then it remembers how to burn, and the hot glass sings a little."""
+    d = 1.05
+    n = secs(d)
+    t = time(n)
+    p = turn(98.0 * (1.0 + 0.0 * t))
+    buzz = np.tanh(3.0 * np.sin(TAU * p)) + 0.5 * np.sin(2 * TAU * p) + 0.4 * np.sin(4 * TAU * p + 0.6)
+    on = curve(t, (0, 0), (0.004, 1), (0.055, 0.8), (0.06, 0), (0.20, 0), (0.204, 1), (0.26, 0.9), (0.265, 0), (0.33, 0), (0.335, 0.8), (0.42, 1.0), (0.70, 0.45), (d, 0))
+    buzz = filt(buzz, ("bp", 640.0, 0.5), ("lp", 3600.0)) * on
+    glass = modes(secs(0.8), [float(hz(91)), float(hz(98)), float(hz(103))], [0.5, 0.35, 0.2], [0.34, 0.26, 0.18]) * rise(time(secs(0.8)), 0.05)
+    return ring(mix((0, 0.45, buzz), (0, 0.6, _relay("on", 0.8)), (0.20, 0.45, _relay("on2", 0.7)), (0.33, 0.30, glass)), "plate", 0.10, 0.4)[:secs(1.5)]
+
+
+@sound(-12)
+def spill():
+    """The bottom of the box gives way, and all the spare stars go down the stairs."""
+    d = 1.25
+    r = rng("spill")
+    pool = [m for m in range(79, 106) if m % 12 in (0, 2, 7)]
+    parts = [(0, 0.95, _clap(1.55, "flap")), (0.012, 0.50, thud(132.0, 0.13, 0.5))]
+    for j in range(34):
+        q = j / 33.0
+        a = 0.05 + d * q ** 1.25 + r.uniform(0, 0.02)
+        m = pool[int(np.clip((1.0 - q) * (len(pool) - 1) + r.normal(0, 1.4), 0, len(pool) - 1))]
+        v = (0.35 + 0.65 * r.random()) * (1.0 - 0.45 * q)
+        f = float(hz(m))
+        parts.append((a, 0.40 * v, modes(secs(0.42), [f, f * 2.76, f * 5.4], [1.0, 0.22, 0.07], [0.20, 0.07, 0.03]) * rise(time(secs(0.42)), 0.0012)))
+        parts.append((a, 0.30 * v, dab(0.007, ("spill", j), ("bp", r.uniform(1800, 4200), 0.8), ("lp", 7500.0))))
+    parts.append((0.02, 0.32, whoosh(d, [(0, 1500), (0.3, 2400), (d, 900)], [(0, 0.8), (0.15, 1), (d, 0)], 0.7, "spill")))
+    return ring(mix(*parts), "plate", 0.10, 0.5)[:secs(1.9)]
+
+
+@sound(-19)
+def patter():
+    """Rain, cut out of blue paper by hand. Every drop lands flat."""
+    d = 5.6
+    n = secs(d)
+
+    def drop(k, q):
+        m = int(q.uniform(0.010, 0.028) * SR)
+        t = np.arange(m) / SR
+        f = np.exp(q.uniform(np.log(650.0), np.log(2600.0)))
+        tap = (0.55 * np.sin(TAU * f * t * (1.0 - 5.0 * t)) + 0.65 * q.standard_normal(m)) * np.exp(-t / q.uniform(0.0016, 0.0055))
+        return tap * min(q.lognormal(-0.2, 0.7), 2.6)
+    rate = curve(time(n), (0, 0), (0.25, 40), (1.0, 150), (3.6, 170), (4.9, 60), (d, 0))
+    taps = filt(grains(n, np.maximum(rate, 0.0), drop, "patter"), ("hp", 380.0), ("peak", 1500.0, 0.9, 3.0), ("lp", 6000.0))
+    hush = whoosh(d, [(0, 2100), (d, 1700)], [(0, 0), (0.8, 1), (4.0, 1), (d, 0)], 1.0, "patter", win=2048)
+    return ring(mix((0, 0.55, taps), (0, 0.055, hush)), "box", 0.10, 0.2)[:secs(5.7)]
+
+
+@sound(-14)
+def grumble():
+    """The Stagehand talks into a work glove. It is not hard to guess what he says."""
+    words = [(0.02, 0.17, (45.5, 48.5, 46.0), "mm", "uh", 0.9), (0.24, 0.13, (47.5, 49.0), "oh", "mm", 0.8), (0.40, 0.12, (46.0, 44.5), "ah", "uh", 0.75), (0.56, 0.24, (50.5, 48.0, 43.0), "eh", "mm", 1.0)]
+    y = B.babble(0.86, words, "stagehand", tremor=18.0, croak=0.30, breath=0.25)
+    y = filt(y, ("hp", 90.0), ("peak", 240.0, 1.0, 7.0), ("lp", 1500.0, 0.7))                 # wool and leather
+    cloth = whoosh(0.5, [(0, 600), (0.25, 1400), (0.5, 700)], [(0, 0.2), (0.2, 1.0), (0.5, 0)], 0.7, "sleeve") * flutter(secs(0.5), 26.0, 0.5, 1.6)
+    return mix((0.05, 0.85, y), (0, 0.42, cloth))
+
+
+@sound(-11.5)
+def heave():
+    """Leather creaks, "hup!", and the letter is back in the picture."""
+    up = filt(B.babble(0.24, [(0.0, 0.19, (47.0, 57.0, 54.0), "uh", "mm", 1.0)], "hup", tremor=8.0, croak=0.1, breath=0.7), ("hp", 100.0), ("peak", 260.0, 1.0, 5.0), ("lp", 1900.0, 0.7))
+    creak = zip_(0.34, [(0, 34), (0.2, 58), (0.34, 26)], [(0, 520), (0.2, 900), (0.34, 640)], "leather", sharp=3.0)
+    air = whoosh(0.62, [(0, 420), (0.16, 1900), (0.62, 700)], [(0, 0), (0.05, 0.4), (0.16, 1.0), (0.32, 0.4), (0.62, 0)], 0.6, "heave")
+    snap_ = dab(0.012, "heave", ("bp", 2300.0, 0.6), ("lp", 6500.0))
+    return mix((0, 0.32, creak), (0.17, 0.80, up), (0.20, 1.15, air), (0.35, 0.75, snap_), (0.33, 0.35, thud(120.0, 0.10, 0.8)))
+
+
 # --- finishing ----------------------------------------------------------------------------------------------------------
 
 CEILING = db(-1.6)

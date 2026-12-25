@@ -27,6 +27,8 @@ var trail: Trail
 var items: ItemsView
 var fx: Fx
 var marks: Landmarks
+var loft: Loft                            ## what is above the sky, while a letter is near it
+var attic := 0.0                          ## how far the picture has moved up there, 0..1
 var shadow: MeshInstance3D
 var guide: ThrowGuide
 var backing: MeshInstance3D              ## a little dusk behind the letter, so it never drowns in the city
@@ -105,6 +107,7 @@ func open(w: int, x: float) -> void:
 					n.get_parent().remove_child(n)
 			remove_child(stage)
 			stage.queue_free()
+			loft = null
 		world = w
 		district = part
 		stage = Stage.new()
@@ -120,6 +123,8 @@ func open(w: int, x: float) -> void:
 		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
 		marks.renew(gen)
 	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
+	if Game.level("steer") > 2 and Loft.ready_():            # from here on somebody may get that far: no hiccup on the way up
+		SetKit.get_set("loft")
 	place(x)
 	_snap = true
 
@@ -384,9 +389,27 @@ func _process(real_dt: float) -> void:
 		guide.show_at(_anchor, held, mode, dt)
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
+	_attic(dt)
 	items.me = plane.position
 	items.aloft = mode == Mode.STILL and _gate_t >= 0.0
 	items.show_view(_cam.x - stage.half_width_at(0.0) - 4.0, _cam.x + stage.half_width_at(0.0) + 4.0, dt)
+
+
+## The place above the sky goes up while the letter is still on its way, and away again when it is out of sight.
+func _attic(dt: float) -> void:
+	if loft == null:
+		if _cam.y < 104.0 or mode != Mode.FLIGHT or not Loft.ready_():
+			return
+		loft = Loft.new()
+		stage.add_child(loft)
+		loft.setup(stage, fx)
+	elif _cam.y < 96.0:
+		loft.leave()
+		loft.queue_free()
+		loft = null
+		return
+	loft.session = session
+	loft.show_view(_cam.x, stage.half_width_at(0.0), dt)
 
 
 ## Through the gate: the letter flies on by itself, does a loop for joy and waits in front of the new district.
@@ -659,6 +682,9 @@ func _react(e: Dictionary) -> void:
 				_slow = 0.12
 				stage.shake(1.0)
 				Audio.sfx("bite")
+		&"flick":
+			_slow_t = 0.30
+			_slow = 0.22
 		&"star":
 			fx.burst(Vector3(e.x, e.y, 0.3), Color("ffe79a"), 12, 10.0)
 			Audio.note("coin", 5 + int(e.n) * 2, 0.8, world)
@@ -681,6 +707,8 @@ func _react(e: Dictionary) -> void:
 			else:
 				Audio.sfx("rest", 0.5)
 	marks.react(e)
+	if loft:
+		loft.react(e)
 
 
 func m_vx() -> float:
@@ -760,15 +788,16 @@ func _wish() -> Vector4:
 		var d := 45.0 + clampf(h - 6.0, 0.0, 60.0) * 0.98 + clampf(sp - 13.0, 0.0, 30.0) * 0.80
 		if mode == Mode.STILL:
 			d = 36.0
-		d = _aspect_dist(minf(d, 132.0), 30.0)
+		attic = smoothstep(136.0, 171.0, p.y)            # up there the show is above the letter
+		d = _aspect_dist(lerpf(minf(d, 132.0), 112.0, attic), 30.0)
 		var H := d * vh
 		var W := H * stage.aspect
 		var ahead := W * (0.17 + 0.05 * clampf((sp - 12.0) / 20.0, 0.0, 1.0)) * s.dir
 		if mode == Mode.STILL:
 			ahead = W * 0.10 * s.dir
 		var y := g + H * 0.37
-		y = maxf(y, p.y - H * 0.16)                     # never lose it off the top
-		var tilt := lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0))
+		y = maxf(y, p.y - H * lerpf(0.16, -0.14, attic))  # never lose it off the top
+		var tilt := lerpf(lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0)), -0.05, attic)
 		return Vector4(p.x + ahead, y, d, tilt)
 	var d := _aspect_dist(41.0, 28.0)
 	var H := d * vh
@@ -785,7 +814,7 @@ func _camera(dt: float, real_dt: float) -> void:
 		_cam = w
 		stage.front = minf(stage.front, w.x + 20.0) if stage.front > -1e5 else w.x - 40.0
 	else:
-		var fast := mode == Mode.FLIGHT
+		var fast := mode == Mode.FLIGHT and not session.in_hand()
 		var rate := focus_rate if focus != null else (6.5 if fast else 4.2)
 		var kx := 1.0 - exp(-real_dt * rate)
 		var ky := 1.0 - exp(-real_dt * (3.4 if fast else 4.0) * (1.0 if focus == null else focus_rate / 4.0))

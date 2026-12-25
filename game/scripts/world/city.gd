@@ -4,6 +4,9 @@ extends Node3D
 ## one MultiMesh per prop.
 
 
+const CEILING := 138.0               ## above it only a roof may follow: the sky hangs from a beam at 183
+
+
 class Lane:
 	var id := 0
 	var kind := "towers"             ## towers, props, deck, air
@@ -279,7 +282,7 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 		var b := Basis.from_scale(Vector3.ONE * s).rotated(Vector3.FORWARD, r.randf_range(-0.012, 0.012) * (1.0 if i > 0 else 0.0))
 		b = b.rotated(Vector3.UP, r.randf_range(-0.07, 0.07))
 		var pos := Vector3(cx + off + lean * i, y, l.z + r.randf_range(-0.5, 0.5))
-		if low and i > 0 and i <= floors:             # all dice are thrown, so nothing else in the city moves
+		if i > 0 and i <= floors and (low or y + p.h * s > CEILING):      # all dice are thrown, so nothing else in the city moves
 			last = nm
 			continue
 		out.append([nm, Transform3D(b, pos), Color(fmod(sd + i * 0.137, 1.0), minf(i / 9.0, 1.0), 0, 0)])

@@ -22,6 +22,7 @@ func go(tree: SceneTree) -> void:
 		await tree.process_frame
 		print("\n[", Worlds.get_def(w).name, "]")
 		_names(stage)
+		_roofs(stage)
 		var length: float = Worlds.get_def(w).length
 		for x: float in [30.0, length * 0.5, length - 60.0]:
 			_traffic(stage, x)
@@ -44,6 +45,22 @@ func _names(stage: Stage) -> void:
 		if not stage.city.props.has(t.prop):
 			missing.append(t.prop)
 	check(missing.is_empty(), "every building it names exists", str(missing))
+
+
+## The sky ends at 176 m, where its hem hangs from the beam. No tower may reach through it.
+func _roofs(stage: Stage) -> void:
+	var city := stage.city
+	var top := [0.0, 0.0]
+	for l in city.lanes:
+		if l.kind != "towers":
+			continue
+		for c in 40:
+			for p: Array in city._chunk(l, c):
+				var prop: City.Prop = city.props[p[0]]
+				var t: Transform3D = p[1]
+				var far := 0 if l.z > -40.0 else 1
+				top[far] = maxf(top[far], t.origin.y + prop.h * t.basis.get_scale().y)
+	check(top[0] < 174.0 and top[1] < 210.0, "no tower grows through the sky", "near %.0f m, far %.0f m" % top)
 
 
 func _traffic(stage: Stage, x: float) -> void:

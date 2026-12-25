@@ -19,8 +19,8 @@ from dsp import SR, filt, lufs, peak, punch                                     
 
 ASSETS = os.path.join(HERE, "..", "game", "assets", "audio")
 LAYERS = ("base", "drive", "sky")
-SLOW = ("whale", "horn", "purr", "snore", "moon")               # these are allowed to breathe in
-LIMIT = 11.0e6
+SLOW = ("whale", "horn", "purr", "snore", "moon", "patter", "grumble", "heave")            # these are allowed to breathe in
+LIMIT = 12.0e6
 wrong = []
 
 

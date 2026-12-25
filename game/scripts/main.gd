@@ -228,6 +228,7 @@ func _process(dt: float) -> void:
 	title.covered = busy
 	hud.modest = now == Now.LANDED
 	toasts.hush = curtain.busy or help.on or now == Now.ENDING
+	toasts.low = play.attic if now == Now.STREET else 0.0
 	match now:
 		Now.TITLE:
 			Audio.mix(1.0, 0.0, 0.35)

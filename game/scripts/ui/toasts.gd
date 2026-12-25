@@ -6,6 +6,7 @@ var _queue: Array[Dictionary] = []
 var _now := {}
 var _t := 0.0
 var hush := false                     ## wait: something else is being shown
+var low := 0.0                        ## 1: further down, the letter flies where the cards usually are
 
 
 func _init() -> void:
@@ -61,7 +62,7 @@ func _draw() -> void:
 	var title := String(d.title)
 	var tw := maxf(Ui.width(Ui.BIG, title, 38), Ui.width(Ui.TEXT, String(d.get("text", "")), 26))
 	var w := clampf(tw + 190.0, 360.0, size.x - 40.0)
-	var y := size.y * 0.60
+	var y := size.y * lerpf(0.60, 0.77, low)
 	var r := Rect2(-w - 30.0 + (w + 52.0) * k, y, w, 132.0)
 	Ui.shadow(self, r, Vector2(6, 14), 0.5, 0.6)
 	Ui.nine(self, "card", r, Color.WHITE, 0.62)

@@ -11,7 +11,7 @@ python3 "$here/tools/imports.py"
 "$godot" --headless --path "$here/game" --import >/dev/null 2>&1 || true
 "$godot" --headless --path "$here/game" --export-release Web "$out.new/index.html" 2>&1 | grep -E "ERROR|WARNING" | grep -v "Unable to open\|at: " || true
 test -s "$out.new/index.pck"
-"$godot" --headless --path "$here/game" -s web/parcels.gd -- "$out.new/parcels" mixtape market harbour clockworks skyhook fortune | grep parcel
+"$godot" --headless --path "$here/game" -s web/parcels.gd -- "$out.new/parcels" mixtape market harbour clockworks skyhook fortune loft | grep parcel
 gzip -9 -c "$out.new/index.wasm" > "$out.new/index.wasm.gz"; rm "$out.new/index.wasm"
 python3 "$here/tools/web_extras.py" "$here" "$out.new"
 rm -rf "$out"; mv "$out.new" "$out"
