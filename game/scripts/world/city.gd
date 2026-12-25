@@ -87,8 +87,11 @@ func _load_set(set_name: String, look: Dictionary) -> void:
 	for k: String in ["deck", "pop"]:
 		for m: ShaderMaterial in how[k]:
 			m.set_shader_parameter("bend", 1.0)
-			m.set_shader_parameter("road", Vector4(terrain.a1, terrain.k1, terrain.a2, terrain.k2) if not terrain.water else Vector4.ZERO)
-			m.set_shader_parameter("road2", Vector4(terrain.p1, terrain.p2, terrain.length, 0.0))
+			m.set_shader_parameter("road", Vector4(terrain.a1, terrain.k1, terrain.a2, terrain.k2))
+			m.set_shader_parameter("road2", Vector4(terrain.p1, terrain.p2, terrain.length, 1.0 if terrain.water else 0.0))
+	if terrain.water:
+		for m: ShaderMaterial in how.deck:              # quays stand still while the boats bob
+			m.set_shader_parameter("bend", 0.0)
 	var meshes := Stage.load_props(set_name)
 	var pops: Array = look.get("pops", [])
 	var movers: Array = look.get("movers", [])

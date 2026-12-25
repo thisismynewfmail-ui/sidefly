@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# One heavy job at a time on this machine:  tools/heavy.sh blender -b ...
+exec flock "${TMPDIR:-/tmp}/sidefly-heavy.lock" nice -n 10 "$@"

@@ -303,6 +303,8 @@ class Piece:
         before = self._begin()
         x = w / 2
         n = max(1, round(w / 13)) if joints else 1
+        if n > 1:
+            self._quad((-x, 0.4, 0), (w, 0, 0), (0, 0, h), shade(CORE, 0.10), CARD)          # dark behind the joints
         for i in range(n):
             x0, x1 = -x + w * i / n, -x + w * (i + 1) / n
             g = 0.05 if joints and n > 1 else 0.0

@@ -60,7 +60,7 @@ def split_prints(ob):
 
 sc = reset()
 mat = scrap_material(emission=0.0)
-objs, glows = [], []
+objs, glows, extra = [], [], []
 x = 0.0
 for pname, fn, weight in mod.PROPS:
     ob, gl = fn().build(pname, weight, cull=pname not in getattr(mod, "TWO_SIDED", ()))
@@ -224,6 +224,15 @@ w.links.new(bg.outputs[0], wo.inputs[0])
 for ob in objs:
     if ob.name.split("__")[0] in getattr(mod, "AIRBORNE", ()):
         ob.location.z += 40
+for ob in list(objs):
+    if "_deck" in ob.name and "__" not in ob.name:        # a street has no ends: the same length again on both sides
+        for s in (-1, 1):
+            for src in [ob] + [o for o in objs if o.name == ob.name + "__print"]:
+                nb = src.copy()
+                nb.location.x += 24.0 * s
+                nb.visible_shadow, nb.visible_diffuse, nb.visible_glossy = src.visible_shadow, src.visible_diffuse, src.visible_glossy
+                sc.collection.objects.link(nb)
+                extra.append(nb)
 bpy.ops.object.select_all(action="DESELECT")
 for ob in objs:
     ob.select_set(True)
@@ -236,11 +245,11 @@ sc.cycles.sample_clamp_indirect = 6.0
 bk = sc.render.bake
 bk.use_pass_direct = bk.use_pass_indirect = True
 bk.use_pass_color = False
-bk.margin = 8
-bk.margin_type = "EXTEND"
+bk.margin = 0                                             # exact coverage; finish_light.py fills the gaps island by island
 
 
-def bake(tag):
+def bake(tag, n):
+    sc.cycles.samples = n
     bpy.ops.object.bake(type="DIFFUSE")
     px = np.zeros(size * size * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
@@ -251,13 +260,16 @@ def bake(tag):
 # 1: three lights apart, on neutral board, so their channels never mix
 nt.links.remove(colour_link)
 diff.inputs[0].default_value = (0.55, 0.55, 0.55, 1)
-bake("key")
+bake("key", samples)
 # 2: the neon alone, bouncing off the real colours
 nt.links.new(colour_from, diff.inputs[0])
 nt.nodes["Power"].inputs[1].default_value = getattr(mod, "NEON_POWER", 7.0)
 sun.hide_render = True
 bg.inputs[1].default_value = 0.0
-bake("neon")
+bake("neon", samples * 2)
+
+for nb in extra:
+    bpy.data.objects.remove(nb)
 
 # --- export ------------------------------------------------------------------------------------------------------
 for ob, out in list(zip(objs, final)) + [(g, None) for g in glows]:

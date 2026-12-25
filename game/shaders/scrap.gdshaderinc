@@ -2,7 +2,7 @@
 
 global uniform float g_time;
 global uniform vec4 g_cam;        // x, y, half width of the view at the play plane, distance
-global uniform vec4 g_plane;      // where the letter is: x, y, speed, wonder (how amazing it is right now, 0..1)
+global uniform vec4 g_plane;      // where the letter is: x, y, hush (1 while it waits on the street), wonder (how amazing it is right now, 0..1)
 global uniform vec4 g_key;        // the big lamp, rgb
 global uniform vec4 g_sky;        // light from above, rgb
 global uniform vec4 g_street;     // light from below, rgb
