@@ -373,13 +373,17 @@ func _slope(n: int, gap: float) -> Vector2:
 func release() -> void:
 	var v := _hand_speed()
 	if v.length() < SLOW:
-		mode = Mode.READY
-		_lie = 0.0
-		trail.stop()
-		Audio.loop("wind", 0.0)
+		_put_down()
 		fumbled.emit("still" if _grab_t > 0.12 else "click")
 		return
 	throw(power_of(v.length(), full()), v.angle(), v * _tall())
+
+
+func _put_down() -> void:
+	mode = Mode.READY
+	_lie = 0.0
+	trail.stop()
+	Audio.loop("wind", 0.0)
 
 
 func full() -> float:
@@ -588,6 +592,9 @@ func _hold(dt: float) -> void:
 ## its nose into the wind of its own movement, and has a speed of its own that it keeps when the fingers open.
 func _in_hand(dt: float) -> void:
 	_grab_t += dt
+	if hand_at == Vector2.INF and _grab_t > 0.1 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_put_down()                                         # let go while a menu was open: that was not a throw
+		return
 	_grip *= exp(-dt * 7.0)                                 # the fingers find the keel
 	# where the last event was, not where the system thinks its pointer is: a finger does not move that one
 	var goal := (at(Vector2(_samples[-1].x, _samples[-1].y)) if hand_at == Vector2.INF else hand_at) + _grip
