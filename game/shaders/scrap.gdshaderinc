@@ -46,6 +46,40 @@ vec3 finish(vec3 c) {
 	return c;
 }
 
+// How high the street is at x, for something that stands at ix; on water these are the same waves the letter lands on.
+float street(float x, float ix, vec4 road, vec4 road2) {
+	if (road2.w > 0.5) {
+		x = mix(ix, x, 0.35);
+		return road.x * sin(x * road.y - g_time * 1.1 + road2.x) + road.z * sin(x * road.w - g_time * 1.9 + road2.y);
+	}
+	float l = smoothstep(4.0, 46.0, x) * (1.0 - smoothstep(road2.z - 70.0, road2.z - 30.0, x));
+	return (road.x * sin(x * road.y + road2.x) + road.z * sin(x * road.w + road2.y)) * l;
+}
+
+// Somebody pushes from the side: a box rocks on its edge and hops, a stem bends. push.x is 0 for a box and one part in its
+// height for a stem, push.y the angle, to the right, push.z how high it hops. scripts/world/pavement.gd does the pushing.
+void nudge(inout vec3 p, inout vec3 n, vec3 push, float seed) {
+	float a = push.y;
+	float x = p.x;
+	if (push.x > 0.0) {
+		float q = clamp(push.x * p.y, 0.0, 1.3);
+		a += 0.014 * (sin(g_time * 1.7 + seed * 31.0) + 0.6 * sin(g_time * 2.9 + seed * 57.0));      // there is always some air moving
+		float off = 0.5 * a * p.y * q;
+		a *= q;
+		p.xy = vec2(off + x * cos(a), p.y - x * sin(a));
+	} else {
+		p.xy = vec2(x * cos(a) + p.y * sin(a), p.y * cos(a) - x * sin(a) + push.z);
+	}
+	n.xy = vec2(n.x * cos(a) + n.y * sin(a), n.y * cos(a) - n.x * sin(a));
+}
+
+// How big something is that pops up on the pavement: it springs up when the city wakes, and ducks away behind a waiting letter.
+float popped(float ix) {
+	float e = clamp((g_fog_k.w - ix) / 34.0 * 1.9, 0.0, 1.0) - 1.0;
+	float s = 1.0 + 2.9 * e * e * e + 1.9 * e * e;
+	return max(s * (1.0 - g_plane.z * (1.0 - smoothstep(3.0, 6.5, abs(ix - g_plane.x)))), 0.0);
+}
+
 float hash1(float n) {
 	return fract(sin(n * 91.3458) * 47453.5453);
 }

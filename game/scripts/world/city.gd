@@ -18,6 +18,7 @@ class Lane:
 	var cache := {}
 	var from := 1
 	var to := 0
+	var loose := false               ## what stands here can be pushed
 
 
 class Prop:
@@ -33,6 +34,7 @@ class Prop:
 	var pm: MultiMesh
 	var buf := PackedFloat32Array()
 	var n := 0
+	var foot := Vector2.ZERO         ## where it touches the ground; measured when somebody pushes it for the first time
 
 
 var props := {}                      ## name -> Prop
@@ -44,6 +46,7 @@ var terrain: Terrain
 var length := 1000.0
 var clear: Array[Vector2] = []       ## stretches of street kept free for set pieces
 
+var pavement := Pavement.new()       ## pushes and wind for what stands down there
 var kerb := -1e9                     ## what stands on the pavement ends here, or somebody drives into it
 
 var still_mat: ShaderMaterial        ## no growing, no bending: movers, portraits
@@ -53,6 +56,7 @@ var still_print: ShaderMaterial
 func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 	terrain = t
 	length = t.length
+	pavement.water = t.water
 	seed_ = int(Worlds.get_def(world_index).seed)
 	_load_set(look.set, look)
 	for d: Dictionary in look.get("road", []):
@@ -68,6 +72,7 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 		l.s = d.get("s", 1.0)
 		l.step = d.get("step", 96.0)
 		l.d = d
+		l.loose = l.kind == "props" and l.z > -12.0
 		lanes.append(l)
 		n += 1
 	for d: Dictionary in look.get("traffic", []):
@@ -91,7 +96,7 @@ func _load_set(set_name: String, look: Dictionary) -> void:
 	var how := {}
 	for k: String in ["drop", "pop", "deck", "still"]:
 		var grow: float = {"drop": 1.0, "pop": 2.0, "deck": 0.0, "still": 0.0}[k]
-		how[k] = [Stage.scrap_material(key, neon, grow), Stage.glow_material(0.0 if k == "pop" else grow), Stage.scrap_material(key, neon, grow, true)]
+		how[k] = [Stage.scrap_material(key, neon, grow), Stage.glow_material(grow), Stage.scrap_material(key, neon, grow, true)]
 	still_mat = how.still[0]
 	still_print = how.still[2]
 	for k: String in ["deck", "pop"]:
@@ -156,6 +161,7 @@ func show_view(cx: float, half: Callable, dt: float) -> void:
 			dirty = true
 	if dirty:
 		_fill()
+	pavement.step(dt)
 	_drive(cx, half, dt)
 
 
@@ -164,17 +170,23 @@ func _fill() -> void:
 		var p: Prop = props[k]
 		p.n = 0
 		p.buf.clear()
+	pavement.begin()
 	for l in lanes:
 		for k in range(l.from, l.to + 1):
 			if not l.cache.has(k):
 				l.cache[k] = _chunk(l, k)
 			var c: Array = l.cache[k]
-			for it: Array in c:
-				_put(props[it[0]], it[1], it[2])
+			for i in c.size():
+				var it: Array = c[i]
+				var p: Prop = props[it[0]]
+				if l.loose:
+					pavement.place(Vector3i(l.id, k, i), p, p.n, it[1], it[2].r)
+				_put(p, it[1], it[2])
 		if l.cache.size() > 40:
 			for k: int in l.cache.keys():
 				if k < l.from - 6 or k > l.to + 6:
 					l.cache.erase(k)
+	pavement.finish()
 	for k: String in props:
 		var p: Prop = props[k]
 		if traffic.any(func(t: Dictionary) -> bool: return t.prop == k):
@@ -233,7 +245,7 @@ func _chunk(l: Lane, k: int) -> Array:
 					if l.z > -12.0:                          # between the letter and the first lane, whatever its size
 						var box := p.mesh.get_aabb()
 						z = minf(maxf(z, kerb - box.position.z * s), -0.8 - box.end.z * s)
-					out.append([nm, Transform3D(b, Vector3(x - p.x0 * s, l.y, z)), Color(r.randf(), 0.0, 0, 0)])
+					out.append([nm, Transform3D(b, Vector3(x - p.x0 * s, l.y, z)), Color(r.randf(), 1.0 / p.h if Pavement.is_stem(nm) else 0.0, 0, 0)])
 				x += p.w * s + r.randf_range(l.d.gap[0], l.d.gap[1])
 		"air":
 			if r.randf() < float(l.d.get("chance", 0.6)):

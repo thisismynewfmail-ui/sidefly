@@ -1444,6 +1444,24 @@ def heave():
     return mix((0, 0.32, creak), (0.17, 0.80, up), (0.20, 1.15, air), (0.35, 0.75, snap_), (0.33, 0.35, thud(120.0, 0.10, 0.8)))
 
 
+@sound(-17)
+def clack():
+    """A box that was lifted onto its edge comes down flat again."""
+    side = modes(secs(0.16), [176, 262, 371, 540, 760], [0.62, 0.42, 0.26, 0.15, 0.08], [0.085, 0.07, 0.05, 0.035, 0.02], [0.2, 0.5, 0.1, 0.9, 0.3])
+    return mix((0, 0.8, side), (0, 0.55, dab(0.012, "clack", ("bp", 1300.0, 0.6), ("lp", 4600.0))), (0, 0.35, thud(120.0, 0.07, 0.5)), (0.012, 0.22, I.tap(0.4, 5, f=310.0)), (0, 0.5, crumple(0.07, [(0, 700), (0.07, 0)], "clack")))
+
+
+@sound(-19)
+def rustle():
+    """A tree of cut paper in somebody's wind: hundreds of leaves, and none of them minds."""
+    d = 0.62
+    n = secs(d)
+    t = time(n)
+    leaves = crumple(d, [(0, 200), (0.10, 1700), (0.26, 1100), (0.45, 420), (d, 0)], "rustle", lo=1300.0, hi=6500.0, heavy=0.5) * flutter(n, 21.0 - 9.0 * t / d, 0.55)
+    air = whoosh(d, [(0, 1300), (0.12, 2700), (d, 1200)], [(0, 0), (0.10, 1.0), (0.3, 0.45), (d, 0)], 0.75, "rustle") * flutter(n, 17.0, 0.4, 1.2)
+    return mix((0, 0.85, leaves), (0, 0.42, air))
+
+
 # --- finishing ----------------------------------------------------------------------------------------------------------
 
 CEILING = db(-1.6)

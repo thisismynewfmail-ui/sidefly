@@ -13,21 +13,22 @@ uniform vec4 burn = vec4(1.0);
 varying vec3 v_w;
 varying flat vec2 v_inst;
 
-float road_height(float x) {
-	float l = smoothstep(4.0, 46.0, x) * (1.0 - smoothstep(road2.z - 70.0, road2.z - 30.0, x));
-	return (road.x * sin(x * road.y + road2.x) + road.z * sin(x * road.w + road2.y)) * l;
-}
-
 void vertex() {
 	vec4 custom = INSTANCE_CUSTOM;
 	float ix = MODEL_MATRIX[3].x;
-	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
-	if (grow > 0.5) {
+	vec3 p = VERTEX;
+	if (grow > 1.5) {
+		vec3 n = vec3(0.0, 0.0, 1.0);
+		nudge(p, n, custom.yzw, custom.x);
+		p *= popped(ix);
+	}
+	vec4 w = MODEL_MATRIX * vec4(p, 1.0);
+	if (grow > 0.5 && grow < 1.5) {
 		float r = (g_fog_k.w - ix) / 34.0 - custom.y * 0.85;
 		w.y += (1.0 - clamp(r * 1.9 * 1.35, 0.0, 1.0)) * 60.0;
 	}
 	if (bend > 0.5) {
-		w.y += road_height(w.x) * bend;
+		w.y += street(w.x, ix, road, road2) * bend;
 	}
 	v_w = w.xyz;
 	v_inst = vec2(custom.x, ix);

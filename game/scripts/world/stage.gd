@@ -256,6 +256,8 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 	traffic.beat = beat
 	traffic.letter = plane_at
 	traffic.show_view(x, half_width_at, dt)
+	for i in traffic.on_road.size():
+		city.pavement.blow(traffic.on_road[i], 1.0, 3.0, traffic.draught[i])
 	if water:
 		water.show_view(x, half_width_at, dt)
 	skyline.show_view(x, half_width_at)

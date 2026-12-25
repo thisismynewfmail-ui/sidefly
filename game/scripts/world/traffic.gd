@@ -47,6 +47,7 @@ var lanes: Array[Lane] = []
 var terrain: Terrain
 var fx: Fx
 var on_road := PackedFloat32Array()      ## where those in the near lanes are right now
+var draught := PackedFloat32Array()      ## and how hard each of them blows on what stands at the kerb
 var beat := Vector4.ZERO
 var letter := Vector2(0, 1e6)
 var water: Node3D                        ## the sea, if there is one: boats are mirrored in it
@@ -155,6 +156,7 @@ func show_view(cx: float, half: Callable, dt: float) -> void:
 		return
 	_wide = maxf(2.4, (half.call(-100.0) - half.call(0.0)) / (100.0 * Stage.HALF))
 	on_road.clear()
+	draught.clear()
 	if absf(cx - _was) > 60.0:                 # another place altogether: nobody has seen anybody yet
 		for l in lanes:
 			l.fresh = true
@@ -267,6 +269,7 @@ func _show(l: Lane, u: Unit, dt: float, street: Callable) -> void:
 			water.reflect([l.z, u.seed_, i], kit.meshes.get(g.def.body), Vector3(g.x, g.y, l.z))
 		if not l.water and not l.air and l.z > -11.0:
 			on_road.append(at)
+			draught.append(u.v * absf(u.v) * l.dir * 0.010 * clampf((float(g.def.nose) - float(g.def.tail)) / 7.0, 0.5, 1.5))
 	u.shown = true
 	_puff(l, u, dt)
 

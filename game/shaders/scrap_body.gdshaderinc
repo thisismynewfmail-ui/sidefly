@@ -26,14 +26,6 @@ varying vec2 v_local;
 varying flat vec4 v_inst;            // seed, order in the stack, x of the instance, scale
 varying flat vec2 v_eye;
 
-float road_height(float x) {
-	if (road2.w > 0.5) {                // on water: the same waves the letter lands on
-		return road.x * sin(x * road.y - g_time * 1.1 + road2.x) + road.z * sin(x * road.w - g_time * 1.9 + road2.y);
-	}
-	float l = smoothstep(4.0, 46.0, x) * (1.0 - smoothstep(road2.z - 70.0, road2.z - 30.0, x));
-	return (road.x * sin(x * road.y + road2.x) + road.z * sin(x * road.w + road2.y)) * l;
-}
-
 void vertex() {
 	mat4 m = MODEL_MATRIX;
 	vec4 custom = INSTANCE_CUSTOM;
@@ -80,17 +72,14 @@ void vertex() {
 			p.xz *= mix(1.0, 1.0 / sq, 0.5);
 			p *= step(0.001, k);
 		} else {
-			float e = k - 1.0;
-			float s = 1.0 + 2.9 * e * e * e + 1.9 * e * e;
-			// what stands right behind a waiting letter ducks away
-			s *= 1.0 - g_plane.z * (1.0 - smoothstep(3.0, 6.5, abs(ix - g_plane.x)));
-			p *= max(s, 0.0);
+			nudge(p, nrm, custom.yzw, custom.x);
+			p *= popped(ix);
 		}
 	}
 	vec4 w = m * vec4(p, 1.0);
 	w.y += drop;
 	if (bend > 0.5) {
-		w.y += road_height(road2.w > 0.5 ? mix(ix, w.x, 0.35) : w.x) * bend;
+		w.y += street(w.x, ix, road, road2) * bend;
 	}
 	v_w = w.xyz;
 	v_n = normalize(mat3(m) * nrm);

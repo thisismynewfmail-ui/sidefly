@@ -716,10 +716,23 @@ func _effects(dt: float) -> void:
 				_honked = Stage.now
 				Audio.sfx("horn", 0.38, fx.r(0.86, 1.22))
 				break
-	for w in s.waves:                                        # the wind that runs along the street rocks whatever drives there
+	var street := stage.city.pavement
+	for w in s.waves:                                        # the wind that runs along the street rocks whatever stands or drives there
 		stage.traffic.blow(w.x, 8.0, dt * (3.4 if w.big else 2.2))
+		street.blow(w.x, 0.0, 7.0, 19.0 if w.big else 13.0)
 	if (s.t_comet > 0.0 or s.t_bolt > 0.0) and m.height < 14.0:
 		stage.traffic.blow(p.x - 2.0 * s.dir, 9.0, dt * 2.6)
+		street.blow(p.x - 2.0 * s.dir, m.height * 0.3, 9.0, 13.0 * s.dir)
+	if m.height < 12.0:                                      # and so does the letter itself, when it comes close enough
+		street.blow(p.x, m.height, 3.2, Pavement.wake(sp) * signf(v.x))
+	for r in street.rustles:
+		var near := 1.0 - absf(r.x - p.x) / 18.0
+		if near > 0.0:
+			Audio.sfx("rustle", clampf(r.y * 0.14, 0.08, 0.45) * near, fx.r(0.85, 1.2), 0.12)
+			fx.scraps(Vector3(r.x, stage.terrain.height(r.x) + 3.0, -1.6), Vector3(v.x * 0.25, 2.0, 1.0), 4, [Pal.PAPER, Pal.MINT, Color("d9b98a")], 0.12)
+	for c in street.clacks:
+		if absf(c.x - p.x) < 16.0:
+			Audio.sfx("clack", clampf(c.y * 0.16, 0.03, 0.22) * (1.0 - absf(c.x - p.x) / 16.0), fx.r(0.8, 1.3), 0.05)
 	if s.phase == FlightSession.Phase.GROUND and m.touching and sp > 2.5 and Stage.now - _last_puff > 0.045:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 0.7 * s.dir, p.y - 0.2, 0.4), 1, 2.0 + sp * 0.15, _dust(), 0.6)
@@ -761,6 +774,7 @@ func _react(e: Dictionary) -> void:
 		&"bounce":
 			fx.puff(p - Vector3(0, 0.3, 0), 9, 6.0, _dust())
 			fx.burst(p, Color("ff9ec0"), 8, 9.0)
+			stage.city.pavement.thump(p.x, 0.45)
 			stage.shake(0.55)
 			Audio.sfx("bounce")
 		&"rescue":
@@ -776,6 +790,7 @@ func _react(e: Dictionary) -> void:
 			fx.puff(p - Vector3(0, 0.3, 0), 5 + int(hit * 8), 3.0 + hit * 4.0, _dust())
 			fx.scraps(p, Vector3(float(e.speed) * 0.3, 4.0 * hit, 0), int(3 + hit * 6), [Color("c9a26a"), Pal.PAPER], 0.14)
 			stage.shake(hit * 0.7)
+			stage.city.pavement.thump(p.x, hit)
 			if stage.traffic.startle(p.x, 6.0 + 12.0 * hit) > 0:
 				_honked = Stage.now
 				Audio.sfx("horn", 0.30, fx.r(0.86, 1.22))
