@@ -32,6 +32,8 @@ var _info := {}                          ## the last finished throw
 var _fumbles := 0
 var _wait := 0.0                         ## how long the letter has been lying there
 var _cards := 0                          ## help cards shown in this flight
+var _itch := 0.0                         ## seconds since somebody tried to steer without flaps
+var _itched := 0
 var _keys: Array[int] = []
 var _back := Now.STREET                  ## where the map or a menu returns to
 var breath := Breath.new()
@@ -278,6 +280,13 @@ func _coach() -> void:
 			h = "let go while your hand is still moving"
 		elif Game.d.throws_total == 1 and _wait < 12.0:
 			h = "it stays where it lands. Keep going!"
+	elif play.mode == Play.Mode.FLIGHT and not play.session.stats.steer:      # a key that does nothing has to say why
+		if _itched < 3 and (Input.is_action_just_pressed("nose_up") or Input.is_action_just_pressed("nose_down")):
+			_itch = 3.2
+			_itched += 1
+		if _itch > 0.0:
+			h = "steering needs Flight Controls. The workshop has them!"
+	_itch -= get_process_delta_time()
 	hud.hint = h
 
 

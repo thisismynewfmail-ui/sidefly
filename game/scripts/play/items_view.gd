@@ -16,6 +16,10 @@ class Pickup:
 	var seed_ := 0.0
 	var gone := -1.0
 	var base := 1.0
+	var off := Vector2.ZERO              ## pushed out of its place by somebody's wind
+	var vel := Vector2.ZERO
+	var tilt := 0.0
+	var tilt_v := 0.0
 
 
 class Coins:
@@ -255,6 +259,8 @@ func _animate(p: Pickup, dt: float) -> void:
 		var u := p.gone / 0.30
 		pop = (1.0 + 0.9 * u) * (1.0 - smoothstep(0.35, 1.0, u))
 		p.root.position = p.root.position.lerp(Vector3(session.view_x(), session.view_y(), 0.0), 1.0 - exp(-dt * 14.0 * u))
+	else:
+		_sway(p, minf(dt, 0.05))
 	if p.ring:
 		p.ring.rotation.z = -t * 0.45
 		p.ring.rotation.y = 0.16 * sin(t * 1.3)
@@ -312,9 +318,27 @@ func _animate(p: Pickup, dt: float) -> void:
 		&"star":
 			b.rotation.z = 0.2 * sin(t * 1.4)
 			s *= 1.0 + 0.08 * sin(t * 4.0)
+	b.rotation.z += p.tilt
 	b.scale = Vector3.ONE * maxf(s, 0.0001)
 	for e in p.extra:
 		e.scale = Vector3.ONE * maxf(s, 0.0001)
+
+
+## They hang in the air by nothing but good will: whoever shoots past pulls them along for a moment, and they swing back.
+func _sway(p: Pickup, dt: float) -> void:
+	var it := p.it
+	if session.phase == FlightSession.Phase.AIR:
+		var to := Vector2(it.x - session.view_x(), it.y - session.view_y())
+		var k := 1.0 - to.length() / 7.0
+		if k > 0.0:
+			var wind := Vector2(session.m.vx * session.dir, session.m.vy)
+			p.vel += wind * 0.5 * k * dt
+			p.tilt_v -= wind.cross(to) * 0.10 * k * dt
+	p.vel += (-31.0 * p.off - 1.9 * p.vel) * dt
+	p.off += p.vel * dt
+	p.tilt_v += (-44.0 * p.tilt - 2.3 * p.tilt_v) * dt
+	p.tilt = clampf(p.tilt + p.tilt_v * dt, -0.7, 0.7)
+	p.root.position = Vector3(it.x + p.off.x, it.y + p.off.y, 0.0)
 
 
 # --- the gust you surf --------------------------------------------------------------------------------------------------
