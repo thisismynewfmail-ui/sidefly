@@ -45,6 +45,6 @@ void fragment() {
 	float along = soft_box(vec2(q.x, 0.0), vec2(v_half.x * 0.80, 1.0), 1.6);
 	float across = exp(-q.y * q.y / (v_half.y * v_half.y) * 3.4);
 	float left = haze_left(v_w);
-	ALBEDO = v_tube.rgb * v_tube.a * along * across * (1.0 - 0.8 * feet) * 0.50 * g_fog_k.z * left;
+	ALBEDO = v_tube.rgb * v_tube.a * along * across * (1.0 - 0.8 * feet) * 0.42 * g_fog_k.z * left;
 	ALPHA = dark * mix(0.35, 1.0, left);
 }

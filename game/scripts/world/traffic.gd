@@ -250,6 +250,8 @@ func _wish(l: Lane, u: Unit, free: float, dv: float, dt: float) -> float:
 
 
 func _show(l: Lane, u: Unit, dt: float, street: Callable) -> void:
+	if shades:
+		shades.lift = l.y
 	var push := -u.a                                 # everything behind the engine bunches up when it brakes
 	var give := 0.0
 	for i in u.rigs.size():

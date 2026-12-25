@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 const FALL := Vector2(0.30, -0.12)         ## the lamp hangs up on the left, in front of the street
 
 var n := 0
+var lift := 0.0                            ## how high the next ones lie above the street: on rails
 var _cap := 0
 
 
@@ -42,7 +43,7 @@ func put(x: float, z: float, half: Vector2, a: float, b: float, foot: float, thi
 	if n >= _cap:
 		_cap += 16
 		multimesh.instance_count = _cap
-	multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(half.x, 1.0, half.y)), Vector3(x + FALL.x, 0.0, z + FALL.y)))
+	multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(half.x, 1.0, half.y)), Vector3(x + FALL.x, lift, z + FALL.y)))
 	multimesh.set_instance_custom_data(n, Color(a, b, foot, thin))
 	multimesh.set_instance_color(n, tube)
 	n += 1

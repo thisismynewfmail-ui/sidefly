@@ -7,6 +7,7 @@ extends RefCounted
 
 const G := 9.8
 const STEMS := ["lamp", "tree", "reeds", "poster", "post", "moor", "board", "mind", "warn", "nothrow", "menu"]   ## these are planted in the ground and bend
+const KERB := -4.25                      ## who stands on the road side of it has a shadow that ends under it
 const LOOSE := ["tree", "reeds"]                                                                                     ## and these bend a lot
 
 
@@ -78,7 +79,9 @@ func finish(shades: Shades) -> void:
 			var wide := (b - a) * 0.5
 			var mid := t.x + (a + b) * 0.5 - (t.p.x0 + t.p.w * 0.5) * t.s
 			var foot := minf(0.8, wide * 0.6 + 0.15)
-			shades.put(mid, t.z, Vector2(wide + 1.0, minf(t.deep, 1.6) + 1.35), minf(foot - wide, 0.0), maxf(wide - foot, 0.0), foot)
+			var d := minf(t.deep, 1.6) + 1.35
+			var front := t.z + d if t.z > KERB else minf(t.z + d, KERB)
+			shades.put(mid, (front + t.z - d) * 0.5, Vector2(wide + 1.0, (front - t.z + d) * 0.5), minf(foot - wide, 0.0), maxf(wide - foot, 0.0), foot)
 			if t.kind == 1 and t.p.w * t.s > 2.0:              # and what its crown keeps from the street behind it
 				var up := t.high * 0.62
 				shades.put(t.x + up * 0.5, t.z - up * 0.62, Vector2(t.p.w * t.s * 0.5 + 0.5, minf(t.deep, 1.5) + 1.2), 0.0, 0.0, 0.0, 0.45)
