@@ -24,6 +24,8 @@ between the window with the yellow curtains and the Moon.
   the letter leaves your hand. Climb too steeply and it runs out of speed and drops, as every paper plane does.
 * **Fly into things**: gusts to surf, pinwheels, firecrackers, kites, steam vents, great waves, comets. Each district brings
   its own, and its own upgrades.
+* **Everything has weight.** Egg trucks, taxis, clockwork trains and shoe ferries climb the hills on springs, brake, queue and
+  honk; loads swing, aerials whip. Trees bend in the letter's wind, boxes hop when it lands next to them.
 * **Cranes** that follow you home can be fed to Madame Crease, who folds fortunes. Every fold doubles it, every fold may tear
   it, and nobody folds seven.
 * And there are secrets. 55 stamps, 28 of them only a hint; 15 planes; 15 special items; 18 golden cranes; the second page of
@@ -83,15 +85,15 @@ mkdir -p build/windows && godot --headless --path game --export-release Windows 
 |---|---|
 | `game/` | the Godot project. `scripts/flight` physics and rules of a flight, `scripts/play` the throw, camera and particles, `scripts/world` the city and its residents, `scripts/ui` every screen, `scripts/data` prices, odds, texts; `tests/` |
 | `art/` | the models, written as Python for Blender: `kit.py` cuts, bends and bolts scrap, one file per district, `bake.py` and `finish_light.py` make the light |
-| `audio/` | the orchestra: eight songs in three layers each and 88 effects, synthesised from nothing |
+| `audio/` | the orchestra: eight songs in three layers each and 90 effects, synthesised from nothing |
 | `tools/` | builds, tests, checks, texture makers |
-| `docs/` | [design](docs/DESIGN.md), [building a district](docs/DISTRICTS.md), [Madame Crease](docs/FORTUNES.md) |
+| `docs/` | [design](docs/DESIGN.md), [building a district](docs/DISTRICTS.md), [vehicles](docs/VEHICLES.md), [Madame Crease](docs/FORTUNES.md) |
 
 ```bash
 tools/test.sh
 ```
 
-runs the tests without a window: flight physics, rules, prices, secrets, the city, simulated players, the hand that throws.
+runs the tests without a window: flight physics, rules, prices, secrets, the city, vehicles, pavements, simulated players, the hand that throws.
 
 ## Making changes to the art
 
