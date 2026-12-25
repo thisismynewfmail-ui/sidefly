@@ -2,14 +2,11 @@ class_name Looks
 extends RefCounted
 ## Finds the district a world is set in. Past the last map the city repeats itself in a new order.
 
-const BEYOND: Array[int] = [2, 4, 1, 5, 3, 0]
-const STRETCH := 3000.0
+const STRETCH := Worlds.STRETCH
 
 
 static func district_id(world: int, x := 0.0) -> String:
-	if world < Worlds.count():
-		return Worlds.get_def(world).id
-	return Worlds.get_def(BEYOND[posmod(floori(x / STRETCH), BEYOND.size())]).id
+	return Worlds.get_def(Worlds.district(world, x)).id
 
 
 static func district(id: String) -> GDScript:

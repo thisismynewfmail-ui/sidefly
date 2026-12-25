@@ -119,7 +119,7 @@ func open(w: int, x: float) -> void:
 		stage = Stage.new()
 		add_child(stage)
 		stage.setup(w, x)
-		gen = LevelGen.new(w, stage.look.get("marks", []))
+		gen = LevelGen.new(w, stage.look.get("marks", []), x)
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
@@ -127,7 +127,7 @@ func open(w: int, x: float) -> void:
 			stage.add_child(n)
 		stage.traffic.fx = fx                                   # exhaust, sparks and steam share the letter's particles
 	else:
-		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
+		gen = LevelGen.new(w, stage.look.get("marks", []), x)      # fresh coins every throw
 		marks.renew(gen)
 	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
 	if Game.level("steer") > 0 and Game.level("arm") > 3 and Loft.ready_():            # from here on somebody may get that far: no hiccup on the way up

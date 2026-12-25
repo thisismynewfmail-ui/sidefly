@@ -113,7 +113,7 @@ func _init() -> void:
 func setup(world_index: int, at_x := 0.0) -> void:
 	world = world_index
 	look = Looks.get_look(world_index, at_x)
-	var def := Worlds.get_def(world_index)
+	var def := Worlds.at(world_index, at_x)
 	terrain = Terrain.new(def)
 	length = float(def.length)
 	_zones = look.zones

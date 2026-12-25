@@ -43,6 +43,8 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 	var worst := ""
 	var belly := 1e9
 	var belly_of := ""
+	var draught := 0.0
+	var draught_of := ""
 	var slip := 0.0
 	var fastest := 0.0
 	var slowest := 1e9
@@ -81,7 +83,13 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 							if absf(d) > 0.02:
 								air += 1.0
 						tilt = maxf(tilt, absf(g.p - atan(terrain.slope(g.x, Stage.now))))
-						if l.water:
+						if l.water:                         # as deep in the water as it was built
+							var mean := 0.0
+							for q in 9:
+								mean += street.call(g.x + lerpf(g.def.tail, g.def.nose, q / 8.0)) / 9.0
+							if absf(g.y - mean) > draught:
+								draught = absf(g.y - mean)
+								draught_of = g.def.body
 							continue
 						# the floor of the body between nose and tail against the road
 						var floor_: float = g.def.get("belly", 0.45)
@@ -97,7 +105,10 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 							return
 	check(touches > 0 and air / maxf(touches, 1.0) < 0.02, "wheels are on the road", "%.1f %% of %d looks in the air" % [100.0 * air / maxf(touches, 1.0), touches])
 	check(tilt < 0.16, "bodies lean with the hill", "%.1f degrees off at most" % rad_to_deg(tilt))
-	check(belly > -0.03, "nobody sinks into the road", "%.2f m, %s" % [belly, belly_of])
+	if belly < 1e8:
+		check(belly > -0.03, "nobody sinks into the road", "%.2f m, %s" % [belly, belly_of])
+	if draught > 0.0:
+		check(draught < 0.6, "boats lie in the water as deep as they were built", "%.2f m off at most, %s" % [draught, draught_of])
 	check(close > 0.8, "nobody touches the one in front", "%.1f m, %s" % [close, worst])
 	check(slowest < fastest, "hills and drivers make a difference", "%.1f to %.1f m/s" % [slowest, fastest])
 
