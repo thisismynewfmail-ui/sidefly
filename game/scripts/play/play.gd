@@ -12,7 +12,7 @@ signal fumbled(why: String)              ## let go without throwing
 enum Mode {OFF, READY, HELD, FLIGHT, STILL}
 
 const HAND := 2.3                        ## height the letter waits at; what a throw is worth is measured from here
-const ROOM := Rect2(-9.5, -1.85, 18.5, 11.2)      ## metres around that place where the hand may take it: nearly everywhere one can see
+const ROOM := Rect2(-9.5, -1.85, 19.5, 12.0)      ## metres around that place where the hand may take it: nearly everywhere one can see
 const STRETCH := 1.4                     ## and so far an arm gives beyond
 const FULL := 2.6                        ## screen heights per second of a full-power throw
 const FULL_TOUCH := 4.4                  ## a finger crosses a small screen much faster than a mouse a large one
@@ -550,8 +550,9 @@ func _victory(dt: float) -> void:
 ## Where the hand can take it: freely inside the room, then the arm is out and only stretches.
 func _arm(p: Vector2) -> Vector2:
 	var d := p - _anchor
-	var lo := ROOM.position
-	var hi := ROOM.end
+	var far := maxf(_tall() / 22.0, 1.0)                    # as far on the screen, however far away the camera is
+	var lo := ROOM.position * Vector2(far, 1.0)
+	var hi := ROOM.end * far
 	var c := d.clamp(lo, hi)
 	var over := d - c
 	c += Vector2(signf(over.x) * STRETCH * (1.0 - exp(-absf(over.x) / STRETCH * 0.5)), signf(over.y) * STRETCH * (1.0 - exp(-absf(over.y) / STRETCH * 0.5)))
@@ -588,7 +589,8 @@ func _hold(dt: float) -> void:
 func _in_hand(dt: float) -> void:
 	_grab_t += dt
 	_grip *= exp(-dt * 7.0)                                 # the fingers find the keel
-	var goal := (at(get_viewport().get_mouse_position()) if hand_at == Vector2.INF else hand_at) + _grip
+	# where the last event was, not where the system thinks its pointer is: a finger does not move that one
+	var goal := (at(Vector2(_samples[-1].x, _samples[-1].y)) if hand_at == Vector2.INF else hand_at) + _grip
 	var want := _arm(goal)
 	var was := held_v
 	var n := maxi(1, ceili(dt / 0.004))                     # small steps, or it flies to pieces on a slow machine
@@ -616,11 +618,11 @@ func _in_hand(dt: float) -> void:
 	Audio.loop("wind", fast * fast * 0.5, 0.7 + 0.9 * fast)
 	if fast > 0.3 and fx.r(0, 1) < dt * 60.0 * fast:
 		fx.put(Fx.STREAK, Vector3(held.x, held.y, 0.1) + fx.dir() * 0.9, Vector3(held_v.x, held_v.y, 0) * 0.35, 0.07, 0.22, Color("dff4ff"), 0.7 * fast, 0.0, 1.0, 0.0, 0.5)
-	# the arm is out and the hand still races on: it slips from the fingers, as it does from every hand
-	var out := goal - want
-	if out.length() > 0.6 and _grab_t > 0.05:
+	# a real throw that is let go too late: the arm is out, the hand still races on to the right, and it slips from the fingers.
+	# Whoever only carries it about can carry it anywhere
+	if goal.x - want.x > 1.0 and _grab_t > 0.05:
 		var v := _hand_speed()
-		if v.length() > 0.8 and v.dot(out) > 0.0 and v.angle() > deg_to_rad(-50.0) and v.angle() < deg_to_rad(110.0):
+		if power_of(v.length(), full()) > 0.62 and absf(v.angle()) < deg_to_rad(62.0):
 			release()
 
 

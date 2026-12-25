@@ -427,6 +427,7 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						f = minf(f + DT / float(leg[2]), 1.0)
 						mouse_to(a.lerp(b, f) / win)
 						await frame()
+					print("HAND %.2f %.2f  wants %s  letter %s  anchor %s  tall %.1f" % [leg[0], leg[1], main.play.at(Vector2(main.play._samples[-1].x, main.play._samples[-1].y)) if main.play._samples.size() else Vector2.ZERO, main.play.held, main.play._anchor, main.play._tall()])
 					if leg.size() > 3:
 						await shot()
 					a = b
