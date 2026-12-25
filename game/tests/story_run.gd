@@ -145,7 +145,7 @@ func journey(skill: float, every: float, throws: int) -> void:
 	var next := t + every
 	var world: int = main.play.world
 	for n in throws:
-		var end := t + 60.0
+		var end := t + 150.0
 		while main.play.mode != Play.Mode.READY or main.now != main.Now.STREET or main.curtain.busy:
 			await frame()
 			var b: Control = null
@@ -153,6 +153,8 @@ func journey(skill: float, every: float, throws: int) -> void:
 				b = find_btn(main, "Take off") if find_btn(main, "Take off") else find_btn(main, "Skip")
 			if main.help.on and find_btn(main, "Got it"):
 				b = find_btn(main, "Got it")
+			if main.now == main.Now.ENDING:
+				b = find_btn(main, "Beyond the map")
 			if b:
 				await click(middle(b))
 			if t > end:

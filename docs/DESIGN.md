@@ -127,4 +127,6 @@ Madame Crease gives honest hints for many of these.
 * About 250 draw calls and 700,000 triangles a frame at most; measured 80 to 140 calls, 2 to 5 ms of processor time.
 * No shadow maps: light is baked in Blender (Cycles) into two atlases per set, one for lamp, sky and street glow, one for neon,
   and coloured live. So the evening can move on, music can play the tubes and somebody can bump into the lamp.
+* The lamp's beams hang in the dust between the rows of towers (`shaft.gdshader`). They take the colour of each district's
+  air, fall the way the baked light falls, leave the Moon alone and go out when the lamp does.
 * Browser version: every file under 32 MiB, the first district in the first parcel, the others fetched while you play.

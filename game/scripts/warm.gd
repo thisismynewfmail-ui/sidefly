@@ -4,7 +4,7 @@ extends Node3D
 ## that must never happen in the middle of a throw.
 
 const LIST: Array[String] = ["scrap", "print", "glow", "plane", "fx", "trail", "card", "sky", "halo", "backing", "blob", "plaque",
-	"beacon", "spot", "flame", "guide", "air", "beam", "water", "cutout", "tube", "tube_glow", "wool", "leaf", "ground", "pull"]
+	"beacon", "spot", "flame", "guide", "air", "beam", "water", "cutout", "tube", "tube_glow", "wool", "leaf", "ground", "pull", "shaft"]
 const AT_ONCE := 3
 
 var _quad := QuadMesh.new()
