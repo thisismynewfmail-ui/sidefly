@@ -70,30 +70,26 @@ static func price(id: String, level: int) -> int:
 	return friendly(float(u.base) * pow(float(u.growth), level))
 
 
-## What the player reads when choosing: the number that changes, now and next.
-static func effect(id: String, level: int) -> String:
+## What the player reads when choosing: the number that changes, worked out from the plane as it would really be.
+static func effect(id: String, level: int, levels := {}) -> String:
+	var lv := levels.duplicate()
+	lv[id] = level
+	var s := PlaneStats.build(lv)
 	match id:
-		"arm": return "%d m/s" % roundi(17.0 + 1.7 * level)
-		"crease": return "%.1f m per metre" % glide_ratio(level, 0)
+		"arm": return "%d m/s" % roundi(s.throw_max)
+		"crease", "wings": return "%.1f m per metre" % s.best_glide()
 		"steer": return ["No steering", "Pitch, brake, dive", "Quicker flaps", "Later stall", "Tighter pull", "Full aerobatics"][level]
-		"foil": return "%d per coin" % FOIL_VALUES[level]
-		"wax": return "%d%% friction" % roundi(100.0 * pow(0.70, level))
-		"band": return "No kicks" if level == 0 else "%d kick%s" % [1 + level / 2, "" if level < 2 else "s"]
-		"clip": return "Arm's reach" if level == 0 else "%.1f m reach" % (1.2 + 0.8 * level)
-		"eraser": return "No bounce" if level == 0 else "%d bounce%s" % [level, "" if level == 1 else "s"]
-		"press": return "No bonus" if level == 0 else "up to x%.2f" % (1.0 + 0.25 * level)
-		"wings": return "%.1f m per metre" % glide_ratio(6, level)
-		"scoop": return "+%d%% wind" % (18 * level)
-		"crane": return "No escort" if level == 0 else "%d rescue%s" % [level, "" if level == 1 else "s"]
-		"ink": return "Never" if level == 0 else "%d%% of coins" % (4 * level)
-		"rocket": return "No fuel" if level == 0 else "%.1f s burn" % (0.6 + 0.4 * level)
-		"gyro": return "Off" if level == 0 else "stall at %d deg" % (16 + 2 * level)
-		"sail": return "Furled" if level == 0 else "+%.1f push" % (0.35 * level)
-		"comet": return "None" if level == 0 else "%.1f s of x2" % (1.0 + 1.0 * level)
+		"foil": return "%d per coin" % s.coin_value
+		"wax": return "%d%% friction" % roundi(100.0 * s.friction / 0.36)
+		"band": return "No kicks" if level == 0 else "%d x %d m/s" % [s.kicks, roundi(s.kick_speed)]
+		"clip": return "%.1f m reach" % s.coin_reach
+		"eraser": return "No bounce" if level == 0 else "%d bounce%s" % [s.bounces, "" if s.bounces == 1 else "s"]
+		"press": return "No bonus" if level == 0 else "up to x%.2f" % s.streak_cap
+		"scoop": return "Plain wind" if level == 0 else "+%d%% wind" % roundi(100.0 * (s.wind_gain - 1.0))
+		"crane": return "No escort" if level == 0 else "%d rescue%s" % [s.rescues, "" if s.rescues == 1 else "s"]
+		"ink": return "Never" if level == 0 else "%d%% of coins" % roundi(100.0 * s.ink_chance)
+		"rocket": return "No fuel" if level == 0 else "%.1f s burn" % s.fuel
+		"gyro": return "stall at %d°" % roundi(rad_to_deg(s.alpha_stall))
+		"sail": return "Furled" if level == 0 else "push %d" % level
+		"comet": return "None" if level == 0 else "%d s of x2" % roundi(s.comet_time)
 	return ""
-
-
-static func glide_ratio(crease_level: int, wing_level: int) -> float:
-	var cd0 := 0.055 * pow(0.885, crease_level)
-	var k := 0.14 * pow(0.90, wing_level)
-	return 1.0 / (2.0 * sqrt(cd0 * k))

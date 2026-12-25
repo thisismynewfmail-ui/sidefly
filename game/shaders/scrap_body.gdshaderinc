@@ -10,6 +10,7 @@ uniform float bend = 0.0;            // follows the road
 uniform vec4 road = vec4(0.0);       // a1, k1, a2, k2
 uniform vec4 road2 = vec4(0.0);      // p1, p2, length, 1 on water
 uniform float watch = 1.0;
+uniform float doze = 0.0;            // eyelids: 0 awake, 1 fast asleep
 uniform float haze = 1.0;
 uniform float lift = 0.0;            // things to pick up carry a little extra light
 uniform vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
@@ -201,6 +202,9 @@ vec3 eyeball(vec2 p, vec3 iris, vec2 mid, float seed, vec3 key, vec3 amb) {
 	float shut = smoothstep(0.0, 0.014, bt) * smoothstep(0.05, 0.030, bt);
 	float top = mix(mix(0.50, 0.80, awe) - 0.16 * fract(id * 5.0), -0.35, shut);
 	float bot = mix(-0.66, -0.36, shut);
+	float nap = clamp(doze * (1.0 - 0.05 * sin(g_time * 1.1)), 0.0, 1.0);
+	top = mix(top, -0.24, nap);
+	bot = mix(bot, -0.52, nap);
 	float lt = p.y - (top - 0.30 * p.x * p.x);
 	float lb = (bot + 0.26 * p.x * p.x) - p.y;
 	float lid = max(lt, lb);

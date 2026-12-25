@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Screenshots of a world, headless:  tools/shot.sh out_prefix world x,y,dist ...
+# FIXED=30 makes every frame 1/30 s long however slow the machine is.
 # Stops at the first script error or after LIMIT seconds, because a broken script leaves the engine idling.
 here="$(cd "$(dirname "$0")/.." && pwd)"
 size="${SIZE:-1280x720}"
 log="$(mktemp)"
-xvfb-run -a -s "-screen 0 ${size}x24" "${GODOT:-godot}" --path "$here/game" --rendering-driver opengl3 --resolution "$size" --audio-driver Dummy -s "${SCRIPT:-tests/shot.gd}" -- "$@" >"$log" 2>&1 &
+xvfb-run -a -s "-screen 0 ${size}x24" "${GODOT:-godot}" --path "$here/game" --rendering-driver opengl3 --resolution "$size" --audio-driver Dummy ${FIXED:+--fixed-fps $FIXED} -s "${SCRIPT:-tests/shot.gd}" -- "$@" >"$log" 2>&1 &
 pid=$!
 n=0
 while kill -0 $pid 2>/dev/null; do

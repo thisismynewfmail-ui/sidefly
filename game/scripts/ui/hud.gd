@@ -1,0 +1,360 @@
+class_name Hud
+extends Control
+## What you see while throwing and flying: how far, how much, how close to the next district. Everything else only shows
+## up when it matters.
+
+signal pause_pressed
+
+const EDGE := 34.0
+
+var play: Play
+var show_ := 0.0                         ## 0 hidden, 1 there
+var want := false
+var pause_btn: Btn
+var kick_btn: Btn
+var burn_btn: Btn
+var hint := ""                           ## one line at the bottom, in the child's hand
+var purse := 0.0                         ## coins of this flight, counting up
+var balance := 0.0
+var purse_at := Vector2.ZERO             ## where coins fly to
+
+var _coin_t := 0.0
+var _streak_t := 0.0
+var _stall := 0.0
+var _hint := 0.0
+var _hint_text := ""
+var _fly := 0.0                          ## 1 in the air
+var _dist := 0.0
+var _best_t := 0.0
+var _beaten := false
+var _floats: Array[Dictionary] = []
+var _t := 0.0
+var _timers: Array[Dictionary] = []      ## what is running: id, left, max
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pause_btn = Btn.make_round("pause", 74.0, Pal.BLUE)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
+	add_child(pause_btn)
+	kick_btn = Btn.make_round("", 150.0, Pal.RED)
+	kick_btn.pic = ""
+	kick_btn.focus_mode = Control.FOCUS_NONE
+	kick_btn.pressed.connect(func() -> void: play.kick())
+	add_child(kick_btn)
+	burn_btn = Btn.make_round("", 150.0, Color("e8702e"))
+	burn_btn.focus_mode = Control.FOCUS_NONE
+	add_child(burn_btn)
+	kick_btn.visible = false
+	burn_btn.visible = false
+
+
+func flight_started() -> void:
+	purse = 0.0
+	_beaten = false
+	_best_t = 0.0
+	_timers.clear()
+
+
+## A word that pops up at a place in the world.
+func shout(text: String, at: Vector2, col := Pal.PAPER, size := 58) -> void:
+	_floats.append({"text": text, "at": at, "col": col, "size": size, "t": 0.0, "a": randf_range(-0.10, 0.06)})
+
+
+func on_event(e: Dictionary) -> void:
+	var s := play.session
+	var here := Vector2(s.view_x(), s.view_y())
+	match e.kind:
+		&"coin":
+			_coin_t = 1.0
+			if int(e.streak) > 0 and int(e.streak) % 10 == 0:
+				_streak_t = 1.0
+				shout("%d in a row" % int(e.streak), here + Vector2(0, 5), Color("ffd76a"), 50)
+		&"parcel": shout("+" + Ui.num(int(e.value)), here + Vector2(0, 4), Color("ffd76a"), 76)
+		&"loop": shout(["Loop!", "Double loop!", "Triple loop!"][mini(int(e.n), 3) - 1] if int(e.n) < 4 else "%d loops!" % int(e.n), here + Vector2(0, 5), Pal.PAPER, 72)
+		&"wave":
+			shout("Surf it!" if int(e.n) < 2 else "Wave %d!" % int(e.n), here + Vector2(0, 5), Color("7df0d8"), 64)
+		&"surf": pass
+		&"recover": shout("Saved it", here + Vector2(0, 4), Pal.PAPER, 46)
+		&"stall": _stall = 1.0
+		&"bounce": shout("Boing", here + Vector2(0, 4), Color("ffb0cc"), 54)
+		&"rescue": shout("Caught!", here + Vector2(0, 5), Color("7df0d8"), 60)
+		&"star": shout("%d / 5" % (int(e.n) + 1), Vector2(e.x, e.y + 2.5), Color("ffe79a"), 46)
+		&"torii": shout("%d / 7" % int(e.n), here + Vector2(0, 5), Color("ff9c8a"), 54)
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	show_ = move_toward(show_, 1.0 if want else 0.0, dt * 3.6)
+	visible = show_ > 0.001
+	if not visible or play == null or play.session == null:
+		return
+	var s := play.session
+	_fly = move_toward(_fly, 1.0 if play.mode == Play.Mode.FLIGHT or play.mode == Play.Mode.STILL else 0.0, dt * 4.0)
+	purse = lerpf(purse, float(s.coins), 1.0 - exp(-dt * 12.0))
+	if absf(purse - s.coins) < 0.6: purse = s.coins
+	balance = lerpf(balance, float(Game.coins()), 1.0 - exp(-dt * 9.0))
+	if absf(balance - Game.coins()) < 0.6: balance = Game.coins()
+	_coin_t = move_toward(_coin_t, 0.0, dt * 5.0)
+	_streak_t = move_toward(_streak_t, 0.0, dt * 2.0)
+	_best_t = move_toward(_best_t, 0.0, dt * 0.5)
+	if s.m.is_stalled() and play.mode == Play.Mode.FLIGHT: _stall = 1.0
+	_stall = move_toward(_stall, 0.0, dt * 2.2)
+	if play.mode == Play.Mode.FLIGHT:
+		_dist = s.distance()
+		if not _beaten and Game.d.best > 30.0 and _dist > Game.d.best:
+			_beaten = true
+			_best_t = 1.0
+			Audio.sfx("award", 0.6)
+	elif play.mode == Play.Mode.READY or play.mode == Play.Mode.HELD:
+		_dist = 0.0
+	if hint != _hint_text:
+		_hint = move_toward(_hint, 0.0, dt * 6.0)
+		if _hint <= 0.0:
+			_hint_text = hint
+	else:
+		_hint = move_toward(_hint, 1.0 if hint != "" else 0.0, dt * 4.0)
+	_read_timers(s)
+	for i in range(_floats.size() - 1, -1, -1):
+		_floats[i].t += dt
+		if _floats[i].t > 1.25:
+			_floats.remove_at(i)
+	_buttons(s)
+	queue_redraw()
+
+
+func _buttons(s: FlightSession) -> void:
+	var w := size.x
+	pause_btn.position = Vector2(w - EDGE - 74.0, EDGE - 4.0 - (1.0 - show_) * 160.0)
+	var air := play.mode == Play.Mode.FLIGHT and play.touch
+	kick_btn.visible = air and s.stats.kicks > 0
+	burn_btn.visible = air and s.stats.fuel > 0.0
+	kick_btn.position = size - Vector2(210, 230)
+	burn_btn.position = size - Vector2(210 + (180 if kick_btn.visible else 0), 230)
+	play.touch_burn = burn_btn.visible and burn_btn._held
+
+
+const TIMED := [["t_double", "pw_headline"], ["t_magnet", "pw_magnet"], ["t_cranes", "pw_cranes"], ["t_lantern", "pw_lantern"], ["t_bolt", "pw_bolt"], ["t_comet", "pw_comet"], ["t_cracker", "pw_cracker"], ["t_kite", "pw_kite"], ["t_tail", "up_comet"]]
+
+func _read_timers(s: FlightSession) -> void:
+	for q: Array in TIMED:
+		var left: float = s.get(q[0])
+		var found: Dictionary = {}
+		for r in _timers:
+			if r.id == q[1]:
+				found = r
+		if left > 0.05 and play.mode == Play.Mode.FLIGHT:
+			if found.is_empty():
+				_timers.append({"id": q[1], "left": left, "max": left, "in": 0.0})
+			else:
+				found.left = left
+				found.max = maxf(found.max, left)
+		elif not found.is_empty():
+			_timers.erase(found)
+	for r in _timers:
+		r["in"] = minf(r["in"] + 0.09, 1.0)
+
+
+func _draw() -> void:
+	if play == null or play.session == null:
+		return
+	var w := size.x
+	var h := size.y
+	var s := play.session
+	var up := -170.0 * (1.0 - Ui.ease_out(show_))
+	_rail(w, up)
+	_left(up, s)
+	_right(w, up, s)
+	_tools(h, s)
+	_near_plane(s)
+	for f in _floats:
+		var a := minf(f.t * 5.0, 1.0)
+		var p := play.on_screen(f.at) + Vector2(0, -60.0 * Ui.ease_out(f.t / 1.25))
+		p.x = clampf(p.x, 180.0, w - 180.0)
+		p.y = clampf(p.y, 190.0, h - 80.0)
+		var c: Color = f.col
+		var fade := 1.0 - smoothstep(0.85, 1.25, f.t)
+		draw_set_transform(p, f.a, Vector2.ONE * Ui.pop(a))
+		Ui.say(self, Ui.BIG, f.text, Vector2.ZERO, f.size, Color(c, fade), 0.5, int(f.size * 0.26), Color(0.07, 0.05, 0.16, fade * 0.95), Vector2(0, 6), Color(0, 0, 0, 0.35 * fade))
+		draw_set_transform(Vector2.ZERO)
+	if _hint > 0.0 and _hint_text != "":
+		var fs := 46
+		var tw := Ui.width(Ui.HAND, _hint_text, fs) + 90.0
+		var at := Vector2(w * 0.5, h - 74.0 + 150.0 * (1.0 - Ui.ease_out(_hint)))
+		var r := Rect2(at.x - tw * 0.5, at.y - 36, tw, 72)
+		Ui.shadow(self, r, Vector2(6, 12), 0.45, 0.5)
+		Ui.nine(self, "paper", r, Color.WHITE, 0.8)
+		Ui.say(self, Ui.HAND, _hint_text, r.get_center(), fs, Pal.INK, 0.5)
+
+
+# --- the way to the next district ------------------------------------------------------------------------------------------------------
+
+func _rail(w: float, up: float) -> void:
+	var len_ := clampf(w * 0.34, 360.0, 700.0)
+	var x0 := w * 0.5 - len_ * 0.5
+	var y := EDGE + 26.0 + up
+	var wi := play.world
+	var def := Worlds.get_def(wi)
+	var x := play.session.world_x()
+	var name_ := String(def.name)
+	if wi == Worlds.ENDLESS:
+		Ui.say(self, Ui.BOLD, name_, Vector2(w * 0.5, y - 6), 34, Pal.PAPER, 0.5, 8, Color(0.07, 0.05, 0.16, 0.9))
+		Ui.say(self, Ui.TEXT, "%s m from the map's edge" % Ui.num(int(x)), Vector2(w * 0.5, y + 28), 28, Color(1, 1, 1, 0.9), 0.5, 7, Color(0.07, 0.05, 0.16, 0.85))
+		return
+	var L := float(def.length)
+	var f := clampf(x / L, 0.0, 1.0)
+	var r := Rect2(x0 - 24, y - 22, len_ + 48, 44)
+	Ui.shadow(self, r, Vector2(6, 12), 0.45, 0.45)
+	Ui.nine(self, "rail", r)
+	Ui.tube(self, Vector2(x0, y), Vector2(x0 + len_, y), 9.0, Color("36c6ff"), f, 0.8 + 0.2 * Audio.beat.x)
+	var p := Vector2(x0 + len_ * f, y)
+	Ui.pic(self, "token", p + Vector2(0, -4 + 2.5 * sin(_t * 3.0)), 66.0)
+	Ui.pic(self, "g_letter" if wi < 5 else "g_star", Vector2(x0 + len_ + 4, y), 34.0, Color("ffd76a"))
+	var left := maxi(0, ceili(L - x))
+	Ui.say(self, Ui.BOLD, name_, Vector2(x0 - 6, y + 46), 28, Pal.PAPER, 0.0, 8, Color(0.07, 0.05, 0.16, 0.9))
+	Ui.say(self, Ui.TEXT, "%s m to go" % Ui.num(left), Vector2(x0 + len_ + 6, y + 46), 28, Color(1, 1, 1, 0.92), 1.0, 8, Color(0.07, 0.05, 0.16, 0.9))
+
+
+# --- how far, how many throws ------------------------------------------------------------------------------------------------------------------
+
+func _left(up: float, _s: FlightSession) -> void:
+	var y := EDGE + up
+	var a := Ui.ease_io(_fly)
+	if a > 0.01:
+		var txt := str(maxi(0, floori(_dist)))
+		var pop_ := 1.0 + 0.10 * _best_t
+		draw_set_transform(Vector2(EDGE, y + 46 - 220.0 * (1.0 - a)), 0.0, Vector2.ONE * pop_)
+		var c := Pal.PAPER.lerp(Color("ffd76a"), 1.0 if _beaten else 0.0)
+		var tw := Ui.say(self, Ui.BIG, txt, Vector2.ZERO, 104, c, 0.0, 20, Color(0.07, 0.05, 0.16), Vector2(0, 7), Color(0, 0, 0, 0.35))
+		Ui.say(self, Ui.BIG, "m", Vector2(tw + 12, 14), 52, c, 0.0, 14, Color(0.07, 0.05, 0.16), Vector2(0, 5), Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2(0, -220.0 * (1.0 - a)))
+		if Game.d.best > 1.0:
+			var b := "new best!" if _beaten else "best %s m" % Ui.num(int(Game.d.best))
+			Ui.say(self, Ui.TEXT, b, Vector2(EDGE + 4, y + 118), 32, Color("ffd76a") if _beaten else Color(1, 1, 1, 0.92), 0.0, 9, Color(0.07, 0.05, 0.16, 0.9))
+		draw_set_transform(Vector2.ZERO)
+	if a < 0.99:
+		# three bulbs: throws until the workshop opens
+		var n: int = Game.d.round
+		var r := Rect2(EDGE, y - 260.0 * a - 2.0, 268, 84)
+		Ui.shadow(self, r, Vector2(6, 14), 0.45, 0.5)
+		Ui.nine(self, "plate", r, Color.WHITE, 0.9)
+		for i in 3:
+			var c := Vector2(r.position.x + 46 + i * 58, r.position.y + r.size.y * 0.5)
+			var on := i < n
+			if on:
+				Ui.glow(self, c, 52.0, Color("ffb640"), 0.55 + 0.15 * sin(_t * 3.0 + i))
+			Ui.pic(self, "bulb_on" if on else "bulb_off", c, 46.0)
+		var g := Vector2(r.end.x - 48, r.position.y + r.size.y * 0.5)
+		if n >= 2:
+			Ui.glow(self, g, 56.0 + 6.0 * sin(_t * 4.0), Pal.RED, 0.6)
+		Ui.pic(self, "g_wrench", g, 46.0, Pal.PAPER if n >= 2 else Color(1, 1, 1, 0.55), 0.15 * sin(_t * 4.0) if n >= 2 else 0.0)
+
+
+# --- money and what is running --------------------------------------------------------------------------------------------------------------------
+
+func _right(w: float, up: float, s: FlightSession) -> void:
+	var y := EDGE + 34.0 + up
+	var x := w - EDGE - 96.0
+	var txt := Ui.short(roundi(balance))
+	var fw := Ui.width(Ui.BIG, txt, 48) + 48 * 1.18
+	var r := Rect2(x - fw - 40, y - 38, fw + 40, 76)
+	Ui.shadow(self, r, Vector2(6, 14), 0.45, 0.5)
+	Ui.nine(self, "plate", r, Color.WHITE, 0.9)
+	Ui.money(self, txt, Vector2(r.end.x - 20, y), 48, Color("ffd76a"), 1.0, Game.level("foil") > 0)
+	purse_at = Vector2(r.position.x + 44, y)
+	if _fly > 0.01 and purse >= 1.0:
+		var k := 1.0 + 0.16 * _coin_t
+		draw_set_transform(Vector2(x - 20, y + 74), 0.0, Vector2.ONE * k)
+		Ui.say(self, Ui.BIG, "+" + Ui.num(roundi(purse)), Vector2.ZERO, 50, Color("ffd76a", _fly), 1.0, 13, Color(0.07, 0.05, 0.16, _fly), Vector2(0, 5), Color(0, 0, 0, 0.3 * _fly))
+		draw_set_transform(Vector2.ZERO)
+	if s.streak >= 4 and play.mode == Play.Mode.FLIGHT:
+		var mult := minf(1.0 + s.stats.streak_gain * s.streak, s.stats.streak_cap)
+		var line := "%d streak" % s.streak + ("  x%.2f" % mult if mult > 1.0 else "")
+		Ui.say(self, Ui.BOLD, line, Vector2(x - 18, y + 122), 32 + int(6.0 * _streak_t), Pal.PAPER, 1.0, 9, Color(0.07, 0.05, 0.16, 0.9))
+		var fw2 := 150.0 * clampf(s.t_streak / s.stats.streak_time, 0.0, 1.0)
+		draw_line(Vector2(x - 20 - fw2, y + 148), Vector2(x - 20, y + 148), Color("ffd76a"), 5.0, true)
+	for i in _timers.size():
+		var q := _timers[i]
+		var c := Vector2(w - EDGE - 40, y + 118 + i * 98)
+		var k := Ui.pop(q["in"])
+		draw_circle(c + Vector2(3, 8), 40.0 * k, Color(0, 0, 0, 0.28))
+		draw_circle(c, 40.0 * k, Color("1d2348"))
+		draw_arc(c, 37.0 * k, 0, TAU, 40, Color(1, 1, 1, 0.12), 6.0, true)
+		draw_arc(c, 37.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(q.left / q.max, 0.0, 1.0), 40, Color("7df0d8") if q.left > 1.2 or fmod(_t, 0.3) < 0.15 else Pal.RED, 6.0, true)
+		Ui.pic(self, q.id, c, 62.0 * k)
+
+
+# --- things you can use in the air ------------------------------------------------------------------------------------------------------------------
+
+func _tools(h: float, s: FlightSession) -> void:
+	if play.touch or s.stats.kicks == 0 and s.stats.fuel <= 0.0:
+		return
+	var a := Ui.ease_io(_fly) * show_
+	if a <= 0.01:
+		return
+	var y := h - EDGE - 40.0 + 170.0 * (1.0 - a)
+	var x := EDGE
+	if s.stats.kicks > 0:
+		var none := s.kicks <= 0
+		x += Ui.key(self, "SPACE", Vector2(x, y), 62.0, 1.0 if Input.is_action_pressed("kick") else 0.0) + 14
+		for i in s.stats.kicks:
+			Ui.pic(self, "up_band", Vector2(x + 30, y), 60.0, Color.WHITE if i < s.kicks else Color(0.2, 0.18, 0.35, 0.65))
+			x += 46
+		x += 40
+		if none and s.stats.fuel <= 0.0:
+			return
+	if s.stats.fuel > 0.0:
+		x += Ui.key(self, "SHIFT", Vector2(x, y), 62.0, 1.0 if s.burning else 0.0) + 18
+		# a match that burns down
+		var full := 190.0
+		var f := clampf(s.fuel / maxf(s.stats.fuel * s.stats.burn_life, 0.01), 0.0, 1.0)
+		var e := x + 20 + full * f
+		draw_line(Vector2(x, y + 3), Vector2(x + 20 + full, y + 3), Color(0, 0, 0, 0.25), 13.0, true)
+		draw_line(Vector2(e, y), Vector2(x + 20 + full, y), Color(0.16, 0.12, 0.16), 8.0, true)
+		draw_line(Vector2(x, y), Vector2(e, y), Color("e9c78c"), 13.0, true)
+		draw_line(Vector2(x, y - 3), Vector2(e, y - 3), Color("fbe4b4"), 4.0, true)
+		if f > 0.0:
+			draw_circle(Vector2(e, y), 11.0, Pal.RED if not s.burning else Color("ffb040"))
+			if s.burning:
+				Ui.glow(self, Vector2(e + 6, y - 6), 70.0 + 14.0 * sin(_t * 40.0), Color("ffa030"), 0.9)
+
+
+func _near_plane(s: FlightSession) -> void:
+	if play.mode != Play.Mode.FLIGHT:
+		return
+	var here := play.on_screen(Vector2(s.view_x(), s.view_y()))
+	if _stall > 0.05:
+		var c := here + Vector2(0, -96) + Vector2(sin(_t * 50.0), cos(_t * 43.0)) * 3.0 * _stall
+		var a := minf(_stall * 3.0, 1.0)
+		var r := Rect2(c - Vector2(72, 25), Vector2(144, 50))
+		Ui.nine(self, "tape", r.grow(4), Color(1.0, 0.36, 0.30, a), 1.0)
+		Ui.say(self, Ui.BOLD, "STALL", r.get_center(), 40, Color(1, 1, 1, a), 0.5)
+		if Game.d.throws_total < 25 and s.stats.steer > 0 and not play.touch:
+			Ui.key(self, "S", c + Vector2(-26, 62), 52.0, 0.5 + 0.5 * sign(sin(_t * 9.0)))
+	if s.m.height > 34.0:
+		var t := "%d m up" % roundi(s.m.height)
+		Ui.say(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Color(1, 1, 1, 0.85), 0.5, 8, Color(0.07, 0.05, 0.16, 0.8))
+	if s.stats.compass:
+		_compass(s, here)
+
+
+## Points at the nearest secret.
+func _compass(s: FlightSession, here: Vector2) -> void:
+	var best := 260.0
+	var to := Vector2.ZERO
+	for it in play.gen.items:
+		if it.taken or not (it.kind == &"golden_crane" or it.kind == &"letter" or it.kind == &"charm"):
+			continue
+		var d := Vector2(it.x - s.view_x(), it.y - s.view_y())
+		if d.x > -6.0 and d.length() < best:
+			best = d.length()
+			to = d
+	if to == Vector2.ZERO:
+		return
+	var a := Vector2(to.x, -to.y).normalized()
+	var c := here + a * 120.0
+	var q := a.orthogonal()
+	draw_colored_polygon(PackedVector2Array([c + a * 26.0, c + q * 13.0, c + a * 5.0, c - q * 13.0]), Pal.VIOLET.lightened(0.25))
+	Ui.say(self, Ui.TEXT, "%d m" % roundi(best), c + a * 52.0, 26, Pal.VIOLET.lightened(0.5), 0.5, 7, Color(0.07, 0.05, 0.16, 0.9))
