@@ -1,6 +1,6 @@
 """Everything the city is made of, as tileable materials.   python3 tools/make_materials.py [preview.png]
 
-mat_a.webp  4 x 4 tiles, albedo: rgb multiplies the piece's own colour, a = white ink mixed in on top
+mat_a.webp  4 x 4 tiles, albedo: rgb multiplies the piece's own colour, a = 1 - 0.9 x white ink mixed in on top (never 0: importers throw colour away under clear pixels)
 mat_d.webp  the same tiles, detail: rg = surface normal, b = gloss, a = cavity (dark in the gaps)
 Both import as Texture2DArray. Order: see MATERIALS, shared with art/kit.py and shaders/scrap.gdshaderinc.
 """
@@ -40,7 +40,7 @@ def put(rgb, height, bump, gloss, cavity=None, ink=None):
         rgb = np.repeat(rgb[..., None], 3, 2)
     nx, ny = grad(height, bump)
     g = gloss if isinstance(gloss, np.ndarray) else one * gloss
-    albedo.append(np.dstack([np.clip(rgb, 0, 1), np.clip(zero if ink is None else ink, 0, 1)]))
+    albedo.append(np.dstack([np.clip(rgb, 0, 1), 1.0 - 0.9 * np.clip(zero if ink is None else ink, 0, 1)]))
     detail.append(np.dstack([nx, ny, np.clip(g, 0, 1), np.clip(one if cavity is None else cavity, 0, 1)]))
 
 

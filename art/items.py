@@ -392,6 +392,27 @@ def it_star():
     return p
 
 
+def it_flag():
+    """Cocktail stick with a pennant: your best throw. Stands on z = 0, room for a label between x 0.3 and 3.9, z 6.2 and 8.2."""
+    p = Piece(31)
+    p.stick((0, 0, -0.4), (0, 0, 8.5), 0.09, "#e2b26e", 8, WOOD)
+    p.ball(0.24, RED, 12, 8, PLASTIC).move(0, 0, 8.65)
+    o = [(0.05, 6.1), (4.5, 6.25), (3.95, 7.2), (4.5, 8.12), (0.05, 8.25)]
+    p.sheet(o, BLUE, t=0.12, mat=DENIM, bevel=0.03).move(0, -0.06, 0)
+    p.stitch(inset(o, 0.16), -0.10, WHITE, 0.20, 0.13, 0.045)
+    p.sheet(circle(0.52, 18), "#c9a26a", t=0.16, mat=CORK, bevel=0.05).turn(90, "X").move(0, 0, 0.08)
+    return p
+
+
+def it_peg():
+    """Where the letter came down before: a pin with a paper dot."""
+    p = Piece(32)
+    p.stick((0, 0, -0.2), (0, 0, 1.5), 0.045, STEEL, 6, TIN)
+    p.sheet(circle(0.46, 20, 0, 1.62), WHITE, t=0.08, mat=PAPER, bevel=0.03).move(0, -0.05, 0)
+    p.sheet(circle(0.34, 18, 0, 1.62), RED, t=0.05, mat=PAPER, bevel=0.02).move(0, -0.10, 0)
+    return p
+
+
 # --- charms (the compass is also out there in the world; all twelve are pictures in the logbook) -----------------------------
 def ch_stamp():
     p = Piece(40)
@@ -840,7 +861,7 @@ def ic_comet():
 ITEMS = [(n, globals()[n]) for n in (
     "it_coin", "it_coin_foil", "it_coin_ink", "it_ring", "it_gust", "it_wave", "it_puff", "it_pinwheel", "it_pinstick", "it_cracker", "it_kite",
     "it_headline", "it_magnet", "it_crane", "it_crane_body", "it_crane_wing", "it_crane_gold", "it_lantern", "it_bolt", "it_gear", "it_comet",
-    "it_punch", "it_parcel", "it_letter", "it_star", "ch_compass",
+    "it_punch", "it_parcel", "it_letter", "it_star", "it_flag", "it_peg", "ch_compass",
     "pt_clip", "pt_eraser", "pt_band", "pt_nib", "pt_match", "pt_gyro", "pt_sail", "pt_crane")]
 POWER_ICONS = ["gust", "wave", "puff", "pinwheel", "cracker", "kite", "headline", "magnet", "crane", "lantern", "bolt", "gear", "comet", "punch", "parcel"]
 CHARM_ICONS = ["stamp", "clover", "feather", "compass", "ticket", "whisker", "matchbook", "shell", "spout", "eraser", "rose", "pebble"]

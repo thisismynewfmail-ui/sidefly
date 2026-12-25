@@ -1,6 +1,6 @@
 """Everything printed in the city: stamps, labels, posters, stickers, scribbles.   python3 tools/make_decals.py [preview.png]
 
-decals.webp       2048 x 2048, rgb = ink, a = coverage
+decals.webp       2048 x 2048, rgb = ink, a = 0.06 + 0.94 x coverage (never 0: importers throw colour away under clear pixels)
 art/decals.json   name -> [u0, v0, u1, v1, width / height]   (v runs up, as in Blender)
 """
 import json
@@ -631,7 +631,9 @@ for r in (2, 6, 18):
 rgb = np.where(a[..., None] > 0.02, rgb, np.clip(fill, 0, 1))
 out = Image.fromarray((np.dstack([rgb, a]) * 255 + 0.5).astype(np.uint8), "RGBA")
 p = os.path.join(HERE, "..", "game", "assets", "tex", "decals.webp")
-out.save(p, quality=88, method=6, exact=True)
+lifted = np.asarray(out).copy()
+lifted[..., 3] = (255 * 0.06 + 0.94 * lifted[..., 3].astype(float) + 0.5).astype(np.uint8)
+Image.fromarray(lifted, "RGBA").save(p, quality=88, method=6, exact=True)
 json.dump(where, open(os.path.join(HERE, "..", "art", "decals.json"), "w"), indent=0, sort_keys=True)
 print(os.path.getsize(p) // 1024, "KB")
 if len(sys.argv) > 1:

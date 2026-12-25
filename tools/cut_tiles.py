@@ -18,10 +18,12 @@ for sheet, tag in (("mat_a", "a"), ("mat_d", "d")):
         r, g, b, a = t.split()
         if tag == "a":
             t.convert("RGB").save(os.path.join(TMP, "a_%d.png" % i))
-            a.save(os.path.join(TMP, "ink_%d.png" % i))
+            a.point(lambda v: min(255, round((255 - v) / 0.9))).save(os.path.join(TMP, "ink_%d.png" % i))
         else:
             Image.merge("RGB", (r, g, Image.new("L", t.size, 235))).save(os.path.join(TMP, "d_%d.png" % i))
             b.save(os.path.join(TMP, "gloss_%d.png" % i))
 src, d = os.path.join(TEX, "decals.webp"), os.path.join(TMP, "decals.png")
 if not os.path.exists(d) or os.path.getmtime(d) < os.path.getmtime(src):
-    Image.open(src).convert("RGBA").save(d)
+    im = Image.open(src).convert("RGBA")
+    im.putalpha(im.getchannel("A").point(lambda v: max(0, round((v - 255 * 0.06) / 0.94))))
+    im.save(d)

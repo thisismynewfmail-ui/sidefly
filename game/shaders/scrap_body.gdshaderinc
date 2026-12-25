@@ -259,6 +259,7 @@ void fragment() {
 			vec2 uv = UV * 2048.0 / 6.0;
 			vec2 q = abs(fract(uv) - 0.5);
 			vec4 d = textureLod(decals, (floor(uv) + 0.5) * 6.0 / 2048.0, 2.0);
+			d.a = clamp((d.a - 0.06) / 0.94, 0.0, 1.0);
 			d.rgb = linear(d.rgb);
 			c = mix(base * 0.06, d.rgb * 1.7, d.a) * smoothstep(0.5, 0.3, max(q.x, q.y)) * up * g_fog_k.z;
 		}
@@ -270,6 +271,7 @@ void fragment() {
 			a = texture(mat_a, vec3(v_local.x * 0.125, -v_local.y * 0.125, 0.0));
 			d = texture(mat_d, vec3(v_local.x * 0.125, -v_local.y * 0.125, 0.0));
 			vec4 pr = texture(decals, UV);
+			pr.a = clamp((pr.a - 0.06) / 0.94, 0.0, 1.0);
 			base = linear(pr.rgb) * (0.78 + 0.22 * linear(a.rgb));
 			// blending happens on the finished picture, so dark ink needs a little less cover to look the same
 			float ink = max(pr.r, max(pr.g, pr.b));
@@ -281,7 +283,7 @@ void fragment() {
 		} else {
 			a = texture(mat_a, vec3(UV, float(m)));
 			d = texture(mat_d, vec3(UV, float(m)));
-			base = mix(base * linear(a.rgb), vec3(0.84, 0.79, 0.68), a.a);
+			base = mix(base * linear(a.rgb), vec3(0.84, 0.79, 0.68), clamp((1.0 - a.a) / 0.9, 0.0, 1.0));
 		}
 		base = mix(base, tint.rgb, tint.a);
 		if (dye.a > 0.5) { base = mix(base, linear(dye.rgb) * (0.35 + 0.9 * dot(base, vec3(0.333))) * 1.5, 0.92); }

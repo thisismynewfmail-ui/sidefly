@@ -65,6 +65,15 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 		_add_traffic(d)
 
 
+## Leave room on this side of the street for something bigger.
+func keep_clear(x0: float, x1: float) -> void:
+	clear.append(Vector2(x0, x1))
+	for l in lanes:
+		l.cache.clear()
+		l.from = 1
+		l.to = 0
+
+
 func _load_set(set_name: String, look: Dictionary) -> void:
 	var key: Texture2D = load("res://assets/props/%s_key.webp" % set_name)
 	var neon: Texture2D = load("res://assets/props/%s_neon.webp" % set_name)
@@ -222,6 +231,10 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 	var y := l.y
 	var base: String = _pick(l.d.base, r)
 	var w: float = props[base].w * s
+	if l.z > -40.0:
+		for c in clear:
+			if x + w > c.x and x < c.y:
+				return c.y
 	var cx := x + w * 0.5
 	var floors := r.randi_range(l.d.floors[0], l.d.floors[1])
 	if r.randf() < float(l.d.get("tall", 0.2)):
