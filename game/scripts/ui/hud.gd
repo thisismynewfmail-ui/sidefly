@@ -37,6 +37,8 @@ var _t := 0.0
 var _timers: Array[Dictionary] = []      ## what is running: id, left, max
 var _bird_t := 0.0
 var _flock_in := 0.0
+var _from := 0.0                         ## the rail has room from here
+var _to := 0.0                           ## to here
 
 
 func _init() -> void:
@@ -151,6 +153,7 @@ func _process(dt: float) -> void:
 	else:
 		_hint = move_toward(_hint, 1.0 if hint != "" else 0.0, dt * 4.0)
 	_read_timers(s)
+	_room(dt)
 	for i in range(_floats.size() - 1, -1, -1):
 		_floats[i].t += dt
 		if _floats[i].t > 1.25:
@@ -228,7 +231,10 @@ func _draw() -> void:
 	if _hint > 0.0 and _hint_text != "":
 		var fs := 46
 		var tw := Ui.width(Ui.HAND, _hint_text, fs) + 90.0
-		var at := Vector2(w * 0.5, h - 74.0 + 150.0 * (1.0 - Ui.ease_out(_hint)))
+		var at := Vector2(w * 0.5, h - (74.0 if w > h else 52.0) + 150.0 * (1.0 - Ui.ease_out(_hint)))
+		var letter := play.on_screen(play.held)
+		if letter.y > h - 260.0:                                      # the hand that shows how starts here: leave it room
+			at.x = clampf(letter.x + 110.0 + tw * 0.5, w * 0.5, maxf(w * 0.5, w - tw * 0.5 - 24.0))
 		var r := Rect2(at.x - tw * 0.5, at.y - 36, tw, 72)
 		Ui.shadow(self, r, Vector2(6, 12), 0.45, 0.5)
 		Ui.nine(self, "paper", r, Color.WHITE, 0.8)
@@ -241,20 +247,38 @@ func _narrow() -> bool:
 	return size.x < 1300.0
 
 
+## What hangs left and right of the rail grows with every digit; the rail gives way, gently.
+func _room(dt: float) -> void:
+	var far := Ui.width(Ui.BIG, str(maxi(0, floori(_dist))), 104) + 76.0
+	var a := EDGE + lerpf(268.0, maxf(far, 200.0), Ui.ease_io(_fly))
+	var b := (flock_at.x if _flock_in > 0.01 and not _narrow() else purse_at.x) - 46.0
+	if purse_at.x <= 0.0:
+		b = size.x - 460.0
+	var f := 1.0 - exp(-dt * 9.0) if _to > 0.0 else 1.0
+	_from = lerpf(_from, a, f)
+	_to = lerpf(_to, b, f)
+
+
 func _rail(w: float, up: float) -> void:
 	var len_ := clampf(w * 0.34, 360.0, 700.0)
 	var y := EDGE + 26.0 + up
-	if _narrow():                                          # held upright: a row of its own, from edge to edge
-		len_ = w - 2.0 * EDGE - 48.0
-		y += lerpf(114.0, 160.0, Ui.ease_io(_fly))
 	var x0 := w * 0.5 - len_ * 0.5
+	if _narrow():                                          # held upright: a row of its own, from edge to edge
+		x0 = EDGE + 24.0
+		len_ = w - 2.0 * x0
+		y += lerpf(114.0, 160.0, Ui.ease_io(_fly))
+	else:
+		var x1 := minf(x0 + len_, _to - 48.0)
+		x0 = maxf(x0, _from + 48.0)
+		len_ = maxf(x1 - x0, 240.0)
 	var wi := play.world
 	var def := Worlds.get_def(wi)
 	var x := play.session.world_x()
 	var name_ := String(def.name)
 	if wi == Worlds.ENDLESS:
-		Ui.say(self, Ui.BOLD, name_, Vector2(w * 0.5, y - 6), 34, Pal.PAPER, 0.5, 8, Color(0.07, 0.05, 0.16, 0.9))
-		Ui.say(self, Ui.TEXT, "%s m from the map's edge" % Ui.num(int(x)), Vector2(w * 0.5, y + 28), 28, Color(1, 1, 1, 0.9), 0.5, 7, Color(0.07, 0.05, 0.16, 0.85))
+		var mid := x0 + len_ * 0.5
+		Ui.aside(self, Ui.BOLD, name_, Vector2(mid, y - 6), 34, Pal.PAPER, 0.5)
+		Ui.aside(self, Ui.TEXT, "%s m from the map's edge" % Ui.num(int(x)), Vector2(mid, y + 28), 28, Pal.PAPER, 0.5)
 		return
 	var L := float(def.length)
 	var f := clampf(x / L, 0.0, 1.0)
@@ -271,8 +295,13 @@ func _rail(w: float, up: float) -> void:
 	Ui.pic(self, "plane_" + String(Game.d.paper), p + Vector2(0, -4 + 2.5 * sin(_t * 3.0)), 74.0)
 	Ui.pic(self, "g_letter" if wi < 5 else "g_star", Vector2(x0 + len_ + 4, y), 34.0, Color("ffd76a"))
 	var left := maxi(0, ceili(L - x))
-	Ui.say(self, Ui.BOLD, name_, Vector2(x0 - 6, y + 46), 28, Pal.PAPER, 0.0, 8, Color(0.07, 0.05, 0.16, 0.9))
-	Ui.say(self, Ui.TEXT, "%s m to go" % Ui.num(left), Vector2(x0 + len_ + 6, y + 46), 28, Color(1, 1, 1, 0.92), 1.0, 8, Color(0.07, 0.05, 0.16, 0.9))
+	var togo := "%s m to go" % Ui.num(left)
+	var spare := len_ - 28.0 - Ui.width(Ui.BOLD, name_, 28)
+	if spare < Ui.width(Ui.TEXT, togo, 28):                        # little room: fewer words, not smaller ones
+		togo = "%s m" % Ui.num(left)
+	Ui.aside(self, Ui.TEXT, togo, Vector2(x0 + len_ + 6, y + 46), 28, Pal.PAPER, 1.0)
+	if spare >= Ui.width(Ui.TEXT, togo, 28):
+		Ui.aside(self, Ui.BOLD, name_, Vector2(x0 - 6, y + 46), 28, Pal.PAPER)
 
 
 # --- how far, how many throws ------------------------------------------------------------------------------------------------------------------
@@ -290,7 +319,7 @@ func _left(up: float, _s: FlightSession) -> void:
 		draw_set_transform(Vector2(0, -220.0 * (1.0 - a)))
 		if Game.d.best > 1.0:
 			var b := "new best!" if _beaten else "best %s m" % Ui.num(int(Game.d.best))
-			Ui.say(self, Ui.TEXT, b, Vector2(EDGE + 4, y + 118), 32, Color("ffd76a") if _beaten else Color(1, 1, 1, 0.92), 0.0, 9, Color(0.07, 0.05, 0.16, 0.9))
+			Ui.aside(self, Ui.TEXT, b, Vector2(EDGE + 4, y + 118), 32, Color("ffd76a") if _beaten else Pal.PAPER)
 		draw_set_transform(Vector2.ZERO)
 	if a < 0.99:
 		# three bulbs: throws until the workshop opens
@@ -332,7 +361,7 @@ func _right(w: float, up: float, s: FlightSession) -> void:
 	if s.streak >= 4 and play.mode == Play.Mode.FLIGHT:
 		var mult := minf(1.0 + s.stats.streak_gain * s.streak, s.stats.streak_cap)
 		var line := "%d streak" % s.streak + ("  x%.2f" % mult if mult > 1.0 else "")
-		Ui.say(self, Ui.BOLD, line, Vector2(x - 18, y + 122), 32 + int(6.0 * _streak_t), Pal.PAPER, 1.0, 9, Color(0.07, 0.05, 0.16, 0.9))
+		Ui.aside(self, Ui.BOLD, line, Vector2(x - 18, y + 122), 32 + int(6.0 * _streak_t), Pal.PAPER, 1.0)
 		var fw2 := 150.0 * clampf(s.t_streak / s.stats.streak_time, 0.0, 1.0)
 		draw_line(Vector2(x - 20 - fw2, y + 148), Vector2(x - 20, y + 148), Color("ffd76a"), 5.0, true)
 	for i in _timers.size():
@@ -468,7 +497,7 @@ func _near_plane(s: FlightSession) -> void:
 	if s.m.height > 34.0 and play.attic < 0.99:
 		var t := "%d m up" % roundi(s.m.height)
 		var k := 1.0 - smoothstep(0.7, 0.99, play.attic)
-		Ui.say(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Color(1, 1, 1, 0.85 * k), 0.5, 8, Color(0.07, 0.05, 0.16, 0.8 * k))
+		Ui.aside(self, Ui.TEXT, t, here + Vector2(0, 92), 30, Pal.PAPER, 0.5, 0.9 * k)
 	if s.stats.compass:
 		_compass(s, here)
 
@@ -490,4 +519,4 @@ func _compass(s: FlightSession, here: Vector2) -> void:
 	var c := here + a * 120.0
 	var q := a.orthogonal()
 	draw_colored_polygon(PackedVector2Array([c + a * 26.0, c + q * 13.0, c + a * 5.0, c - q * 13.0]), Pal.VIOLET.lightened(0.25))
-	Ui.say(self, Ui.TEXT, "%d m" % roundi(best), c + a * 52.0, 26, Pal.VIOLET.lightened(0.5), 0.5, 7, Color(0.07, 0.05, 0.16, 0.9))
+	Ui.aside(self, Ui.TEXT, "%d m" % roundi(best), c + a * 52.0, 26, Pal.VIOLET.lightened(0.5), 0.5)

@@ -42,6 +42,12 @@ static func keep(id: String) -> void:
 		_page.keep(id)
 
 
+## How far the game is with its own preparations, 0..1.
+static func warm(share_: float) -> void:
+	if page():
+		_page.warm(share_)
+
+
 static func ready() -> void:
 	if page():
 		_page.ready()

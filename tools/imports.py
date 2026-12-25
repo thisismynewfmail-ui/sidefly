@@ -77,6 +77,7 @@ for p in sorted(glob.glob(os.path.join(ROOT, "props", "*_key.webp")) + glob.glob
 for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
     put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
+put(os.path.join(ROOT, "ui", "splash.png"), '[remap]\n\nimporter="keep"\n', ('importer="keep"',))         # shown before there is an importer
 # pictures that are drawn at many sizes: smaller copies keep them calm
 for p in sorted(glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):
     put(p, TEX % os.path.relpath(p, ROOT), SMALL)

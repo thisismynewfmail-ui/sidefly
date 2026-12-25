@@ -46,7 +46,8 @@ void fragment() {
 	c += vec3(1.0, 0.94, 0.80) * st * step(0.62, sh) * tw * stars * smoothstep(-0.05, 0.6, h);
 	// moonlight
 	float md = length((p - moon) * vec2(aspect, 1.0));
-	c += vec3(1.0, 0.93, 0.74) * (0.34 * exp(-md * 2.4) + 0.20 * exp(-md * 7.0 / max(moon_size * 5.0, 0.4))) * (0.35 + 0.65 * stars) * moon_glow;
+	vec3 shine = vec3(1.0, 0.93, 0.74) * (0.34 * exp(-md * 2.4) + 0.20 * exp(-md * 7.0 / max(moon_size * 5.0, 0.4))) * (0.35 + 0.65 * stars) * moon_glow;
+	c += shine * 1.3 / (1.0 + 9.0 * dot(c, vec3(0.30, 0.59, 0.11)));      // lies over a bright horizon, never burns a hole in it
 	// torn tissue clouds, three layers, drifting
 	for (int i = 0; i < 3; i++) {
 		float k = float(i);

@@ -467,7 +467,11 @@ class Note extends Control:
 
 	func _draw() -> void:
 		if of._next_name != "":
-			Ui.say(self, Ui.HAND, "more stamps in %s!" % of._next_name, size * 0.5, 36, Color("3a2413"), 0.5)
+			var s := "more stamps in %s!" % of._next_name
+			var fs := 36
+			while Ui.width(Ui.HAND, s, fs) > size.x - 120.0 and fs > 22:          # between the screws
+				fs -= 1
+			Ui.say(self, Ui.HAND, s, size * 0.5, fs, Color("3a2413"), 0.5)
 
 
 ## What the chosen stamp does, before and after.
@@ -504,7 +508,7 @@ class Words extends Control:
 		var lv := Game.level(id)
 		var top := int(u.max)
 		Ui.say(self, Ui.BIG, String(u.name), Vector2(x, 54), 44, Color(Pal.PAPER, a), 0.0, 0, Color.BLACK, Vector2(0, 4), Color(0, 0, 0, 0.4 * a))
-		var hh := Ui.write(self, Ui.TEXT, String(u.text), Rect2(x, 80, w - x - 46, 70), 29, Color(0.81, 0.87, 1.0, a), HORIZONTAL_ALIGNMENT_LEFT, 1.05)
+		var hh := Ui.write(self, Ui.TEXT, String(u.touch if Ui.fingers and u.has("touch") else u.text), Rect2(x, 80, w - x - 46, 70), 29, Color(0.81, 0.87, 1.0, a), HORIZONTAL_ALIGNMENT_LEFT, 1.05)
 		var y := 80.0 + hh + (h - 80.0 - hh) * 0.40
 		var now_ := Upgrades.effect(id, lv, Game.d.levels, Game.d.cranes.size())
 		if lv >= top:

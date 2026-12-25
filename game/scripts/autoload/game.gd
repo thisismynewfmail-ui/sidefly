@@ -35,7 +35,7 @@ const DEFAULTS := {
 	"fold_log": {},                                         # fortune -> most folds it was ever kept at
 	"on_house": 0, "told": 0, "torn": 0, "torn_row": 0, "mended": -1, "folds_best": 0,
 	"pay": 0.0,                                             # what a throw brings these days
-	"set": {"music": 0.75, "sfx": 0.9, "shake": 1.0, "calm": false, "quality": "auto", "invert": false},
+	"set": {"music": 0.75, "sfx": 0.9, "shake": 1.0, "calm": false, "quality": "auto", "sharp": 1.0, "invert": false},
 }
 
 var d := {}

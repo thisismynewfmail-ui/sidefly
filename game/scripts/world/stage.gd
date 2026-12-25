@@ -5,6 +5,9 @@ extends Node3D
 const FOV := 30.0
 const HALF := 0.26794919          ## tan(FOV / 2)
 
+## The lamp's beams in the dust: between which rows, how strong, how broad, and where in the pattern they start.
+const SHAFTS := [[-52.0, 0.46, 1.0, 0.0], [-134.0, 0.34, 1.7, 300.0]]
+
 static var now := 0.0              ## seconds, shared by everything that moves
 static var studio := false          ## a portrait is being taken: leave the lights alone
 
@@ -42,6 +45,7 @@ var _moon_k := 0.0
 var _late := 0.0
 var _dim := 1.0
 var _sky_node: MeshInstance3D
+var _shafts: Array[MeshInstance3D] = []
 var _zones: Array = []
 var _shake := Vector2.ZERO
 var _shake_t := 0.0
@@ -123,6 +127,19 @@ func setup(world_index: int, at_x := 0.0) -> void:
 	sky.set_shader_parameter("fibre", load("res://assets/tex/fibre.png"))
 	_sky_node.material_override = sky
 	cam.add_child(_sky_node)
+	for a: Array in SHAFTS:
+		var n := MeshInstance3D.new()
+		n.mesh = q
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/shaft.gdshader")
+		m.set_shader_parameter("strength", a[1])
+		m.set_shader_parameter("wide", a[2])
+		m.set_shader_parameter("seed", a[3])
+		n.material_override = m
+		n.position.z = a[0]
+		add_child(n)
+		_shafts.append(n)
 	city = City.new()
 	add_child(city)
 	city.setup(world_index, look, terrain)
@@ -185,6 +202,8 @@ func _show_moon(dt: float) -> void:
 	moon.tick(dt)
 	sky.set_shader_parameter("moon", at)
 	sky.set_shader_parameter("moon_size", r)
+	for n in _shafts:                                 # no dust in front of the Moon
+		(n.material_override as ShaderMaterial).set_shader_parameter("moon", Vector4(at.x, at.y, r, aspect))
 
 
 ## Take the Moon to its title place without the slow glide.
@@ -233,6 +252,10 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 		water.show_view(x, half_width_at, dt)
 	skyline.show_view(x, half_width_at)
 	var hw := dist * HALF * aspect
+	for n in _shafts:                                 # always a little bigger than the picture at their depth
+		var z := n.position.z
+		n.position = Vector3(x, y + z * tan(tilt), z)
+		n.scale = Vector3((dist - z) * HALF * aspect * 2.4, (dist - z) * HALF * 3.2, 1.0)
 	_sky_node.scale = Vector3(2300.0 * HALF * aspect * 2.04, 2300.0 * HALF * 2.04, 1.0)
 	RenderingServer.global_shader_parameter_set("g_time", now)
 	RenderingServer.global_shader_parameter_set("g_cam", Vector4(x, y, hw, dist * cos(tilt)))

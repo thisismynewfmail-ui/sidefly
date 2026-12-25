@@ -71,6 +71,7 @@ func _init(world_index: int, stars: Array = []) -> void:
 		_place_zones()
 		_place_secrets()
 		_place_specials()
+		_step_aside()
 	_birds.seed = int(world.seed) + 909
 	if not endless:
 		_place_snappers(stars)
@@ -249,6 +250,16 @@ func _place_zones() -> void:
 				z.x = 96.0 if index < 3 else 170.0
 				z.y = _zone_base(z)
 				break
+
+
+## Wind never blows right in front of a place worth looking at.
+func _step_aside() -> void:
+	for z in zones:
+		if z.kind in [&"thermal", &"vent", &"devil"]:
+			for s in specials:
+				if s.kind != &"train" and s.kind != &"home" and absf(z.x - float(s.x)) < 28.0:
+					z.x = float(s.x) + 42.0
+					z.y = _zone_base(z)
 
 
 func _zone_base(z: Zone) -> float:

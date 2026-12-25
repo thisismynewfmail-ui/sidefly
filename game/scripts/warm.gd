@@ -4,21 +4,21 @@ extends Node3D
 ## that must never happen in the middle of a throw.
 
 const LIST: Array[String] = ["scrap", "print", "glow", "plane", "fx", "trail", "card", "sky", "halo", "backing", "blob", "plaque",
-	"beacon", "spot", "flame", "guide", "air", "beam", "water", "cutout", "tube", "tube_glow", "wool", "leaf", "ground", "pull"]
+	"beacon", "spot", "flame", "guide", "air", "beam", "water", "cutout", "tube", "tube_glow", "wool", "leaf", "ground", "pull", "shaft"]
 const AT_ONCE := 3
 
 var _quad := QuadMesh.new()
 
 
-## Draws them all, a few in every picture.
-static func all(cam: Camera3D) -> void:
+## Draws them all, a few in every picture, and tells how far it is, 0..1.
+static func all(cam: Camera3D, tell := Callable()) -> void:
 	var a: Array[Shader] = []
 	for id in LIST:
 		a.append(load("res://shaders/%s.gdshader" % id))
-	await these(cam, a)
+	await these(cam, a, tell)
 
 
-static func these(cam: Camera3D, shaders: Array) -> void:
+static func these(cam: Camera3D, shaders: Array, tell := Callable()) -> void:
 	var w := Warm.new()
 	w._quad.size = Vector2(0.02, 0.02)
 	cam.add_child(w)
@@ -27,6 +27,8 @@ static func these(cam: Camera3D, shaders: Array) -> void:
 		if shaders[i] != null:
 			w._show(shaders[i])
 		if i % AT_ONCE == AT_ONCE - 1:
+			if tell.is_valid():
+				tell.call(float(i + 1) / shaders.size())
 			await cam.get_tree().process_frame
 	await cam.get_tree().process_frame
 	await cam.get_tree().process_frame

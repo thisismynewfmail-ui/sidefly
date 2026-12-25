@@ -49,7 +49,8 @@ const SIZE := 1.3                        ## the letter is drawn a little larger 
 var big := SIZE                          ## larger still: held up closer to the audience, on the title
 
 var _anchor := Vector2.ZERO
-var _samples: Array[Vector3] = []        ## px x, px y, seconds
+var _samples: Array[Vector4] = []        ## where the hand was: px x, px y, seconds, number of the picture
+var _frame_t := 0.0                      ## when the last picture was worked out
 var _off := Vector2.ZERO                 ## drawn position minus simulated one, fading after the release
 var _cam := Vector4(0, 9, 52, 0)         ## x, y, dist, tilt
 var _cam_v := Vector4.ZERO
@@ -145,8 +146,7 @@ func place(x: float) -> void:
 	plane.set_glow(0.0)
 	plane.set_flame(false)
 	guide.setup(sweet, session.stats)
-	_finger = -1
-	steer_touch = 0.0
+	_let_go()
 	held = Vector2(x, gen.ground(x) + 0.30)
 	held_v = Vector2.ZERO
 	held_a = 0.10
@@ -185,6 +185,7 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not input_on:
+		_let_go()                                        # a card is open: whatever the finger does now is meant for the card
 		return
 	if e is InputEventScreenTouch:                       # fingers steer by themselves: the other thumb may be on a button
 		touch = true
@@ -192,11 +193,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			_finger = e.index
 			_touch_from = e.position
 		elif not e.pressed and e.index == _finger:
-			_finger = -1
-			steer_touch = 0.0
+			_let_go()
 		return
 	if e is InputEventScreenDrag:
 		touch = true
+		if mode == Mode.FLIGHT and _finger < 0:          # it stayed on the glass the whole time
+			_finger = e.index
+			_touch_from = e.position
 		if mode == Mode.FLIGHT and e.index == _finger:
 			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
 		return
@@ -219,6 +222,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 var _touch_from := Vector2.ZERO
 var _finger := -1                        ## the one that steers
+
+
+func _let_go() -> void:
+	_finger = -1
+	steer_touch = 0.0
 
 
 func kick() -> void:
@@ -266,38 +274,65 @@ func _now() -> float:
 	return test_clock if test_clock >= 0.0 else Time.get_ticks_usec() * 1e-6
 
 
+## One place per picture: whatever the hand did since the last one arrives in the same instant. The grip itself always stays.
 func _sample(px: Vector2) -> void:
-	_samples.append(Vector3(px.x, px.y, _now()))
+	var s := Vector4(px.x, px.y, _now(), Engine.get_process_frames())
+	if _samples.size() > 1 and _samples[-1].w == s.w:
+		_samples[-1] = s
+		return
+	_samples.append(s)
 	if _samples.size() > 60:
 		_samples.pop_front()
 
 
-## How the hand was moving just now, in screen heights per second, y up.
+## How the hand was moving just now, in screen heights per second, y up. The same swing has to give the same throw on every machine:
+## the last picture only holds a piece of it, so the one before may speak for it, and a swing that fits in between two pictures
+## is taken for a quick one.
 func _hand_speed() -> Vector2:
-	var now := _now()
-	var pts := _samples.filter(func(s: Vector3) -> bool: return now - s.z <= WINDOW)
-	if pts.size() < 2:
-		# very low frame rates: fall back to the last two
-		if _samples.size() >= 2 and now - _samples[-2].z < 0.25 and _samples[-1].z - _samples[-2].z > 0.001:
-			pts = _samples.slice(-2)
-		else:
+	var n := _samples.size()
+	if n < 2:
+		return Vector2.ZERO
+	var pic := Engine.get_process_frames()
+	var gap := _now() - _frame_t
+	var v := _slope(n, gap)
+	if n > 2 and _samples[n - 1].w >= pic and _samples[n - 2].w >= pic - 1:
+		var before := _slope(n - 1, gap)
+		if before.length() > v.length():
+			v = (before + v).normalized() * before.length()
+	if n > 2 and gap > 0.1:
+		var both := (_samples[n - 1] - _samples[n - 3]) / clampf(_samples[n - 1].z - _samples[n - 3].z, 0.012, 0.2)
+		if Vector2(both.x, both.y).length() > v.length():
+			v = Vector2(both.x, both.y)
+		if v.x < 0.0 and _samples[n - 1].x == _samples[n - 2].x:      # pulled back, and then nothing for a whole picture: a catapult
 			return Vector2.ZERO
+	v /= get_viewport().get_visible_rect().size.y
+	return Vector2(v.x, -v.y)
+
+
+## Pixels per second over the places that belong to the same movement as number n - 1.
+func _slope(n: int, gap: float) -> Vector2:
+	var b := _samples[n - 1]
+	var from := n - 1
+	while from > 0 and (b.z - _samples[from - 1].z <= WINDOW or _samples[from - 1].w >= b.w - 1.0):
+		from -= 1
+	if from == n - 1:
+		if gap < 0.05:
+			return Vector2.ZERO
+		from -= 1                                             # slow pictures: it lay still until the last one
+	if from == n - 2:
+		var a := _samples[from]
+		return Vector2(b.x - a.x, b.y - a.y) / clampf(b.z - a.z if b.w == a.w + 1.0 else gap, 0.012, 0.2)
 	var mt := 0.0
 	var mp := Vector2.ZERO
-	for s: Vector3 in pts:
-		mt += s.z
-		mp += Vector2(s.x, s.y)
-	mt /= pts.size()
-	mp /= pts.size()
+	for i in range(from, n):
+		mt += _samples[i].z / (n - from)
+		mp += Vector2(_samples[i].x, _samples[i].y) / (n - from)
 	var num := Vector2.ZERO
 	var den := 0.0
-	for s: Vector3 in pts:
-		num += (Vector2(s.x, s.y) - mp) * (s.z - mt)
-		den += (s.z - mt) * (s.z - mt)
-	if den < 1e-9:
-		return Vector2.ZERO
-	var v := num / den / get_viewport().get_visible_rect().size.y
-	return Vector2(v.x, -v.y)
+	for i in range(from, n):
+		num += (Vector2(_samples[i].x, _samples[i].y) - mp) * (_samples[i].z - mt)
+		den += (_samples[i].z - mt) * (_samples[i].z - mt)
+	return num / den if den > 1e-9 else Vector2.ZERO
 
 
 func release() -> void:
@@ -356,6 +391,7 @@ func throw(power: float, ang: float) -> void:
 # --- every frame -----------------------------------------------------------------------------------------------------------
 
 func _process(real_dt: float) -> void:
+	_frame_t = _now()
 	if stage == null or mode == Mode.OFF and not visible:
 		return
 	real_dt = minf(real_dt, 0.1)
