@@ -17,6 +17,7 @@ const FULL := 3.1                        ## screen heights per second of a full-
 const WINDOW := 0.09                     ## seconds of movement that count at the release
 
 var mode := Mode.OFF
+var district := ""                 ## part of the city the stage is built from
 var stage: Stage
 var gen: LevelGen
 var session: FlightSession
@@ -79,7 +80,8 @@ func _init() -> void:
 
 ## Go to a place in a world. Builds the stage if it is another one.
 func open(w: int, x: float) -> void:
-	if w != world or stage == null:
+	var part := Looks.district_id(w, x)
+	if w != world or part != district or stage == null:
 		if stage:
 			for n: Node in [plane, trail, fx, items, shadow, guide]:
 				if n.get_parent():
@@ -87,10 +89,11 @@ func open(w: int, x: float) -> void:
 			remove_child(stage)
 			stage.queue_free()
 		world = w
+		district = part
 		stage = Stage.new()
 		add_child(stage)
 		gen = LevelGen.new(w)
-		stage.setup(w, gen.length)
+		stage.setup(w, x)
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
@@ -313,6 +316,7 @@ func _process(real_dt: float) -> void:
 		_slow = move_toward(_slow, 1.0, real_dt * 5.0)
 	var dt := real_dt * _slow * speed
 	stage.beat = Audio.beat
+	stage.hush = move_toward(stage.hush, 1.0 if mode == Mode.READY or mode == Mode.HELD else 0.0, real_dt * 3.0)
 	match mode:
 		Mode.READY, Mode.HELD:
 			_hold(dt)

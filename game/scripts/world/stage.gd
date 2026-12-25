@@ -17,12 +17,14 @@ var pitch := 0.0                  ## radians, positive looks down
 var aspect := 1.7778
 var front := -1e6                 ## the city has built itself up to here
 var plane_at := Vector2(0, 2)     ## where the letter is, for all those eyes
-var wonder := 0.0
+var wonder := 0.0                 ## how much there is to stare at: eyes widen
+var hush := 0.0                   ## 1 while the letter waits on the street: things right behind it duck out of the way
 var beat := Vector4.ZERO
 
 var cam: Camera3D
 var city: City
 var skyline: Skyline
+var water: Node3D                  ## a district by the sea brings its own
 var sky: ShaderMaterial
 var env: Environment
 var _sky_node: MeshInstance3D
@@ -89,12 +91,12 @@ func _init() -> void:
 	add_child(we)
 
 
-func setup(world_index: int, world_length := -1.0) -> void:
+func setup(world_index: int, at_x := 0.0) -> void:
 	world = world_index
-	look = Looks.get_look(world_index)
+	look = Looks.get_look(world_index, at_x)
 	var def := Worlds.get_def(world_index)
 	terrain = Terrain.new(def)
-	length = world_length if world_length > 0.0 else float(def.length)
+	length = float(def.length)
 	_zones = look.zones
 	_sky_node = MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -110,6 +112,10 @@ func setup(world_index: int, world_length := -1.0) -> void:
 	city = City.new()
 	add_child(city)
 	city.setup(world_index, look, terrain)
+	if look.has("water"):
+		water = (load("res://scripts/world/water.gd") as GDScript).new()
+		add_child(water)
+		water.setup(look.water, terrain)
 	skyline = Skyline.new()
 	add_child(skyline)
 	apply_zone(0.0)
@@ -148,14 +154,16 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 		if front >= edge - 9.0:
 			front = minf(front + dt * 30.0, edge + 60.0)
 	_last_x = x
-	apply_zone(clampf(x / length, 0.0, 1.0))
+	apply_zone(clampf(x / length if length < 1e6 else fposmod(x, Looks.STRETCH) / Looks.STRETCH, 0.0, 1.0))
 	city.show_view(x, half_width_at, dt)
+	if water:
+		water.show_view(x, half_width_at, dt)
 	skyline.show_view(x, half_width_at)
 	var hw := dist * HALF * aspect
 	_sky_node.scale = Vector3(2300.0 * HALF * aspect * 2.04, 2300.0 * HALF * 2.04, 1.0)
 	RenderingServer.global_shader_parameter_set("g_time", now)
 	RenderingServer.global_shader_parameter_set("g_cam", Vector4(x, y, hw, dist * cos(tilt)))
-	RenderingServer.global_shader_parameter_set("g_plane", Vector4(plane_at.x, plane_at.y, 0.0, wonder))
+	RenderingServer.global_shader_parameter_set("g_plane", Vector4(plane_at.x, plane_at.y, hush, wonder))
 	RenderingServer.global_shader_parameter_set("g_beat", beat)
 	sky.set_shader_parameter("aspect", aspect)
 	sky.set_shader_parameter("horizon", tan(tilt) / HALF - 0.10)

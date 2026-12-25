@@ -83,7 +83,7 @@ def bx_barcode():
     while x < 7.0:
         b = r.choice((0.35, 0.35, 0.7, 1.1))
         if x + b < 7.4:
-            tall = 9.0 if k in (0, 1, 9, 10) or x > 6.4 else 7.6
+            tall = 9.0 if k in (0, 1) or x > 6.2 else 7.6
             if k % 3 == 1:
                 p.box(b, 0.12, tall, CYAN if k % 2 else PINK, mat=NEON).move(x + b / 2, -0.44, 10.9 - tall)
                 p._glow([Vector((x + b / 2, -0.62, 10.9 - tall)), Vector((x + b / 2, -0.62, 10.9))], [Vector((0, 0, 1))] * 2, [v * 0.7 for v in lin(CYAN if k % 2 else PINK)], b / 2 + 0.75, False, r.random(), tall)

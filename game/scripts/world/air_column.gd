@@ -8,12 +8,14 @@ var mat: ShaderMaterial
 var quad: MeshInstance3D
 var planet: Node3D
 var cloud: Node3D
-var source: Node3D
+var source: Node3D                       ## what it comes out of, made by the district
+var cast: District
 
 
-func setup(zone: LevelGen.Zone, g: LevelGen) -> void:
+func setup(zone: LevelGen.Zone, g: LevelGen, c: District = null) -> void:
 	z = zone
 	gen = g
+	cast = c
 	position = Vector3(z.x, z.y, -3.0)
 	if z.kind == &"well":
 		planet = Planet.new()
@@ -62,15 +64,27 @@ func setup(zone: LevelGen.Zone, g: LevelGen) -> void:
 	mat.set_shader_parameter("paint", paint)
 	mat.set_shader_parameter("speed", speed)
 	mat.set_shader_parameter("phase", z.phase * 10.0)
+	source = cast.air_source(z.kind, z.w if z.kind != &"jet" else z.h) if cast else null
+	if source:
+		if z.kind == &"sink" or z.kind == &"rain":
+			source.position.y = z.h
+		elif z.kind == &"jet":
+			source.position.x = -z.w
+		source.position.z -= 1.0
+		add_child(source)
 
 
-func move(clock: float, _dt: float) -> void:
+func move(clock: float, dt: float) -> void:
 	if planet:
 		(planet as Planet).turn(clock)
 		return
 	if z.kind == &"devil":
 		position.x = z.x + sin(clock * 0.35 + z.phase) * 7.0
+	var on := 1.0
 	if z.kind == &"vent":
-		mat.set_shader_parameter("on", clampf(sin(clock * 2.1 + z.phase) * 2.2 + 0.9, 0.0, 1.0))
+		on = clampf(sin(clock * 2.1 + z.phase) * 2.2 + 0.9, 0.0, 1.0)
+		mat.set_shader_parameter("on", on)
+	if source:
+		cast.play_air_source(z.kind, source, on, dt)
 	if gen.terrain.water and z.kind != &"jet":
 		position.y = 0.0
