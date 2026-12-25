@@ -37,6 +37,7 @@ func _run() -> void:
 	_flight()
 	_birds()
 	_snapper()
+	_slips()
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -298,8 +299,57 @@ func _birds() -> void:
 	check(near >= fly(0, 40.0, PlaneStats.build({}), 16.0).flock, "the whistle calls them closer", str(near))
 
 
+## What comes with the winnings, and what the little doors remember.
+func _slips() -> void:
+	print("\n[slips and creases]")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ids := Album.LIST.map(func(q: Dictionary) -> String: return q.id)
+	check(Fortunes.SLIPS.all(func(s: Array) -> bool: return ids.has(s[0]) or s[0] == ""), "every hint belongs to a stamp that exists",
+		str(Fortunes.SLIPS.map(func(s: Array) -> String: return s[0]).filter(func(k: String) -> bool: return not ids.has(k))))
+	var all := {}
+	for s: Array in Fortunes.SLIPS:
+		all[s[0]] = 1
+	var stale := false
+	var hints := 0
+	for i in 400:
+		if not Fortunes.WISDOM.has(Fortunes.slip(all, rng)): stale = true
+		if not Fortunes.WISDOM.has(Fortunes.slip({}, rng)): hints += 1
+	check(not stale, "no hints about what has been found")
+	check(hints > 200 and hints < 330, "about two in three slips know something", "%d of 400" % hints)
+	var lucky := true
+	for i in 200:
+		var l := Fortunes.numbers(rng).trim_prefix("lucky numbers").split(" ", false)
+		var real := false
+		for k in l:
+			if int(k) in [42, 404, 100, 200, 300, 500, 7]: real = true
+		if l.size() != 4 or not real: lucky = false
+	check(lucky, "four numbers, and one of them really is lucky")
+	fresh({"flock": 30})
+	G.dice.seed = 33
+	G.pick_fortune("coins")
+	var n := 0
+	while G.fold() == "held": n += 1
+	G.keep()
+	check(int(G.d.fold_log.get("coins", 0)) == int(G.d.folds_best) and int(G.d.fold_log.get("coins", 0)) >= n and n > 0, "the door remembers the best number of folds", "%d" % int(G.d.fold_log.get("coins", 0)))
+	G.pick_fortune("coins")
+	G.keep()
+	check(int(G.d.fold_log.coins) >= n, "and never forgets it")
+
+
 func _snapper() -> void:
 	print("\n[the Snapper]")
+	var stage := [{"x": 420.0}, {"x": 530.0}, {"x": 1182.0}, {"x": 1512.0}]
+	var crowd := 0
+	var birds := 0
+	var g3 := LevelGen.new(1, stage)
+	for s in g3.specials:
+		if s.kind == &"snapper":
+			for q: Dictionary in stage:
+				if absf(float(q.x) - float(s.x)) < 45.0: crowd += 1
+			for it in g3.items:
+				if it.kind == &"bird" and absf(it.x - float(s.x)) < 12.0: birds += 1
+	check(crowd == 0 and birds == 0, "nobody stands in its light", "%d residents, %d cranes too close" % [crowd, birds])
 	for w in range(1, 6):
 		var g := LevelGen.new(w)
 		var n := g.specials.filter(func(s: Dictionary) -> bool: return s.kind == &"snapper")

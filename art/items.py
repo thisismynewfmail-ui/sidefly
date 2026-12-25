@@ -858,11 +858,218 @@ def ic_comet():
     return it_comet().move(0.75, 0, -0.1)
 
 
+# --- wild cranes and fortunes ------------------------------------------------------------------------------------------
+def bird(p, paper="#a8a8a8", light="#d2d2d2", dots="#ffffff", mat=PAPER, strips=7, wings=True):
+    """A crane folded from washi, flying right, its wings flat out to either side in thin strips so that they can bend."""
+    d = shade(paper, 0.78)
+
+    def put(vs, color, out, both=False):
+        p.poly(vs, color, mat, both=both)
+        if not both:
+            for f in {g for v in p.last for g in v.link_faces}:
+                f.normal_update()
+                if f.normal.dot(Vector(out)) < 0:
+                    f.normal_flip()
+
+    for s in (-1, 1):
+        o = lambda x, y, z: (x, y * s, z)
+        up, low = (0, s, 0.8), (0, s, -0.6)
+        side_ = (0, s, 0.1)
+        ridge, keel = o(0.0, 0.04, 0.30), o(0.02, 0.02, -0.46)
+        B, C, S = o(-0.56, 0.03, 0.06), o(0.60, 0.03, 0.06), o(0.0, 0.17, 0.10)
+        put((B, keel, S), d, low)
+        put((keel, C, S), paper, low)
+        put((B, S, ridge), light, up)
+        put((S, C, ridge), light, up)
+        # neck, head and tail
+        N0, N1, H0, H1 = o(0.44, 0.07, 0.10), o(0.80, 0.04, 0.12), o(1.22, 0.035, 1.02), o(1.33, 0.02, 0.90)
+        put((N0, N1, H1, H0), paper, side_)
+        put((H0, o(1.16, 0.045, 0.82), o(1.40, 0.03, 0.86), o(1.78, 0.0, 0.66)), light, side_)
+        put((o(1.62, 0.014, 0.735), o(1.60, 0.014, 0.785), o(1.82, 0.0, 0.645)), "#ff8a5c", side_)
+        put([o(1.315 + 0.045 * math.cos(math.tau * i / 8), 0.055, 0.895 + 0.045 * math.sin(math.tau * i / 8)) for i in range(8)], INK, side_)
+        put((o(-0.42, 0.07, 0.10), o(-1.62, 0.015, 1.06), o(-0.84, 0.03, 0.12)), d, side_)
+        put((o(-0.42, 0.07, 0.10), o(-0.20, 0.05, 0.27), o(-1.62, 0.015, 1.06)), paper, side_)
+        if not wings:
+            continue
+        # the wing, one crease along its middle
+        y0, y1 = 0.12, 2.0
+        rows = []
+        for k in range(strips + 1):
+            t = k / strips
+            y = y0 + (y1 - y0) * t
+            w = 1 - t * 0.93
+            x = -0.02 - 0.42 * t ** 1.3
+            rows.append((o(x - 0.52 * w, y, 0.17 - 0.035 * w), o(x + 0.02, y, 0.17 + 0.05 * w), o(x + 0.54 * w, y, 0.17 - 0.035 * w)))
+        for k in range(strips):
+            a, b = rows[k], rows[k + 1]
+            tip = k >= strips - 2
+            for u in (0.0, -0.014):                                     # upper and lower face of the paper
+                L = lambda v: (v[0], v[1], v[2] + u)
+                out = (0, 0, 1) if u == 0.0 else (0, 0, -1)
+                put((L(a[0]), L(b[0]), L(b[1]), L(a[1])), dots if tip else paper, out)
+                put((L(a[1]), L(b[1]), L(b[2]), L(a[2])), dots if tip else light, out)
+            if k < strips - 2:                                          # printed dots
+                w = 1 - (k + 0.5) / strips * 0.93
+                mid = [(a[1][i] + b[1][i]) / 2 for i in range(3)]
+                r = 0.085 * (0.5 + 0.5 * w)
+                for c in (0.27, -0.25):
+                    for u, out in ((0.016, (0, 0, 1)), (-0.030, (0, 0, -1))):
+                        put([(mid[0] + c * w + r * math.cos(math.tau * i / 8), mid[1] + r * math.sin(math.tau * i / 8), mid[2] - 0.085 * w * abs(c) / 0.52 + u) for i in range(8)], dots, out)
+    p.last = list(p.bm.verts)
+    return p
+
+
+def it_bird():
+    """In greys: the game gives every bird a paper of its own."""
+    return bird(Piece(100))
+
+
+def ic_bird():
+    """The money of the house: a white crane with violet dots."""
+    p = Piece(101)
+    bird(p, "#f3eeff", "#ffffff", "#9a5cf0")
+    p.warp(lambda x, y, z: (x, (0.12 + (abs(y) - 0.12) * 0.62) * (1 if y > 0 else -1), z + (abs(y) - 0.12) * 0.80) if abs(y) > 0.12 else (x, y, z))
+    return p
+
+
+def ch_whistle():
+    """A bird whistle, turned from wood, with a red ribbon. Blow, and they all come."""
+    p = Piece(102)
+    m = p.mark()
+    p.sheet(smooth([(-1.55, 0.10), (-0.9, -0.62), (0.2, -0.85), (1.05, -0.45), (1.25, 0.25), (0.95, 0.80), (0.35, 0.62), (-0.35, 0.28), (-1.0, 0.42), (-1.9, 0.95), (-2.05, 0.62)], 2), "#e6b878", t=0.55, mat=WOOD, bevel=0.14)
+    p.sheet(smooth([(0.95, 0.62), (1.25, 0.25), (2.0, 0.38), (1.95, 0.62)], 1), RED, t=0.42, mat=PLASTIC, bevel=0.10).move(0, -0.02, 0)
+    p.sheet(circle(0.24, 18, -0.10, -0.18), "#3a1c10", t=0.05, mat=PLASTIC, bevel=0.0).move(0, -0.04, 0)
+    p.band(circle(0.34, 20, -0.10, -0.18), 0.07, RED, y=-0.05)
+    for x, z in ((-0.72, -0.20), (0.46, -0.42)):
+        p.sheet(circle(0.12, 12, x, z), "#3a1c10", t=0.04, mat=PLASTIC, bevel=0.0).move(0, -0.04, 0)
+    p.sheet(circle(0.13, 12, 0.82, 0.32), INK, t=0.05, mat=PLASTIC, bevel=0.02).move(0, -0.05, 0)
+    p.band([(-1.35, 0.32), (-1.1, 0.0), (-0.9, -0.42)], 0.16, RED, y=-0.04, closed=False)
+    p.wire([(-1.75, 0.0, 0.62), (-2.1, -0.1, 0.1), (-1.8, -0.2, -0.7), (-2.0, -0.2, -1.4)], 0.07, RED, KNIT)
+    p.group(m).turn(-14, "Y")
+    for k, (x, z, r) in enumerate(((2.35, 1.0, 0.36), (2.0, 1.55, 0.52))):
+        curl(p, x - 0.35, z, 0.30, r * 0.5, 0.9, 1, "#8ff0d8", 0.10, 0.25)
+    return p
+
+
+def ch_wishbone():
+    """Ivory, wrapped in tape where it once broke."""
+    p = Piece(103)
+    m = p.mark()
+    L = [(-1.55, -1.7), (-1.62, -0.7), (-1.15, 0.35), (-0.35, 0.98), (0, 1.12)]
+    R = [(-x, z) for x, z in L]
+    for q in (L, R):
+        P = smooth(q, 0)
+        p.wire([(x, 0, z) for x, z in P], 0.27, "#fff1d6", PLASTIC, k=10, r2=0.24)
+        p.ball(0.37, "#fff1d6", 14, 9, PLASTIC).move(q[0][0], 0, q[0][1])
+    p.sheet(smooth([(-0.34, 0.9), (0.34, 0.9), (0.44, 1.5), (0.22, 2.0), (-0.22, 2.0), (-0.44, 1.5)], 2), "#fff1d6", t=0.36, mat=PLASTIC, bevel=0.12).move(0, -0.18, 0)
+    t = p.mark()                                                         # the tape
+    p.sheet(rect(1.05, 0.62, 0, -0.31), "#8b4fe0", t=0.66, mat=TAPE, bevel=0.06).move(0, -0.33, 0)
+    p.band([(-0.5, -0.12), (0.5, -0.12)], 0.05, "#d9c2ff", y=-0.36, closed=False)
+    p.band([(-0.5, 0.12), (0.5, 0.12)], 0.05, "#d9c2ff", y=-0.36, closed=False)
+    p.group(t).turn(40, "Y").move(-1.38, 0, -0.15)
+    p.group(m)
+    for x, z, r in ((1.85, 1.35, 0.30), (-1.75, 1.45, 0.22), (1.25, 2.0, 0.16)):
+        p.sheet(star(r, r * 0.3, 4, x, z, math.pi / 4), GOLD, t=0.05, mat=FOIL, bevel=0.0).move(0, -0.2, 0)
+    return p
+
+
+def ch_tooth():
+    """A tooth folded out of paper, on a string with two beads."""
+    p = Piece(104)
+    p.sheet([(-1.05, 0.95), (0, -1.75), (0, 1.15)], "#fff4dc", t=0.18, mat=PAPER, bevel=0.03)
+    p.sheet([(0, -1.75), (1.05, 0.95), (0, 1.15)], "#e6d6b4", t=0.18, mat=PAPER, bevel=0.03)
+    p.sheet([(-1.15, 1.0), (1.15, 1.0), (0.85, 0.28), (-0.85, 0.28)][::-1], "#ffffff", t=0.12, mat=PAPER, bevel=0.03).move(0, -0.10, 0)
+    p.band([(-0.72, 0.62), (0.72, 0.62)], 0.10, VIOLET_, y=-0.13, closed=False)
+    p.sheet(circle(0.17, 14, 0, 0.86), BRASS, t=0.05, mat=TIN, bevel=0.02, holes=[circle(0.08, 10, 0, 0.86)]).move(0, -0.13, 0)
+    for s in (-1, 1):
+        p.wire([(0, -0.16, 0.86), (s * 0.45, -0.1, 1.45), (s * 1.35, 0.0, 1.95)], 0.055, "#7a4a2c", KNIT)
+        p.ball(0.24, (RED, MINT)[s > 0], 12, 8, PLASTIC).move(s * 0.62, -0.08, 1.58)
+    return p
+
+
+def ic_bone():
+    """A bone folder on a crease: the oldest tool of the trade."""
+    p = Piece(105)
+    p.poly([(-1.9, 0.10, -1.35), (1.55, 0.10, -1.35), (1.55, 0.10, 0.55), (-1.9, 0.10, 0.55)], "#cdb4ff", PAPER)
+    p.poly([(-1.9, 0.02, -1.35), (1.55, -0.10, -1.35), (1.75, -0.36, 0.25), (-1.7, -0.24, 0.25)], "#f1e8ff", PAPER)
+    p.sheet(rect(3.45, 0.10, -0.175, -1.40), "#ffffff", t=0.1, mat=PAPER, bevel=0.02).move(0, -0.05, 0)
+    m = p.mark()
+    p.sheet(smooth([(-0.30, -2.1), (0.02, -2.35), (0.34, -2.0), (0.42, 1.1), (0.26, 1.75), (-0.26, 1.75), (-0.42, 1.1)], 2), "#fff0cf", t=0.24, mat=PLASTIC, bevel=0.10)
+    p.sheet(circle(0.13, 14, 0, 1.30), "#7a4a2c", t=0.03, mat=PLASTIC, bevel=0.0).move(0, -0.02, 0)
+    p.band([(-0.20, 0.75), (0.20, 0.75)], 0.07, VIOLET_, y=-0.03, closed=False)
+    p.band([(-0.21, 0.58), (0.21, 0.58)], 0.07, VIOLET_, y=-0.03, closed=False)
+    p.group(m).turn(48, "Y").move(0.30, -0.62, 0.15)
+    return p
+
+
+def ft_golden():
+    """The sun with the hands of a clock."""
+    p = Piece(106)
+    p.sheet(cog(1.95, 14, 0.62), "#ff9d2e", t=0.16, mat=PAPER, bevel=0.04)
+    p.sheet(cog(1.72, 14, 0.42, 0, 0), "#ffd04a", t=0.12, mat=FOIL, bevel=0.03).turn(360 / 28, "Y").move(0, -0.12, 0)
+    p.sheet(circle(1.16, 34), "#fff3cf", t=0.12, mat=PAPER, bevel=0.05).move(0, -0.24, 0)
+    p.wire(circle(1.16, 36), 0.10, BRASS, TIN, closed=True).move(0, -0.26, 0)
+    for i in range(12):
+        a = math.tau * i / 12
+        p.sheet(circle(0.075 if i % 3 else 0.12, 10, math.cos(a) * 0.90, math.sin(a) * 0.90), INK if i % 3 else RED, t=0.03, mat=PLASTIC, bevel=0.0).move(0, -0.26, 0)
+    p.sheet([(-0.08, -0.12), (0.08, -0.12), (0.05, 0.72), (-0.05, 0.72)], INK, t=0.05, mat=PLASTIC, bevel=0.01).turn(-52, "Y").move(0, -0.31, 0)
+    p.sheet([(-0.09, -0.12), (0.09, -0.12), (0.06, 0.52), (-0.06, 0.52)], INK, t=0.05, mat=PLASTIC, bevel=0.01).turn(28, "Y").move(0, -0.33, 0)
+    p.bolt(0, 0, 0.12, -0.34, BRASS)
+    return p
+
+
+def ft_tail():
+    """A cloud with full cheeks, as on old maps."""
+    p = Piece(107)
+    o = smooth([(-2.0, -0.55), (-1.75, -1.15), (-0.7, -1.35), (0.35, -1.20), (0.95, -0.75), (1.05, 0.0), (0.7, 0.75), (-0.1, 1.35), (-1.0, 1.25), (-1.6, 0.75), (-2.05, 0.3)], 2)
+    p.sheet(o, "#e8f7ff", t=0.45, mat=KNIT, bevel=0.14)
+    p.stitch(inset(o, 0.16), -0.02, "#69b9d8", 0.16, 0.12, 0.05)
+    p.eye(-0.62, 0.42, 0.30, -0.06, iris="#1f5fbf")
+    p.eye(0.16, 0.46, 0.30, -0.06, iris="#1f5fbf")
+    p.sheet(circle(0.36, 18, -0.55, -0.42), "#ff9d8f", t=0.10, mat=KNIT, bevel=0.03).move(0, -0.06, 0)
+    p.sheet(circle(0.27, 18, 0.78, -0.42, sq=1.1), "#ff7f86", t=0.20, mat=PLASTIC, bevel=0.08).move(0, -0.10, 0)
+    p.sheet(circle(0.13, 14, 0.86, -0.42), "#5a1422", t=0.03, mat=PLASTIC, bevel=0.0).move(0, -0.24, 0)
+    for z, l, r, s in ((0.02, 0.75, 0.30, 1), (-0.45, 1.05, 0.22, 1), (-0.88, 0.7, 0.26, -1)):
+        curl(p, 1.05, z, l, r, 1.05, s, "#3ed3b4", 0.12, 0.34, y=-0.2)
+    return p
+
+
+def ft_offer():
+    """A price tag, crossed out."""
+    p = Piece(108)
+    m = p.mark()
+    o = [(-1.35, -1.9), (1.35, -1.9), (1.35, 0.85), (0.72, 1.65), (-0.72, 1.65), (-1.35, 0.85)]
+    p.sheet(o, RED, t=0.18, mat=CARD, bevel=0.05, holes=[circle(0.22, 16, 0, 1.10)])
+    p.band(inset(o, 0.17), 0.06, "#ffd7cc", y=-0.02)
+    for x, z in ((-0.52, 0.18), (0.52, -1.10)):
+        p.sheet(circle(0.44, 24, x, z), WHITE, t=0.08, mat=PAPER, bevel=0.02, holes=[circle(0.21, 18, x, z)]).move(0, -0.08, 0)
+    p.sheet([(-0.80, -1.28), (-0.56, -1.44), (0.80, 0.36), (0.56, 0.52)], WHITE, t=0.08, mat=PAPER, bevel=0.02).move(0, -0.09, 0)
+    p.wire(circle(0.27, 18, 0, 1.10), 0.08, BRASS, TIN, closed=True).move(0, -0.03, 0)
+    p.wire([(0, -0.05, 1.10), (0.35, -0.2, 1.75), (0.15, -0.1, 2.35), (-0.45, 0, 2.6)], 0.07, "#fff0d2", KNIT)
+    return p.group(m).turn(16, "Y")
+
+
+def ft_secret():
+    """A keyhole with light behind it, and the bird that told."""
+    p = Piece(109)
+    p.sheet(circle(1.55, 36, 0, -0.35, sq=1.08), "#5a2fb0", t=0.30, mat=CARD, bevel=0.10)
+    p.wire(circle(1.45, 36, 0, -0.35, sq=1.08), 0.11, BRASS, TIN, closed=True).move(0, -0.05, 0)
+    p.sheet(circle(1.18, 30, 0, -0.35, sq=1.08), "#8b4fe0", t=0.06, mat=PAPER, bevel=0.02).move(0, -0.06, 0)
+    k = [(math.cos(math.radians(a)) * 0.42, 0.05 + math.sin(math.radians(a)) * 0.42) for a in range(-60, 241, 20)] + [(-0.44, -1.15), (0.44, -1.15)]
+    p.sheet(k, "#ffe9a8", t=0.05, mat=NEON, bevel=0.0).move(0, -0.11, 0)
+    p.halo(0, -0.25, 1.5, "#ffc94a", -0.2, 18, 0.7)
+    q = bird(Piece(110), "#efeaff", "#ffffff", "#9a5cf0")
+    q.warp(lambda x, y, z: (x, (0.12 + (abs(y) - 0.12) * 0.55) * (1 if y > 0 else -1), z + (abs(y) - 0.12) * 0.85) if abs(y) > 0.12 else (x, y, z))
+    p.add(q, 0.15, -0.35, 1.52, 0.66)
+    return p
+
+
 ITEMS = [(n, globals()[n]) for n in (
     "it_coin", "it_coin_foil", "it_coin_ink", "it_ring", "it_gust", "it_wave", "it_puff", "it_pinwheel", "it_pinstick", "it_cracker", "it_kite",
     "it_headline", "it_magnet", "it_crane", "it_crane_body", "it_crane_wing", "it_crane_gold", "it_lantern", "it_bolt", "it_gear", "it_comet",
-    "it_punch", "it_parcel", "it_letter", "it_star", "it_flag", "it_peg", "ch_compass",
+    "it_punch", "it_parcel", "it_letter", "it_star", "it_flag", "it_peg", "it_bird", "ch_compass",
     "pt_clip", "pt_eraser", "pt_band", "pt_nib", "pt_match", "pt_gyro", "pt_sail", "pt_crane")]
 POWER_ICONS = ["gust", "wave", "puff", "pinwheel", "cracker", "kite", "headline", "magnet", "crane", "lantern", "bolt", "gear", "comet", "punch", "parcel"]
-CHARM_ICONS = ["stamp", "clover", "feather", "compass", "ticket", "whisker", "matchbook", "shell", "spout", "eraser", "rose", "pebble"]
-UPGRADE_ICONS = ["arm", "crease", "steer", "foil", "wax", "band", "clip", "eraser", "press", "wings", "scoop", "crane", "ink", "rocket", "gyro", "sail", "comet"]
+CHARM_ICONS = ["stamp", "clover", "feather", "compass", "ticket", "whisker", "matchbook", "shell", "spout", "eraser", "rose", "pebble", "whistle", "wishbone", "tooth"]
+UPGRADE_ICONS = ["arm", "crease", "steer", "foil", "wax", "band", "clip", "eraser", "press", "wings", "scoop", "crane", "ink", "rocket", "gyro", "sail", "comet", "bone"]
+FORTUNE_ICONS = ["golden", "tail", "offer", "secret"]

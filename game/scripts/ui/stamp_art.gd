@@ -16,6 +16,7 @@ const ART := {
 	"whale": ["14586a", "pic", "ch_spout"], "torii": ["e8543f", "pic", "res_torii"], "clock": ["5c4324", "pic", "res_clock"], "edge": ["123c5c", "pic", "res_edge"],
 	"stars": ["1b1c4c", "dots", 0], "tune": ["eeb033", "pic", "g_music"], "code": ["2c7a5a", "txt", "B A"], "nap": ["2c2f63", "txt", "z z z"],
 	"cranes1": ["8b4fe0", "pic", "crane_gold"], "cranes18": ["5d2fa8", "pic", "plane_foil"], "letter": ["3f7fd8", "pic", "letter"],
+	"fortune": ["8b4fe0", "pic", "mad_shut"], "nine": ["3f7fd8", "vee", 9], "seven": ["d99a1c", "folds", 7], "house": ["c23a2a", "torn", 0], "snap3": ["c93a68", "pic", "snapper"],
 }
 
 
@@ -107,6 +108,35 @@ static func draw(ci: CanvasItem, r: Rect2, id: String, found := true, secret := 
 				ci.draw_line(c + pts[i] * u, c + pts[i + 1] * u, Color(1, 1, 1, 0.55), 4 * u, true)
 			for q: Vector2 in pts:
 				Ui.pic(ci, "star", c + q * u, 46 * u)
+		"vee":                                                   # home in formation
+			for i in int(a[2]):
+				var k := (i + 1) / 2
+				var at := c + Vector2(66 - k * 33, -8 + (k * 25 if i % 2 else -k * 25)) * u
+				Ui.pic(ci, "crane", at + Vector2(3, 5) * u, 58 * u, Color(0.05, 0.03, 0.14, 0.35))
+				Ui.pic(ci, "crane", at, 58 * u)
+		"folds":                                                 # half, and half again, and again
+			var q := Vector2(186, 132) * u
+			var col := [Color("fff6df"), Color("f3b73a")]
+			var at := c - q * 0.5
+			for i in int(a[2]) + 1:
+				var b := Rect2(at, q)
+				ci.draw_rect(Rect2(b.position + Vector2(3, 5) * u, b.size), Color(0.2, 0.1, 0, 0.22))
+				ci.draw_rect(b, col[i % 2])
+				if i % 2 == 0: q.x *= 0.5
+				else: q.y *= 0.5
+		"torn":
+			for s: float in [-1.0, 1.0]:
+				var e := PackedVector2Array([Vector2(78 * s, 52), Vector2(78 * s, -52)])
+				for i in 9:
+					e.append(Vector2((5 if i % 2 else -7) + 2 * s, -52 + 13 * i))
+				var tf := Transform2D(0.20 * s, c + Vector2(15 * s, 10 * s) * u)
+				var r2 := PackedVector2Array()
+				for p2 in e:
+					r2.append(tf * (p2 * u))
+				ci.draw_colored_polygon(Transform2D(0.0, Vector2(4, 7) * u) * r2, Color(0.1, 0, 0, 0.28))
+				ci.draw_colored_polygon(r2, Color("fff3dc"))
+				ci.draw_line(tf * (Vector2(64 * s, -14) * u), tf * (Vector2(24 * s, -14) * u), Color("c23a2a"), 6 * u, true)
+				ci.draw_line(tf * (Vector2(64 * s, 10) * u), tf * (Vector2(34 * s, 10) * u), Color(Pal.INK, 0.4), 5 * u, true)
 		"window":
 			ci.draw_rect(Rect2(c - Vector2(58, 78) * u, Vector2(116, 150) * u), Color("ffd76a"))
 			for s: float in [-1.0, 1.0]:

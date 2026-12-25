@@ -234,6 +234,8 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 	var y := l.y
 	var base: String = _pick(l.d.base, r)
 	var w: float = props[base].w * s
+	if x + w > end + float(l.d.gap[0]) * 0.5:        # it would stand in the first tower of the next block
+		return end
 	if l.z > -40.0:
 		for c in clear:
 			if x + w > c.x and x < c.y:

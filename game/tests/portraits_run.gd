@@ -1,0 +1,93 @@
+extends RefCounted
+## name -> [set, parts [[prop, x, y, z, scale, turn]], camera x, y, height of the picture in units, neon]
+
+const WHAT := {
+	"res_ufo": ["", [], 0, 0, 10, 1.0],
+}
+
+var vp: SubViewport
+var cam: Camera3D
+var tree: SceneTree
+
+
+func go(t: SceneTree, a: PackedStringArray) -> void:
+	tree = t
+	vp = SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_8X
+	vp.size = Vector2i(560, 560)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	t.root.add_child(vp)
+	cam = Camera3D.new()
+	cam.fov = 30.0
+	cam.far = 2000.0
+	vp.add_child(cam)
+	cam.current = true
+	for n in a.slice(1):
+		await _one(n, a[0])
+	print("PORTRAITS")
+	t.quit()
+
+
+func light(at: Vector3, k := 1.0, neon := 1.0) -> void:
+	var g := RenderingServer.global_shader_parameter_set
+	g.call("g_time", 20.0)
+	g.call("g_cam", Vector4(at.x, at.y, at.z * 0.268, at.z))
+	g.call("g_key", Vector4(1.55, 1.32, 1.02, 1.5) * k)
+	g.call("g_sky", Vector4(0.26, 0.31, 0.50, 0.55) * k)
+	g.call("g_street", Vector4(0.24, 0.10, 0.18, 0.35) * k)
+	g.call("g_fog", Vector4(0, 0, 0, 0))
+	g.call("g_fog2", Vector4(0, 0, 0, 10))
+	g.call("g_fog_k", Vector4(1e5, 0.001, neon, 1e6))
+
+
+func snap(path: String) -> void:
+	for i in 4:
+		await tree.process_frame
+	await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png(path)
+	print("shot ", path)
+
+
+func aim(x: float, y: float, high: float) -> void:
+	cam.position = Vector3(x, y, high / 0.536)
+
+
+func _one(n: String, dir: String) -> void:
+	var g := RenderingServer.global_shader_parameter_set
+	var path := "%s/%s.png" % [dir, n]
+	var root := Node3D.new()
+	vp.add_child(root)
+	if n.begins_with("mad_") or n == "snapper":
+		var m := Maw.new()
+		m.setup(SetKit.get_set("fortune"), n != "snapper")
+		root.add_child(m)
+		aim(0, 2.6 if n != "snapper" else 3.0, 34.0 if n != "snapper" else 34.0)
+		light(cam.position)
+		g.call("g_plane", Vector4(16.0, -9.0, 0.0, 0.45))
+		m.rotation = Vector3(0.0, 0.0, 0.05)
+		match n:
+			"mad_open": m.hold(0.62)
+			"mad_shut": m.hold(0.0)
+			"mad_doze":
+				m.hold(0.10)
+				m.doze = 0.86
+			"snapper":
+				m.hold(0.80)
+				m.rotation.y = -0.45
+		for i in 60:
+			m.tick(0.05)
+		await snap(path)
+	elif n.begins_with("plane_"):                              # the plane in one of its papers
+		var p := PlaneView.new()
+		root.add_child(p)
+		cam.position = Vector3(0, 0, 5.2)
+		light(cam.position)
+		p.set_paper(n.trim_prefix("plane_"))
+		p.set_levels({})
+		p.fold(1.0)
+		p.still(0.34)
+		await snap(path)
+	root.queue_free()
+	await tree.process_frame

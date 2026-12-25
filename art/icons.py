@@ -22,7 +22,8 @@ beauty.tiles()
 LIST = [("pw_" + n, getattr(items, "it_" + n)) for n in items.POWER_ICONS]
 LIST += [("ch_" + n, getattr(items, "ch_" + n)) for n in items.CHARM_ICONS]
 LIST += [("up_" + n, getattr(items, "ic_" + n)) for n in items.UPGRADE_ICONS]
-LIST += [("coin", items.it_coin), ("coin_foil", items.it_coin_foil), ("coin_ink", items.it_coin_ink), ("crane_gold", items.it_crane_gold), ("letter", items.it_letter), ("star", items.it_star)]
+LIST += [("coin", items.it_coin), ("coin_foil", items.it_coin_foil), ("coin_ink", items.it_coin_ink), ("crane_gold", items.it_crane_gold), ("letter", items.it_letter), ("star", items.it_star), ("crane", items.ic_bird)]
+LIST += [("ft_" + n, getattr(items, "ft_" + n)) for n in items.FORTUNE_ICONS]
 t0 = time.time()
 sc = reset()
 beauty.studio(4.6, 0.62, soft=9.0, rim=2.2)

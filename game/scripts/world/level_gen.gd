@@ -55,7 +55,8 @@ var _next_parcel: float
 var _side := 0
 
 
-func _init(world_index: int) -> void:
+## stars: attractions of the scenery, [{x}], that want room around them. Only the Snapper cares.
+func _init(world_index: int, stars: Array = []) -> void:
 	index = world_index
 	world = Worlds.get_def(world_index)
 	terrain = Terrain.new(world)
@@ -72,7 +73,7 @@ func _init(world_index: int) -> void:
 		_place_specials()
 	_birds.seed = int(world.seed) + 909
 	if not endless:
-		_place_snappers()
+		_place_snappers(stars)
 		_next_bird = length - 50.0
 		_flocks(40.0, _next_bird)
 
@@ -303,6 +304,9 @@ func _flocks(from: float, to: float) -> void:
 		x = 236.0
 	while true:
 		x += gap * _birds.randf_range(0.6, 1.4)
+		for s in specials:
+			if s.kind == &"snapper" and x > float(s.x) - 24.0 and x < float(s.x) + 16.0:
+				x = float(s.x) + 18.0
 		if x >= to:
 			break
 		var roll := _birds.randf()
@@ -313,22 +317,26 @@ func _flocks(from: float, to: float) -> void:
 
 
 ## The Snapper hangs beside the route now and then, well away from everything else that wants to be looked at.
-func _place_snappers() -> void:
+func _place_snappers(stars: Array) -> void:
 	if index == 0:
 		return
 	var x := 330.0 + 90.0 * index
 	while x < length - 200.0:
 		var at := x
-		for s in specials:
-			if absf(float(s.x) - at) < 95.0 or (s.has("run") and at > float(s.x) and at < float(s.x) + float(s.run) + 60.0):
-				at = float(s.x) + float(s.get("run", 0.0)) + 120.0
+		for turn in 3:
+			for s in specials:
+				if absf(float(s.x) - at) < 95.0 or (s.has("run") and at > float(s.x) and at < float(s.x) + float(s.run) + 60.0):
+					at = float(s.x) + float(s.get("run", 0.0)) + 120.0
+			for d: Dictionary in stars:
+				if absf(float(d.x) - at) < 46.0:
+					at = float(d.x) + 52.0
 		if at < length - 150.0:
 			_snapper(at)
 		x = maxf(x, at) + _birds.randf_range(720.0, 1080.0)
 
 
 func _snapper(x: float) -> void:
-	specials.append({"kind": &"snapper", "x": x, "y": ground(x) + _birds.randf_range(8.0, 13.5), "done": false, "phase": _birds.randf()})
+	specials.append({"kind": &"snapper", "x": x, "y": ground(x) + _birds.randf_range(10.5, 15.0), "done": false, "phase": _birds.randf()})
 
 
 # --- Secrets --------------------------------------------------------------------------------------------

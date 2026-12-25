@@ -19,6 +19,8 @@ var purse := 0.0                         ## coins of this flight, counting up
 var balance := 0.0
 var owed := 0                            ## earned, but still on its way to the purse
 var purse_at := Vector2.ZERO             ## where coins fly to
+var flock_at := Vector2.ZERO             ## and cranes
+var flock_owed := 0                      ## cranes still on their way to the counter
 
 var _coin_t := 0.0
 var _streak_t := 0.0
@@ -33,6 +35,8 @@ var _beaten := false
 var _floats: Array[Dictionary] = []
 var _t := 0.0
 var _timers: Array[Dictionary] = []      ## what is running: id, left, max
+var _bird_t := 0.0
+var _flock_in := 0.0
 
 
 func _init() -> void:
@@ -85,6 +89,15 @@ func on_event(e: Dictionary) -> void:
 		&"bounce": shout("Boing", here + Vector2(0, 4), Color("ffb0cc"), 54)
 		&"rescue": shout("Caught!", here + Vector2(0, 5), Color("7df0d8"), 60)
 		&"star": shout("%d / 5" % (int(e.n) + 1), Vector2(e.x, e.y + 2.5), Color("ffe79a"), 46)
+		&"bird":
+			_bird_t = 1.0
+			if int(e.n) == 1 or int(e.n) % 3 == 0:
+				shout("a crane!" if int(e.n) == 1 else "%d cranes" % int(e.n), here + Vector2(0, 5), Color("d9c2ff"), 52)
+		&"snap":
+			if e.ok:
+				shout("Doubled!" if int(e.value) <= 0 else "Doubled! +%s" % Ui.num(int(e.value)), Vector2(e.x + 9.0, e.y + 5.5), Color("ffd76a"), 80)
+			else:
+				shout("Chomp!" if int(e.value) <= 0 else "Chomp! -%s" % Ui.num(int(e.value)), Vector2(e.x + 7.0, e.y + 5.5), Color("ff8a78"), 76)
 		&"torii": shout("%d / 7" % int(e.n), here + Vector2(0, 5), Color("ff9c8a"), 54)
 
 
@@ -105,6 +118,8 @@ func _process(dt: float) -> void:
 	_coin_t = move_toward(_coin_t, 0.0, dt * 5.0)
 	_streak_t = move_toward(_streak_t, 0.0, dt * 2.0)
 	_best_t = move_toward(_best_t, 0.0, dt * 0.5)
+	_bird_t = move_toward(_bird_t, 0.0, dt * 3.5)
+	_flock_in = move_toward(_flock_in, 1.0 if Game.d.flock_total > 0 or s.flock > 0 else 0.0, dt * 4.0)
 	if s.m.is_stalled() and play.mode == Play.Mode.FLIGHT: _stall = 1.0
 	_stall = move_toward(_stall, 0.0, dt * 2.2)
 	if play.mode == Play.Mode.FLIGHT:
@@ -173,6 +188,7 @@ func _draw() -> void:
 	if _modest < 1.0:
 		_rail(w, back)
 		_left(back, s)
+		_slips(back)
 	_right(w, up, s)
 	_tools(h, s)
 	_near_plane(s)
@@ -216,6 +232,11 @@ func _rail(w: float, up: float) -> void:
 	Ui.shadow(self, r, Vector2(6, 12), 0.45, 0.45)
 	Ui.nine(self, "rail", r)
 	Ui.tube(self, Vector2(x0, y), Vector2(x0 + len_, y), 9.0, Color("36c6ff"), f, 0.8 + 0.2 * Audio.beat.x)
+	for b in Game.beacons(wi):                                     # where a little bird has been
+		var q := Vector2(x0 + len_ * clampf(float(b[1]) / L, 0.0, 1.0), y)
+		var done := 0.35 if float(b[1]) < x - 20.0 else 1.0
+		Ui.glow(self, q, 46.0 + 8.0 * sin(_t * 3.2), Color("a56bff"), 0.75 * done)
+		Ui.pic(self, "crane", q + Vector2(0, -3.0 + 2.0 * sin(_t * 3.2 + 1.0)), 36.0, Color(1, 1, 1, done))
 	var p := Vector2(x0 + len_ * f, y)
 	Ui.pic(self, "plane_" + String(Game.d.paper), p + Vector2(0, -4 + 2.5 * sin(_t * 3.0)), 74.0)
 	Ui.pic(self, "g_letter" if wi < 5 else "g_star", Vector2(x0 + len_ + 4, y), 34.0, Color("ffd76a"))
@@ -271,6 +292,7 @@ func _right(w: float, up: float, s: FlightSession) -> void:
 	Ui.nine(self, "plate", r, Color.WHITE, 0.9)
 	Ui.money(self, txt, Vector2(r.end.x - 20, y), 48, Color("ffd76a"), 1.0, Game.level("foil") > 0)
 	purse_at = Vector2(r.position.x + 44, y)
+	_cranes(r, w, s)
 	if _fly > 0.01 and purse >= 1.0 and _modest < 1.0:
 		var fade := _fly * (1.0 - _modest)
 		var k := 1.0 + 0.16 * _coin_t
@@ -292,6 +314,78 @@ func _right(w: float, up: float, s: FlightSession) -> void:
 		draw_arc(c, 37.0 * k, 0, TAU, 40, Color(1, 1, 1, 0.12), 6.0, true)
 		draw_arc(c, 37.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(q.left / q.max, 0.0, 1.0), 40, Color("7df0d8") if q.left > 1.2 or fmod(_t, 0.3) < 0.15 else Pal.RED, 6.0, true)
 		Ui.pic(self, q.id, c, 62.0 * k)
+
+
+## Cranes: in the pocket, and behind you. The ones that follow only count when they are home.
+func _cranes(purse_r: Rect2, w: float, s: FlightSession) -> void:
+	var a := Ui.pop(_flock_in)
+	if a <= 0.01:
+		return
+	var air := s.flock if play.mode == Play.Mode.FLIGHT else 0
+	var corner := Vector2(purse_r.position.x - 18.0, purse_r.position.y)
+	if w < 1150.0:                                         # no room beside the purse: under it
+		corner = Vector2(purse_r.end.x, purse_r.end.y + 16.0)
+	flock_at = crane_plate(self, corner, maxi(Game.d.flock - flock_owed, 0), air, _bird_t, a)
+
+
+## Cranes on a plate; corner is its upper right one. Returns where the crane on it sits.
+static func crane_plate(ci: CanvasItem, corner: Vector2, have_: int, air := 0, bump := 0.0, a := 1.0) -> Vector2:
+	var have := str(have_)
+	var plus := " +%d" % air if air > 0 else ""
+	var fw := Ui.width(Ui.BIG, have, 44)
+	var pw := Ui.width(Ui.BIG, plus, 38) if air > 0 else 0.0
+	var r := Rect2(0, 0, fw + pw + 104.0, 76)
+	r.position = corner - Vector2(r.size.x, 0)
+	var c := r.get_center()
+	ci.draw_set_transform(c, 0.0, Vector2.ONE * a * (1.0 + 0.10 * bump))
+	r.position -= c
+	Ui.shadow(ci, r, Vector2(6, 14), 0.45, 0.5)
+	Ui.nine(ci, "plate", r, Color.WHITE, 0.9)
+	var at := Vector2(r.position.x + 46, r.position.y + 37)
+	Ui.glow(ci, at, 46.0 + 30.0 * bump, Color("a06cff"), 0.35 + 0.5 * bump)
+	Ui.pic(ci, "crane", at, 62.0 + 10.0 * bump, Color.WHITE, -0.25 * sin(bump * 9.0) * bump)
+	Ui.say(ci, Ui.BIG, have, Vector2(r.position.x + 84, at.y + 1), 44, Color("e9dcff"), 0.0, 0, Color.BLACK, Vector2(0, 3), Color(0.05, 0.02, 0.1, 0.6))
+	if air > 0:
+		Ui.say(ci, Ui.BIG, plus, Vector2(r.position.x + 84 + fw, at.y + 1), 38, Color("b48cff"), 0.0, 0, Color.BLACK, Vector2(0, 3), Color(0.05, 0.02, 0.1, 0.6))
+	ci.draw_set_transform(Vector2.ZERO)
+	return at + c
+
+
+## One of them sat down in the counter.
+func bird_in(n: int) -> void:
+	flock_owed = maxi(flock_owed - n, 0)
+	_bird_t = 1.0
+	_chirps += 1
+	Audio.note("chirp", _chirps, 0.6, play.world)
+
+var _chirps := 0
+
+
+## Fortunes that are running: little paper slips under the bulbs, while the letter waits.
+func _slips(up: float) -> void:
+	var a := (1.0 - Ui.ease_io(_fly)) * (1.0 - _modest)
+	if a <= 0.01:
+		return
+	var y := EDGE + 104.0 + up
+	for id: String in Game.d.fortunes:
+		slip(self, id, "%d throw%s" % [int(Game.d.fortunes[id]), "" if int(Game.d.fortunes[id]) == 1 else "s"], Vector2(EDGE - 420.0 * (1.0 - a), y), 1.0)
+		y += 72.0
+
+
+## A slip of paper with what was foretold. at: its upper left corner. Returns its width.
+static func slip(ci: CanvasItem, id: String, text: String, at: Vector2, k := 1.0) -> float:
+	var f := Fortunes.get_def(id)
+	if f.is_empty():
+		return 0.0
+	var name_ := String(f.name)
+	var w := (maxf(Ui.width(Ui.BOLD, name_, int(27 * k)), Ui.width(Ui.TEXT, text, int(24 * k))) + 92.0 * k)
+	var r := Rect2(at, Vector2(w, 62.0 * k))
+	Ui.shadow(ci, r, Vector2(4, 9) * k, 0.4, 0.35)
+	Ui.nine(ci, "paper", r, Color.WHITE, 0.6 * k)
+	Ui.pic(ci, String(f.pic), Vector2(at.x + 38.0 * k, at.y + 31.0 * k), 56.0 * k)
+	Ui.say(ci, Ui.BOLD, name_, Vector2(at.x + 74.0 * k, at.y + 21.0 * k), int(27 * k), Pal.INK)
+	Ui.say(ci, Ui.TEXT, text, Vector2(at.x + 74.0 * k, at.y + 44.0 * k), int(24 * k), Pal.VIOLET_DARK)
+	return w
 
 
 # --- things you can use in the air ------------------------------------------------------------------------------------------------------------------

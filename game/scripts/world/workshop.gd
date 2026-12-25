@@ -6,12 +6,15 @@ extends Nook
 const HOME := Vector3(-5.0, 0.4, 0.6)
 const BIG := 5.0                            ## the plane, larger than life
 const TUBE := 0.86
+const GLIDE := 1.1                          ## seconds along the bench to Madame Crease
 
 var plane: PlaneView
 var fx: Fx
 var trail: Trail
 var demo := ""                              ## upgrade being shown
-var shift := 0.0                            ## where the middle of the view lies: -1 left .. 1 right of the bench
+var parlour: Parlour                         ## Madame Crease, at the dark end of the bench
+var visiting := false
+var visit := 0.0                            ## 0 at the wind tunnel, 1 in front of her booth
 var _blades: Node3D
 var _spin := 0.0
 var _wind := 1.0                            ## of the fan
@@ -35,8 +38,8 @@ func _init() -> void:
 	street_m = 0.30
 	paint_sky(Color("04050f"), Color("0a0e28"), Color("151033"), Color(0.05, 0.05, 0.14, 0.5), 0.0)
 	var dim := kit.own({"tint": Color(0.05, 0.06, 0.14, 0.30)})
-	for i in 3:
-		put("wk_wall", Vector3(-20.0 + 124.0 * (i - 1), 8.0, -26.0 - 0.1 * absf(i - 1)), 1.15, 0.0, null, dim)
+	for i in 4:
+		put("wk_wall", Vector3(-20.0 + 124.0 * (i - 2), 8.0, -26.0 - 0.1 * absf(i - 2)), 1.15, 0.0, null, dim)
 	put("wk_tools", Vector3(24.0, 13.0, -25.0), 1.0, 0.0, null, dim)
 	var tube := Node3D.new()
 	tube.position.x = -4.0
@@ -48,11 +51,11 @@ func _init() -> void:
 			c.visible = false
 	put("wk_stand", Vector3(-15.0, 0.0, -1.0), 1.0, 0.0, tube)
 	put("wk_stand", Vector3(15.0, 0.0, -1.0), 1.0, 0.0, tube)
-	for i in 2:
-		put("wk_bench", Vector3(-30.0 + 108.0 * i, -13.4, 8.0))
+	for i in 4:
+		put("wk_bench", Vector3(-30.0 + 108.0 * (i - 2), -13.4, 8.0))
 	put("wk_jar", Vector3(-31.5, -13.4, 3.0), 1.0)
 	put("wk_spool", Vector3(38.0, -13.4, 3.0), 1.0, -0.2)
-	var lamp := put("wk_lamp", Vector3(-17.0, 15.0, -5.0), 1.0)
+	var lamp := put("wk_lamp", Vector3(-1.0, 15.0, -5.0), 1.0)
 	lamp.set_meta("swing", 1.0)
 	_lamp = lamp
 	var fan := Node3D.new()
@@ -88,6 +91,23 @@ func _init() -> void:
 
 var _lamp: Node3D
 var _air: ShaderMaterial
+
+
+## Down to the end of the bench, where the light flickers. She is built the first time somebody goes there.
+func call_on(yes: bool) -> void:
+	visiting = yes
+	if yes and parlour == null:
+		parlour = Parlour.new()
+		add_child(parlour)
+
+
+func exit() -> void:
+	super()
+	visiting = false
+	visit = 0.0
+	if parlour:
+		parlour.cancel()
+		parlour.visible = false
 
 
 func refresh(levels: Dictionary) -> void:
@@ -130,6 +150,9 @@ func tick(dt: float) -> void:
 	if not active:
 		return
 	dt = minf(dt, 0.05)
+	visit = move_toward(visit, 1.0 if visiting else 0.0, dt / GLIDE)
+	if parlour and visit > 0.0:
+		parlour.tick(dt)
 	_t += dt
 	_flash = move_toward(_flash, 0.0, dt * 1.6)
 	_gust = move_toward(_gust, 0.0, dt * 1.2)
@@ -252,7 +275,31 @@ func tick(dt: float) -> void:
 	var half := d * Stage.HALF * aspect
 	_x = half * 0.50 if wide else 2.0
 	var y := 1.0 if wide else -d * Stage.HALF * 0.46
-	light(Vector3(_x - 1.0, y + d * sin(0.05), d * cos(0.05)), dt, 0.05)
+	var at := Vector3(_x - 1.0, y + d * sin(0.05), d * cos(0.05))
+	var tilt := 0.05
+	key_m = 1.45
+	sky_m = 0.42
+	street_m = 0.30
+	neon = 1.05
+	awe = 0.25
+	if parlour and visit > 0.0:
+		var u := Ui.ease_io(visit)
+		var eye := parlour.camera(aspect)
+		at = at.lerp(Parlour.AT + (eye[0] as Vector3), u) + Vector3(0, 0, 16.0 * sin(PI * u))
+		tilt = lerpf(tilt, eye[1], u)
+		var m := parlour.mood()
+		key_m = lerpf(key_m, m.x, u)
+		sky_m = lerpf(sky_m, m.y, u)
+		street_m = lerpf(street_m, m.z, u)
+		neon = lerpf(neon, m.w, u)
+		if visit > 0.5:
+			look_at_ = parlour.eyes()
+			awe = parlour.awe
+	light(at, dt, tilt)
+	if parlour and visit > 0.5:
+		parlour.shine()
+	elif parlour and visit <= 0.0 and not visiting and parlour.visible:
+		parlour.visible = false
 
 
 func _wools(dt: float) -> void:

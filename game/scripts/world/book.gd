@@ -228,8 +228,34 @@ func _put_pins(world: int) -> void:
 	if world < PAGES:
 		for x: float in Game.d.pins[world]:
 			put("mp_pin", Vector3(book_x(world, x), 0.0, 6.2), 0.72, 0.0, _pins)
+	for w in mini(Game.d.unlocked, PAGES - 1) + 1:                 # a little bird told us
+		for b in Game.beacons(w):
+			_beacon(Vector3(book_x(w, float(b[1])), 0.0, 6.6))
 	_flag.visible = world < PAGES
 	_flag.position = Vector3(world * PAGE + PAGE - 1.3, 0.0, 5.8)
+
+
+## A paper crane over the page, in a shaft of its own light.
+func _beacon(at: Vector3) -> void:
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.3, 11.0)
+	q.center_offset = Vector3(0, 5.5, 0)
+	n.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/beacon.gdshader")
+	m.render_priority = 22
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = at
+	_pins.add_child(n)
+	var s := Sprite3D.new()
+	s.texture = Ui.tex("crane")
+	s.pixel_size = 0.0098
+	s.position = at + Vector3(0, 2.3, 0.05)
+	s.shaded = false
+	s.render_priority = 23
+	_pins.add_child(s)
 
 
 func _fill_to(x: float) -> void:

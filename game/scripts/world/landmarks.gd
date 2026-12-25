@@ -43,6 +43,8 @@ func setup(s: Stage, g: LevelGen, f: Fx) -> void:
 		_add("air", z.x, z.w * 2.0 + 60.0, {"zone": z})
 	var room := cast.clear()
 	for a in actors:
+		if a.kind == "snapper":                               # its paper is fetched while the curtain is still down
+			SetKit.get_set("fortune")
 		if room.has(a.kind):
 			var c: Array = room[a.kind]
 			stage.city.keep_clear(a.x + float(c[0]), a.x + float(c[1]))
@@ -164,6 +166,21 @@ func react(e: Dictionary) -> void:
 	for a in actors:
 		if a.node and a.node.has_meta("react"):
 			(a.node.get_meta("react") as Callable).call(e, a)
+
+
+# --- the Snapper --------------------------------------------------------------------------------------------------------------------
+
+func make_snapper(a: Actor) -> Node3D:
+	var kit := SetKit.get_set("fortune")
+	if not kit.has("fo_red"):
+		return null
+	var n := Snapper.new()
+	n.setup(kit, Vector3(a.x, float(a.data.y), -2.5))
+	return n
+
+
+func play_snapper(a: Actor, dt: float) -> void:
+	(a.node as Snapper).play(now(a), session, session.stats.mouth if session else 0.55, dt)
 
 
 # --- wind that belongs to a place ------------------------------------------------------------------------------------------------

@@ -319,9 +319,64 @@ def reply():
     return f, b
 
 
+def madame():
+    """Her own paper: diamonds in the four colours of her face, each with the print of its corner, gold thread between them."""
+    f = new("#4a2a92")
+    d = ImageDraw.Draw(f, "RGBA")
+    dw, dh = 256, 362
+    cols = ("#e8443a", "#2f7fd6", "#eeb033", "#2bb79a")
+    dark = ("#ff8a63", "#9cc9ff", "#d9772a", "#c9f5e2")
+    def inside(x, y, cx, cy, k=0.86):
+        return abs(x - cx) / (dw / 2) + abs(y - cy) / (dh / 2) < k
+    for j in range(-1, H // (dh // 2) + 2):
+        for i in range(-1, W // dw + 2):
+            cx, cy = i * dw + (dw // 2 if j % 2 else 0), j * dh // 2
+            q = (i * 2 + (j % 2) + (j // 2) * 2) % 4 if j % 2 == 0 else (i * 2 + 1 + (j // 2) * 2) % 4
+            d.polygon([(cx, cy - dh / 2), (cx + dw / 2, cy), (cx, cy + dh / 2), (cx - dw / 2, cy)], fill=cols[q])
+            for a in range(-5, 6):
+                for b in range(-7, 8):
+                    x, y = cx + a * 27 + (13 if b % 2 else 0), cy + b * 25
+                    if not inside(x, y, cx, cy, 0.80):
+                        continue
+                    if q == 0:
+                        d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=dark[0])
+                    elif q == 1 and (a + b) % 2 == 0:
+                        d.polygon([(x + math.cos(math.pi * k / 5 - math.pi / 2) * (12 if k % 2 == 0 else 5), y + math.sin(math.pi * k / 5 - math.pi / 2) * (12 if k % 2 == 0 else 5)) for k in range(10)], fill=dark[1])
+                    elif q == 3 and (a + b) % 2 == 0:
+                        d.polygon([(x - 9, y + 8), (x + 9, y + 8), (x, y - 9)], fill=dark[3])
+            if q == 2:
+                for k in range(-9, 10):
+                    pts = [(cx + k * 26 + t * 0.55, cy + t) for t in range(-190, 191, 4)]
+                    run = [p for p in pts if inside(p[0], p[1], cx, cy, 0.86)]
+                    if len(run) > 2:
+                        d.line(run, fill=dark[2], width=9)
+    for j in range(-1, H // (dh // 2) + 2):                      # gold thread, and a button where it crosses
+        for i in range(-1, W // dw + 2):
+            cx, cy = i * dw + (dw // 2 if j % 2 else 0), j * dh // 2
+            for sx in (-1, 1):
+                d.line([(cx, cy - dh / 2), (cx + sx * dw / 2, cy)], fill="#3a1f74", width=13)
+                n = 12
+                for k in range(n):
+                    a, b = k / n + 0.015, k / n + 0.06
+                    d.line([(cx + sx * dw / 2 * a, cy - dh / 2 + dh / 2 * a), (cx + sx * dw / 2 * b, cy - dh / 2 + dh / 2 * b)], fill="#ffd873", width=6)
+    for j in range(-1, H // (dh // 2) + 2):
+        for i in range(-1, W // dw + 2):
+            cx, cy = i * dw + (dw // 2 if j % 2 else 0), j * dh // 2 - dh // 2
+            d.ellipse([cx - 17, cy - 17, cx + 17, cy + 17], fill="#ffd873", outline="#8a5a12", width=4)
+    b = new("#3d2282")
+    d = ImageDraw.Draw(b)
+    r = 74
+    for j in range(H * 4 // (r * 2) + 6):                        # waves on waves
+        for i in range(W // (r * 2) + 2):
+            cx, cy = i * r * 2 + (r if j % 2 else 0), j * r // 2
+            for k, c in ((1.0, "#ffd873"), (0.88, "#4b2c9a"), (0.68, "#ffd873"), (0.58, "#4b2c9a"), (0.38, "#ffd873"), (0.28, "#4b2c9a")):
+                d.ellipse([cx - r * k, cy - r * k, cx + r * k, cy + r * k], fill=c)
+    return f, b
+
+
 made = []
 for name, fn in (("letter", letter), ("homework", homework), ("kraft", kraft), ("news", news), ("washi", washi), ("blueprint", blueprint), ("stars", starmap),
-                 ("sheet", sheet), ("pixel", pixel), ("treasure", treasure), ("banknote", banknote), ("gift", gift), ("foil", foil), ("reply", reply)):
+                 ("sheet", sheet), ("pixel", pixel), ("treasure", treasure), ("banknote", banknote), ("gift", gift), ("foil", foil), ("reply", reply), ("madame", madame)):
     f, b = fn()
     # the back is stored as you see it from behind
     for side, im in (("front", f), ("back", b)):
@@ -330,7 +385,7 @@ for name, fn in (("letter", letter), ("homework", homework), ("kraft", kraft), (
 blank().convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "letter_blank.webp"), quality=88, method=6)
 print("papers", len(made), sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT) if x.endswith(".webp")) // 1024, "KB")
 if len(sys.argv) > 1:
-    pv = Image.new("RGB", (14 * 130, 2 * 184))
+    pv = Image.new("RGB", (len(made) * 130, 2 * 184))
     for i, (f, b) in enumerate(made):
         pv.paste(f.resize((128, 181), Image.LANCZOS), (i * 130, 0))
         pv.paste(b.resize((128, 181), Image.LANCZOS), (i * 130, 184))

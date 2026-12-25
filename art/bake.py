@@ -77,6 +77,7 @@ for pname, fn, weight in mod.PROPS:
         pr.location = ob.location
         objs.append(pr)
     if gl:
+        gl.hide_render = True                            # all the light cards still lie at the origin: they must not shade the first prop
         glows.append(gl)
 
 

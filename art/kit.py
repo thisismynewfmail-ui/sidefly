@@ -173,8 +173,11 @@ class Piece:
         front = []
         edges = []
         loops = [outline] + list(holes)
+        guard = offset(outline, -bevel - 0.04) if holes else None
         for k, pts in enumerate(loops):
             q = offset(pts, -bevel if k == 0 else bevel) if bevel > 0 else pts
+            if k:                                                # a door may stand on the edge of its wall: keep a thin threshold
+                q = [p_ if _within(p_, guard) else _nearest(p_, guard) for p_ in q]
             vs = [self.bm.verts.new((p[0], 0, p[1])) for p in q]
             front.append(vs)
             edges += [self.bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
@@ -583,6 +586,8 @@ class Piece:
         ob = _text_object(body, size, font, res, t / 2)
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         bpy.data.objects.remove(ob)
+        while me.uv_layers:                                      # letters bring a UV map of their own, which would push the light map aside
+            me.uv_layers.remove(me.uv_layers[0])
         before = self._begin()
         fb = set(self.bm.faces)
         self.bm.from_mesh(me)
@@ -874,6 +879,30 @@ class Piece:
             me.color_attributes.render_color_index = me.color_attributes.find("Color")
             out.append(ob)
         return out[0], out[1]
+
+
+def _within(pt, poly):
+    x, z = pt
+    hit = False
+    for i in range(len(poly)):
+        (x1, z1), (x2, z2) = poly[i], poly[(i + 1) % len(poly)]
+        if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1:
+            hit = not hit
+    return hit
+
+
+def _nearest(pt, poly):
+    """The point of a closed line that lies nearest to pt."""
+    best, at = 1e18, pt
+    for i in range(len(poly)):
+        (x1, z1), (x2, z2) = poly[i], poly[(i + 1) % len(poly)]
+        dx, dz = x2 - x1, z2 - z1
+        t = max(0.0, min(1.0, ((pt[0] - x1) * dx + (pt[1] - z1) * dz) / max(dx * dx + dz * dz, 1e-12)))
+        q = (x1 + dx * t, z1 + dz * t)
+        d = (q[0] - pt[0]) ** 2 + (q[1] - pt[1]) ** 2
+        if d < best:
+            best, at = d, q
+    return at
 
 
 def _text_object(body, size, font, res, extrude, fill="BOTH"):

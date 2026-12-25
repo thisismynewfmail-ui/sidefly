@@ -2,6 +2,8 @@ extends RefCounted
 ## Steps: [wait, s]  [until, STATE, most seconds]  [mode, MODE, most seconds]  [shot]  [say]
 ##        [btn, "words on it"]  [click, x, y]  [press, x, y]  [move, x, y, s]  [let]      (positions in shares of the window)
 ##        [tap, key]  [down, key]  [up, key]     [finger, i, x, y]  [slide, i, x, y, s]  [lift, i]
+##        [phase, NAME, most seconds]  [seed, n]  [four, id, id, id, id]  [corner, 0-3]  [flap, 0-3]  [over_flap, 0-3]  [fold_by_hand, how far]      (Madame Crease)
+##        [snapper, metres before it, open or shut (1, 0), coins at stake]      puts the flying letter in front of the next one
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -13,6 +15,7 @@ var held := 0
 var t := 0.0
 var shots := 0
 var fingers := {}
+var return_to := 0.0
 
 
 func send(e: InputEvent) -> void:
@@ -68,6 +71,12 @@ func click(p: Vector2) -> void:
 	await frame()
 	button(p, false)
 	await frame()
+
+
+## A point of Madame's booth, as a share of the window.
+func spot(at: Vector3) -> Vector2:
+	var px: Vector2 = main.fortune.bench.cam.unproject_position(Parlour.AT + at)
+	return tree.root.get_final_transform() * px / Vector2(DisplayServer.window_get_size())
 
 
 func middle(c: Control) -> Vector2:
@@ -176,6 +185,57 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 				var c: Control = main.shop._find(q[1])
 				await click(middle(c))
 				if main.shop.chosen != q[1]: print("the mouse is over ", main.shop.chosen, " instead of ", q[1])
+			"phase":
+				var end := t + (float(q[2]) if q.size() > 2 else 20.0)
+				while FortuneScreen.Phase.keys()[main.fortune.phase] != q[1] and t < end: await frame()
+				if FortuneScreen.Phase.keys()[main.fortune.phase] != q[1]: print("NOT REACHED ", q[1], " but ", FortuneScreen.Phase.keys()[main.fortune.phase])
+			"seed":
+				main.get_node("/root/Game").dice.seed = int(q[1])
+			"four":                                              # what lies under the flaps, instead of what was drawn
+				var l: Array[String] = []
+				l.assign(q.slice(1))
+				main.fortune.four = l
+			"corner":
+				await click(spot(main.fortune.p._head + Vector3(Maw.SIDE[int(q[1])].x, Maw.SIDE[int(q[1])].y, 1.0) * 5.0))
+			"flap":
+				await click(spot(main.fortune.p._square.transform * (main.fortune.p._pics[int(q[1])] as Node3D).position))
+			"over_flap":
+				mouse_to(spot(main.fortune.p._square.transform * (main.fortune.p._pics[int(q[1])] as Node3D).position))
+				await frame()
+			"fold_by_hand":
+				var pl: Parlour = main.fortune.p
+				var x := FoldSheet.width(pl.sheet.n) * 0.5
+				mouse_to(spot(pl._on_page(Vector3(x - 0.5, 0, 0.1))))
+				await frame()
+				button(mouse, true)
+				await frame()
+				var f := 0.0
+				while f < float(q[1]) and pl.held:
+					f += DT / 0.7
+					mouse_to(spot(pl._on_page(Vector3(lerpf(x - 0.5, -x, f), 0.5, 0.1))))
+					await frame()
+				if q.size() > 2:                                     # hold it there
+					return_to = f
+				else:
+					button(mouse, false)
+				await frame()
+			"snapper":
+				var se: FlightSession = main.play.session
+				for sp in se.gen.specials:
+					if sp.kind == &"snapper" and float(sp.x) > se.world_x() - 200.0:
+						var v := 21.0
+						se.m.x = float(sp.x) - float(q[1])
+						se.m.y = float(sp.y) - 0.6
+						se.px = se.m.x
+						se.py = se.m.y
+						se.m.vx = v
+						se.m.vy = -0.5
+						sp.done = false
+						sp["was"] = se.world_x()
+						se.coins += int(q[3])
+						sp.phase = (0.34 if int(q[2]) else 0.80) - (se.clock + (float(q[1]) - 2.0) / v) / FlightSession.BITE
+						break
+				await frame()
 			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
 			"put": main.play.place(q[1])
 			"call":

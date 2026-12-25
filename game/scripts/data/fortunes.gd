@@ -115,3 +115,72 @@ const TALK := {
 static func talk(what: String, rng: RandomNumberGenerator = null) -> String:
 	var l: Array = TALK.get(what, [""])
 	return l[(rng.randi() if rng else randi()) % l.size()]
+
+
+# --- The slip that comes with the winnings ---------------------------------------------------------------------------------
+
+## [what it is about, what it says]. Quite a few of them are true: they stop turning up once the thing has been found.
+const SLIPS: Array[Array] = [
+	["left", "The wind on your left has been waiting for years."],
+	["home", "A window is still open where you began. Look over your shoulder."],
+	["m42", "Your lucky number is 42. It has always been 42."],
+	["m404", "404 will bring you luck, if you can find it."],
+	["round", "You will make an accountant very happy: one hundred, and not a metre more."],
+	["sun", "Somebody big is up late, without a hat. The hat hangs high over Boxtown."],
+	["ufo", "Strangers with very clean plates will pick you up."],
+	["train", "A train of tape leaves at 4:15. It takes letters."],
+	["window", "The cook keeps two windows open. In at one, out at the other."],
+	["ape", "Eight arms would love to hug you. Fly close. Not that close."],
+	["whale", "Where the harbour breathes out, breathe in."],
+	["torii", "Seven gates. One breath."],
+	["clock", "You will be on time. Just this once."],
+	["edge", "The sky is paper, too. Go and see what it hangs from."],
+	["stars", "Join them in order, and the stars will spell your name."],
+	["tune", "Twinkle, twinkle: the letters of the title know the tune."],
+	["code", "Up, up, down, down. The rest will come back to you."],
+	["nap", "You will be rewarded for doing nothing at all."],
+	["snap3", "My cousin in the street bites. It respects persistence."],
+	["nine", "Nine birds make a V. Bring all of them home."],
+	["loop", "What goes around comes around. Dive first. Then pull, and keep pulling."],
+	["surf2", "After the first wave comes a second. Stay up for it."],
+	["dart", "Pride goes before a fall. Go nose first and enjoy it."],
+	["house", "Losing three times in a row is a talent. I collect talents."],
+	["letter", "A letter has two pages. You are only the first."],
+	["cranes1", "Not every crane is white. Look where nobody lands."],
+]
+const WISDOM: Array[String] = [
+	"You will land softly. Once.",
+	"The way up begins with a short way down.",
+	"Someone far away can already see you coming.",
+	"A fold is forever.",
+	"Beware of scissors.",
+	"You will meet a tall, dark cardboard box.",
+	"Coins love those who fly low and fast.",
+	"The Moon reads slowly, but it reads everything.",
+	"Help! I am being held in a fortune folding booth.",
+	"You will go far. Then a little further.",
+	"Trust the wind. Do not lend it money.",
+	"Good news is on its way. It is made of paper.",
+	"What you lose in height you gain in speed. What you lose in speed, you lose.",
+	"Tomorrow you will be thinner. That is how folding works. No, wait.",
+	"Somebody is keeping a light on for you.",
+]
+
+
+## found: everything that has turned up already. Two slips in three are about something real.
+static func slip(found: Dictionary, rng: RandomNumberGenerator) -> String:
+	var l := SLIPS.filter(func(s: Array) -> bool: return not found.has(s[0]))
+	if not l.is_empty() and rng.randf() < 0.66:
+		return l[rng.randi() % l.size()][1]
+	return WISDOM[rng.randi() % WISDOM.size()]
+
+
+## Lucky numbers, printed small. One of them really is.
+static func numbers(rng: RandomNumberGenerator) -> String:
+	var l: Array[int] = [[42, 404, 100, 200, 300, 500, 7][rng.randi() % 7]]
+	while l.size() < 4:
+		var k := rng.randi_range(2, 99)
+		if not l.has(k):
+			l.append(k)
+	l.sort()
+	return "lucky numbers  " + "  ".join(l.map(func(k: int) -> String: return str(k)))

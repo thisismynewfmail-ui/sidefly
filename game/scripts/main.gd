@@ -25,6 +25,7 @@ var curtain: Curtain
 var rules: Rules
 var book: Book
 var bench: Workshop
+var fortune: FortuneScreen
 
 var started := false                     ## the first street is built
 var _info := {}                          ## the last finished throw
@@ -74,6 +75,10 @@ func _ready() -> void:
 	scene.add_child(map)
 	shop = Shop.new()
 	scene.add_child(shop)
+	fortune = FortuneScreen.new()
+	fortune.shop = shop
+	scene.add_child(fortune)
+	scene.move_child(fortune, shop.get_index())            # under the purse: coins fly on top
 	var over := _layer(60)
 	logbook = Logbook.new()
 	over.add_child(logbook)
@@ -128,6 +133,9 @@ func _wire() -> void:
 		_to_street())
 	shop.finished.connect(_after_shop)
 	shop.bought.connect(_on_bought)
+	shop.called.connect(_on_called)
+	fortune.finished.connect(func() -> void: shop.step_aside(false))
+	fortune.greeted.connect(_on_greeted)
 	ending.finished.connect(_after_ending)
 	hud.pause_pressed.connect(_pause)
 	menus.closed.connect(_resume)
@@ -204,7 +212,11 @@ func _process(dt: float) -> void:
 			_coach()
 		Now.LANDED: Audio.mix(1.0, 0.35, 0.0)
 		Now.MAP, Now.BROWSE: Audio.mix(0.85, 0.0, 0.5)
-		Now.SHOP: Audio.mix(0.9, 0.4, 0.0)
+		Now.SHOP:
+			if fortune.phase == FortuneScreen.Phase.OFF:
+				Audio.mix(0.9, 0.4, 0.0)
+			else:
+				Audio.mix(1.0, 0.25 + 0.75 * fortune.heat, clampf(fortune.heat * 3.0 - 1.8, 0.0, 1.0))
 	if bench and bench.active:
 		bench.tick(dt)
 
@@ -302,6 +314,7 @@ func _leave_rooms() -> void:
 	if bench: bench.exit()
 	map.shut()
 	shop.shut()
+	fortune.shut()
 
 
 func _to_street() -> void:
@@ -349,6 +362,10 @@ func _on_happened(e: Dictionary) -> void:
 			postmark.come(String(Worlds.get_def(play.world).name), "%s m in %d %s" % [Ui.num(int(play.gen.length)), n, "throw" if n == 1 else "throws"])
 		&"power":
 			_explain("pw_" + String(e.what), func() -> Dictionary: return Help.for_power(String(e.what)))
+		&"bird":
+			_explain("bird", func() -> Dictionary: return Help.BIRD)
+		&"place" when e.what == &"snapper":
+			_explain("snapper", func() -> Dictionary: return Help.SNAPPER)
 		&"place":
 			_explain("pl_" + String(e.what), func() -> Dictionary: return Help.for_power(String(e.what)))
 		&"stall":
@@ -377,10 +394,16 @@ func _on_rested(gate: bool, info: Dictionary) -> void:
 		Game.find_paper("gift")
 	hud.owed = _info.total
 	hud.want = true
+	hud.flock_owed = _info.flock
+	hud._chirps = 0
+	play.items.deliver(_info.flock, func() -> Vector3:
+		var q := play.at(hud.flock_at)
+		return Vector3(q.x, q.y, 0.0), hud.bird_in)
 	if first_moon:
 		now = Now.ENDING
 		hud.want = false
 		hud.owed = 0
+		play.items.rush()
 		ending.open(_info)
 		return
 	landing.open(_info, _info.best)
@@ -389,6 +412,8 @@ func _on_rested(gate: bool, info: Dictionary) -> void:
 func _after_landing() -> void:
 	if now != Now.LANDED:
 		return
+	play.items.rush()
+	hud.flock_owed = 0
 	_to_map()
 
 
@@ -413,6 +438,7 @@ func _room_book() -> void:
 	_leave_street()
 	if bench: bench.exit()
 	shop.shut()
+	fortune.shut()
 	if book == null:
 		book = Book.new()
 		add_child(book)
@@ -459,6 +485,7 @@ func _to_shop() -> void:
 			bench = Workshop.new()
 			add_child(bench)
 			shop.bench = bench
+			fortune.bench = bench
 		bench.enter()
 		shop.open())
 	if shop.first_visit:
@@ -472,6 +499,19 @@ func _on_bought(id: String) -> void:
 		if now == Now.SHOP and shop.on:
 			help.touch = play.touch
 			help.open(Help.for_upgrade(id))
+
+
+func _on_called() -> void:
+	if now != Now.SHOP or help.on or curtain.busy:
+		return
+	shop.step_aside(true)
+	fortune.open(Audio.song)
+
+
+func _on_greeted() -> void:
+	if now == Now.SHOP and Game.first_time("madame"):
+		help.touch = play.touch
+		help.open(Help.MADAME)
 
 
 func _after_shop() -> void:

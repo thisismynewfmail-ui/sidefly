@@ -8,7 +8,7 @@ const LAYERS := ["base", "drive", "sky"]          ## always there, throwing and 
 const POOL := 18
 
 var beat := Vector4.ZERO                          ## kick, snare, hats, place in the bar: for everything that dances
-var tempo := {}                                   ## song -> [bpm, bars], written by audio/compose.py
+var tempo := {}                                   ## song -> [bpm, bars, beats in a bar], written by audio/compose.py
 var song := ""
 var _cache := {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -28,6 +28,10 @@ var _sfx_vol := 0.9
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var lid := AudioEffectHardLimiter.new()          # a landing, a stamp and the full band at once may be too much
+	lid.ceiling_db = -0.6
+	lid.release = 0.12
+	AudioServer.add_bus_effect(0, lid)
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -76,16 +80,16 @@ func sfx(id: String, vol := 1.0, pitch := 1.0, gap := 0.03) -> void:
 		_next = (_next + 1) % POOL
 	p.stream = s
 	p.volume_db = linear_to_db(maxf(vol * _sfx_vol, 0.0001))
-	p.pitch_scale = clampf(pitch, 0.2, 4.0)
+	p.pitch_scale = clampf(pitch, 0.2, 6.0)
 	p.play()
 
 
-## A note of the world's scale: coins climb it as the streak grows.
+## A note of the world's scale: coins climb it as the streak grows. Two octaves up it goes round and round at the top.
 const PENTA := [0, 2, 4, 7, 9]
 const KEYS := [0, -2, 3, 5, -4, 2, 0]
 
 func note(id: String, step: int, vol := 1.0, world := 0) -> void:
-	var s := mini(step, 17)
+	var s := step if step <= 10 else 6 + (step - 6) % 5
 	var semi: int = KEYS[world % KEYS.size()] + PENTA[s % 5] + 12 * (s / 5)
 	sfx(id, vol, pow(2.0, semi / 12.0), 0.02)
 
@@ -172,8 +176,10 @@ func _process(dt: float) -> void:
 			_old[i].queue_free()
 			_old.remove_at(i)
 	# the beat, for tubes, speakers and pistons
-	var bpm := float((tempo.get(song, [100.0]) as Array)[0])
-	var b := song_time() * bpm / 60.0
+	var t: Array = tempo.get(song, [100.0])
+	var b := song_time() * float(t[0]) / 60.0
 	var k := fmod(b, 1.0)
-	var bar := fmod(b, 4.0)
-	beat = Vector4(exp(-k * 5.0), exp(-fmod(bar - 1.0 + 4.0, 2.0) * 4.5), exp(-fmod(b * 2.0, 1.0) * 4.0), bar / 4.0)
+	var beats := float(t[2]) if t.size() > 2 else 4.0
+	var bar := fmod(b, beats)
+	var snare := fmod(bar - 1.0 + 4.0, 2.0) if beats != 3.0 else (bar - 1.0 if bar >= 1.0 else 9.0)     # a waltz: one, two, three
+	beat = Vector4(exp(-k * 5.0), exp(-snare * 4.5), exp(-fmod(b * 2.0, 1.0) * 4.0), bar / beats)

@@ -812,6 +812,8 @@ func _watch(x: float, y: float, dt: float) -> void:
 						if _torii == 7:
 							emit(&"special", {"what": &"torii", "x": x, "y": y})
 			&"snapper":
+				if not s.done and dx > -46.0 and dx < -20.0:
+					_place(&"snapper")
 				_snap(s, x, dy)
 			&"clock":
 				if near < 110.0 and not s.done:
@@ -829,6 +831,11 @@ static func mouth(at: float, phase: float, share: float) -> float:
 	return smoothstep(0.0, 0.13, u) * (1.0 - smoothstep(share, share + 0.06, u))
 
 
+## What the next one would double: everything since the last, and never nothing.
+func stake() -> int:
+	return maxi(coins - _staked, stats.coin_value * 5)
+
+
 ## Straight through while it is open: what was collected since the last one counts twice. Shut: it keeps half of that.
 func _snap(s: Dictionary, x: float, dy: float) -> void:
 	var was: float = s.get("was", x)
@@ -837,14 +844,17 @@ func _snap(s: Dictionary, x: float, dy: float) -> void:
 		return
 	s.done = true
 	s["bit"] = clock
-	var stake := maxi(coins - _staked, 0)
+	var lot := maxi(coins - _staked, 0)
 	if mouth(clock, s.phase, stats.mouth) > 0.4:
 		snaps += 1
-		var gain := maxi(stake, stats.coin_value * 5)
+		var gain := stake()
+		s["ok"] = true
+		s["value"] = gain
 		coins += gain
 		emit(&"snap", {"x": s.x, "y": s.y, "ok": true, "value": gain, "n": snaps})
 	else:
-		var loss := stake / 2
+		var loss := lot / 2
+		s["ok"] = false
 		coins -= loss
 		m.vx = maxf(m.vx * 0.6, 8.0)
 		m.vy *= 0.5

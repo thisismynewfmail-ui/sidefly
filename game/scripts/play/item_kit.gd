@@ -29,6 +29,15 @@ static func material(mode := "still", printed := false) -> ShaderMaterial:
 	return _mats[k]
 
 
+## Paper cranes by the dozen: the shader beats their wings.
+static func flock() -> ShaderMaterial:
+	if not _mats.has("flock"):
+		var m: ShaderMaterial = material().duplicate()
+		m.set_shader_parameter("flap", 1.0)
+		_mats["flock"] = m
+	return _mats["flock"]
+
+
 static func glow(mode := "still") -> ShaderMaterial:
 	var k := mode + "g"
 	if not _mats.has(k):

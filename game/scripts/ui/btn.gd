@@ -184,7 +184,7 @@ func _draw() -> void:
 		var ty := y - (font_size * 0.28 if sub != "" else 0.0)
 		Ui.say(self, font, text, Vector2(x + iw, ty), font_size, ink if enabled else Color(ink, 0.75), 0.0, 0, Color.BLACK, Vector2(0, maxf(2.0, font_size * 0.07)), dark)
 		if sub != "":
-			Ui.say(self, Ui.TEXT, sub, Vector2(0, y + font_size * 0.52), int(font_size * 0.56), Color(ink, 0.85), 0.5)
+			Ui.say(self, Ui.TEXT, sub, Vector2(0, y + font_size * 0.56), int(maxf(font_size * 0.62, 24.0)), Color(ink, 0.88), 0.5)
 	draw_set_transform(Vector2.ZERO)
 	if tip != "" and _hover > 0.02:
 		var tw := Ui.width(Ui.BOLD, tip, 32) + 44.0

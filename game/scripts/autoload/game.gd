@@ -31,6 +31,7 @@ const DEFAULTS := {
 	"offer": 0, "gratis": 0,                                # per cent off the next stamp; stamps for nothing
 	"beacons": [],                                          # hidden things a little bird has told us about
 	"table": {},                                            # a game that is not over yet
+	"fold_log": {},                                         # fortune -> most folds it was ever kept at
 	"on_house": 0, "told": 0, "torn": 0, "torn_row": 0, "mended": -1, "folds_best": 0,
 	"pay": 0.0,                                             # what a throw brings these days
 	"set": {"music": 0.75, "sfx": 0.9, "shake": 1.0, "calm": false, "quality": "auto", "invert": false},
@@ -100,6 +101,8 @@ func load_all() -> void:
 	for k: String in d.levels:
 		d.levels[k] = clampi(int(d.levels[k]), 0, int(Upgrades.get_def(k).get("max", 0)))
 	d.pins = (d.pins as Array).map(func(v: Variant) -> Array: return v if v is Array else [])
+	for k: String in d.fold_log.keys():
+		d.fold_log[k] = int(d.fold_log[k])
 	for k: String in d.fortunes.keys():
 		d.fortunes[k] = int(d.fortunes[k])
 		if d.fortunes[k] <= 0 or Fortunes.get_def(k).is_empty():
@@ -421,6 +424,7 @@ func keep() -> Dictionary:
 					d.offer = 0
 					d.gratis += 1
 	d.torn_row = 0
+	d.fold_log[id] = maxi(int(d.fold_log.get(id, 0)), n)
 	award("fortune")
 	if n >= Fortunes.FOLDS:
 		award("seven")

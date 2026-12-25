@@ -5,6 +5,7 @@ extends Control
 
 signal finished
 signal bought(id: String)
+signal called                                ## somebody wants to see Madame Crease
 
 const HEAD := 128.0
 const FOOT := 128.0
@@ -18,7 +19,10 @@ var chosen := ""
 var spent := false
 var on := false
 var balance := 0.0
+var owed := 0                            ## coins that are still in the air
+var aside := false                       ## everything makes room for Madame Crease; only the purse stays
 var purse_at := Vector2.ZERO
+var purse_r := Rect2()
 var touch := false
 var _coins: Array[Dictionary] = []
 var _pay_t := 0.0
@@ -29,6 +33,8 @@ var _shown := ""
 var _next_name := ""
 var _foot_y := 0.0
 var _note: Control
+var tag: Hang                                 ## Madame Crease, peeking out from behind her own price tag
+var caller: Caller
 var first_visit := false                      ## the very first visit: everything is new, so nothing says so
 
 
@@ -51,6 +57,15 @@ func _init() -> void:
 	note.of = self
 	sheet.add_child(note)
 	_note = note
+	tag = Hang.new()
+	tag.part = ""
+	tag.chains = false
+	tag.arm = 260.0
+	tag.bob = 3.0
+	add_child(tag)
+	caller = Caller.new()
+	caller.shop = self
+	tag.add_child(caller)
 	go = Btn.make("Skip", Vector2(250, 92), Pal.BLUE, "next", 46)
 	go.pressed.connect(_leave)
 	add_child(go)
@@ -67,6 +82,11 @@ func open() -> void:
 	spent = false
 	_t = 0.0
 	_coins.clear()
+	owed = 0
+	aside = false
+	_title = 1.0
+	tag.now(false)
+	_tag_in = 1.15
 	balance = Game.coins()
 	first_visit = Game.first_time("shop")
 	for c in cells:
@@ -127,7 +147,11 @@ func _layout() -> void:
 		r = Rect2(22.0, s.y * 0.50, s.x - 44.0, s.y * 0.50 - FOOT)
 		card.size = Vector2(minf(s.x - 60.0, 860.0), 200)
 		card.home = Vector2((s.x - card.size.x) * 0.5, s.y * 0.50 - card.size.y - 34.0)
+	card.from = Hang.From.BELOW if wide else Hang.From.LEFT          # on a tall screen the stamps are below it
 	(card.get_child(0) as Control).size = card.size
+	tag.size = Vector2(462, 122)
+	tag.home = Vector2(30, 146)
+	caller.size = tag.size
 	# as big as the stamps can be
 	var pad := 30.0
 	var note := 44.0 if _next_name != "" else 0.0
@@ -160,6 +184,18 @@ func _layout() -> void:
 		c.position = Vector2(pad + (i % cols) * cw, pad + (i / cols) * ch)
 		c.queue_redraw()
 	go.position = Vector2(s.x - go.size.x - 36.0, s.y - go.size.y - 26.0)
+
+
+## She shows up when there is something to eat; once you have met, she stays. Never on the very first visit.
+func _tag() -> void:
+	if first_visit or aside or not on or not (Game.can_fold() or Game.d.told > 0):
+		tag.leave()
+		return
+	tag.come(1.3)
+	caller.greet = 0.0 if not Game.can_fold() else (3.4 if Game.d.told == 0 else 1.2)
+	Audio.sfx("chirp" if Game.d.told > 0 else "mad_ask", 0.45)
+
+var _tag_in := 0.0
 
 
 func _button() -> void:
@@ -229,6 +265,7 @@ func _leave() -> void:
 			Game.first_time("sale_" + c.id)
 	sheet.leave()
 	card.leave()
+	tag.leave()
 	finished.emit()
 
 
@@ -237,19 +274,29 @@ func shut() -> void:
 	visible = false
 	sheet.now(false)
 	card.now(false)
+	tag.now(false)
 
 
 func _process(dt: float) -> void:
 	if not visible:
 		return
 	_t += dt
+	if _tag_in > 0.0:
+		_tag_in -= dt
+		if _tag_in <= 0.0:
+			_tag()
 	_swap = minf(_swap + dt * 5.0, 1.0)
 	_shown = chosen
 	_pay_t = move_toward(_pay_t, 0.0, dt * 4.0)
 	_short_t = move_toward(_short_t, 0.0, dt * 1.6)
-	balance = lerpf(balance, float(Game.coins()), 1.0 - exp(-dt * 8.0))
-	if absf(balance - Game.coins()) < 0.6:
-		balance = Game.coins()
+	var goal := float(Game.coins() - owed)
+	balance = lerpf(balance, goal, 1.0 - exp(-dt * 8.0))
+	if absf(balance - goal) < 0.6:
+		balance = goal
+	_title = move_toward(_title, 0.0 if aside else 1.0, dt * 4.0)
+	var out := (1.0 - Ui.ease_out(_title)) * 170.0
+	go.position.y = size.y - go.size.y - 26.0 + out
+	go.visible = _title > 0.0
 	for i in range(_coins.size() - 1, -1, -1):
 		_coins[i].t += dt / 0.42
 		if _coins[i].t >= 1.0:
@@ -258,8 +305,32 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+var _title := 1.0
+
+
 func _draw() -> void:
-	Ui.say(self, Ui.BIG, "The Workshop", Vector2(44, 70), 62, Pal.PAPER, 0.0, 16, Color(0.06, 0.04, 0.15, 0.95), Vector2(0, 6), Color(0, 0, 0, 0.4))
+	if _title > 0.0:
+		Ui.say(self, Ui.BIG, "The Workshop", Vector2(44, 70 - 130.0 * (1.0 - Ui.ease_out(_title))), 62, Pal.PAPER, 0.0, 16, Color(0.06, 0.04, 0.15, 0.95), Vector2(0, 6), Color(0, 0, 0, 0.4))
+
+
+## Down the bench to Madame Crease, and back: stamps, card and button go and come, the purse stays where it is.
+func step_aside(yes: bool) -> void:
+	if aside == yes:
+		return
+	aside = yes
+	if yes:
+		sheet.leave()
+		card.leave()
+		tag.leave()
+	else:
+		sheet.come()
+		card.come(0.3)
+		_tag()
+		_button()
+		_swap = 0.0
+		bench.refresh(Game.d.levels)
+		var c := _find(chosen)
+		bench.show_demo(chosen if c and not c.locked else "")
 
 
 ## Money, where it always is, and on top of everything because coins fly out of it.
@@ -281,6 +352,7 @@ class Purse extends Control:
 		var txt := Ui.num(roundi(o.balance))
 		var fw := Ui.width(Ui.BIG, txt, 56) + 56 * 1.18
 		var r := Rect2(x - fw - 48.0 + sin(o._t * 60.0) * 7.0 * o._short_t, y - 42.0, fw + 48.0, 84.0)
+		o.purse_r = r
 		Ui.shadow(self, r, Vector2(6, 14), 0.45, 0.5)
 		Ui.nine(self, "plate", r, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), o._short_t), 0.9)
 		Ui.money(self, txt, Vector2(r.end.x - 24.0, y), 56, Color("ffd76a"), 1.0, foil)
@@ -293,6 +365,97 @@ class Purse extends Control:
 			var m := (a + b) * 0.5 + Vector2(c.side, 60)
 			var u := Ui.ease_io(c.t)
 			Ui.pic(self, "coin_foil" if foil else "coin", a.lerp(m, u).lerp(m.lerp(b, u), u), 46.0, Color.WHITE, 5.0 * c.t)
+
+
+## A violet tag on two threads, and somebody behind it who likes cranes.
+class Caller extends Control:
+	var shop: Shop
+	var greet := 0.0                       ## seconds she keeps talking
+	var _over := 0.0
+	var _hover := false
+	var _down := false
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		focus_mode = Control.FOCUS_ALL
+		mouse_entered.connect(func() -> void:
+			_hover = true
+			Audio.sfx("snap", 0.35, 0.9))
+		mouse_exited.connect(func() -> void: _hover = false)
+		focus_entered.connect(func() -> void: _hover = true)
+		focus_exited.connect(func() -> void: _hover = false)
+
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2(0, -30), size + Vector2(0, 40)).has_point(p)
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_down = true
+			elif _down:
+				_down = false
+				_call()
+			accept_event()
+		elif e.is_action_pressed("ui_accept") and not e.is_echo():
+			_call()
+			accept_event()
+
+	func _call() -> void:
+		if shop.aside or not shop.on or shop.tag.away:
+			return
+		_hover = false
+		Audio.sfx("click", 0.8)
+		shop.called.emit()
+
+	func _process(dt: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_t += dt
+		greet = maxf(greet - dt, 0.0)
+		_over = move_toward(_over, 1.0 if _hover else 0.0, dt * 6.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		var can := Game.can_fold()
+		var w := size.x
+		var h := size.y
+		for x: float in [w * 0.42, w * 0.90]:                  # threads
+			draw_line(Vector2(x, 8), Vector2(x - 6.0, -400), Color(0.80, 0.70, 1.0, 0.55), 2.0, true)
+		var y := -6.0 * _over + (4.0 if _down else 0.0)
+		var face := h * (1.26 + 0.12 * _over)
+		var talk := _over > 0.5 or greet > 0.0
+		var open_ := talk and fmod(_t * (3.2 if greet > 0.0 else 2.0), 1.0) < 0.5
+		var c := Vector2(h * 0.60, h * 0.42 + y * 1.6 - 5.0 * absf(sin(_t * 6.0)) * (1.0 if greet > 0.0 else 0.0))
+		var r := Rect2(h * 0.60, y + 8.0, w - h * 0.60, h - 16.0)
+		if can:
+			Ui.glow(self, r.get_center(), w * 0.62, Color("9a5cff"), 0.28 + 0.10 * sin(_t * 3.0) + 0.25 * _over)
+		Ui.shadow(self, r, Vector2(6, 14), 0.5, 0.5)
+		Ui.nine(self, "btn_face", r, Pal.VIOLET.lerp(Color.WHITE, 0.10 * _over) if can else Color("5a4a86"), 0.62)
+		if _over > 0.01:
+			Ui.stitches(self, r.grow(-8.0), 16.0, Color(1, 1, 1, 0.8 * _over), _t * 26.0, 2.4, 10.0, 8.0)
+		var x0 := h * 1.30
+		var room := r.end.x - x0 - 20.0
+		var fs := 34
+		while Ui.width(Ui.BIG, "Madame Crease", fs) > room and fs > 20:
+			fs -= 1
+		Ui.say(self, Ui.BIG, "Madame Crease", Vector2(x0, y + h * 0.36), fs, Pal.PAPER, 0.0, 0, Color.BLACK, Vector2(0, 3), Color(0.05, 0.02, 0.1, 0.55))
+		var line := ""
+		if Game.house_treat():
+			line = "a fortune, on the house"
+		elif can:
+			line = "a fortune for 3 cranes"
+		else:
+			line = "%d of 3 cranes" % Game.d.flock
+		var ls := 30
+		while Ui.width(Ui.TEXT, line, ls) > room - 40.0 and ls > 18:
+			ls -= 1
+		Ui.pic(self, "crane", Vector2(x0 + 15.0, y + h * 0.66), 38.0, Color.WHITE if can else Color(1, 1, 1, 0.6), 0.1 * sin(_t * 3.0))
+		Ui.say(self, Ui.TEXT, line, Vector2(x0 + 40.0, y + h * 0.67), ls, Color("e9dcff") if can else Color(0.86, 0.82, 0.96, 0.75))
+		var pic := "mad_open" if open_ else ("mad_shut" if can else "mad_doze")
+		Ui.pic(self, pic, c + Vector2(4, 9), face, Color(0.02, 0.01, 0.06, 0.4), 0.06 * sin(_t * 1.7))
+		Ui.pic(self, pic, c, face, Color.WHITE if can else Color(0.80, 0.78, 0.92), 0.06 * sin(_t * 1.7))
 
 
 ## Under the stamps: where the dark ones come from.
@@ -423,7 +586,7 @@ class Cell extends Control:
 		_mark = 0.0
 
 	static func tone(u: Dictionary) -> Color:
-		return {"red": Color("e8543f"), "blue": Color("3f7fd8"), "gold": Color("eeb033"), "mint": Color("2bc4a6")}[u.ink]
+		return {"red": Color("e8543f"), "blue": Color("3f7fd8"), "gold": Color("eeb033"), "mint": Color("2bc4a6"), "violet": Color("8b57e0")}[u.ink]
 
 	func _process(dt: float) -> void:
 		if not is_visible_in_tree():
@@ -434,7 +597,7 @@ class Cell extends Control:
 		_deny = move_toward(_deny, 0.0, dt * 2.6)
 		_mark = minf(_mark + dt / 0.9, 1.0)
 		if not locked and not Game.maxed(id):
-			_bar = lerpf(_bar, clampf(float(Game.coins()) / Game.price(id), 0.0, 1.0), 1.0 - exp(-dt * 5.0))
+			_bar = lerpf(_bar, clampf(float(Game.coins()) / maxf(Game.price(id), 1.0), 0.0, 1.0), 1.0 - exp(-dt * 5.0))
 		z_index = 1 if _hover > 0.05 or _mark < 0.5 else 0
 		queue_redraw()
 
@@ -538,9 +701,17 @@ class Cell extends Control:
 	func _price(c: Vector2, u: float, can: bool, done: bool) -> void:
 		if done:
 			return
-		var txt := Ui.short(Game.price(id))
+		var cost := Game.price(id)
+		var txt := Ui.short(cost)
 		var fs := int(38.0 * u)
 		var tw := Ui.width(Ui.BIG, txt, fs) + fs * 1.18
+		if cost == 0:                                          # Madame has paid for this one
+			var g := Rect2(c.x - 62.0 * u, c.y - 27.0 * u, 124.0 * u, 54.0 * u)
+			Ui.shadow(self, g, Vector2(2, 7) * u, 0.45, 0.24)
+			Ui.nine(self, "btn_face", g, Pal.VIOLET.lerp(Color.WHITE, 0.08 * _hover), 0.42 * u)
+			Ui.say(self, Ui.BIG, "free", c, fs, Pal.PAPER, 0.5, 0, Color.BLACK, Vector2(0, 3) * u, Color(0.05, 0.02, 0.1, 0.5))
+			_struck(Vector2(c.x + 66.0 * u, c.y - 30.0 * u), u)
+			return
 		var r := Rect2(c.x - tw * 0.5 - 22.0 * u, c.y - 27.0 * u, tw + 44.0 * u, 54.0 * u)
 		if can:
 			var beat := 1.0 + 0.02 * sin(_t * 5.0) + 0.05 * _hover
@@ -556,6 +727,18 @@ class Cell extends Control:
 			draw_colored_polygon(Ui.rounded(part, 13.0 * u), Color("d9a83c"))
 			Ui.say(self, Ui.BIG, txt, Vector2(c.x + fs * 0.59, c.y), fs, Color("3b2c14"), 0.5)
 			Ui.pic(self, "coin_foil" if Game.level("foil") > 0 else "coin", Vector2(c.x - tw * 0.5 + fs * 0.5, c.y), fs * 1.05)
+		if Game.d.offer > 0:
+			_struck(Vector2(r.end.x, r.position.y - 3.0 * u), u)
+
+	## What it used to cost, crossed out on a violet sticker.
+	func _struck(at: Vector2, u: float) -> void:
+		var txt := Ui.short(Game.full_price(id))
+		var fs := int(23.0 * u)
+		var w := Ui.width(Ui.BOLD, txt, fs) + 18.0 * u
+		var r := Rect2(at.x - w * 0.5, at.y - 15.0 * u, w, 30.0 * u)
+		draw_colored_polygon(Ui.rounded(r, 9.0 * u), Pal.VIOLET)
+		Ui.say(self, Ui.BOLD, txt, at, fs, Color(1, 1, 1, 0.85), 0.5)
+		draw_line(Vector2(r.position.x + 5.0 * u, at.y + 5.0 * u), Vector2(r.end.x - 5.0 * u, at.y - 5.0 * u), Color("ffd76a"), 2.6 * u, true)
 
 	func _postmark(u: float, done: bool) -> void:
 		var t := clampf(_mark * 0.9 / 0.15, 0.0, 1.0)

@@ -31,6 +31,7 @@ const UPS := {
 	"gyro": {"text": "It feels a stall coming and eases the nose down for you. You can pull harder now."},
 	"sail": {"text": "Starlight pushes you when you fly high. Climb above the roofs and stay there."},
 	"comet": {"text": "After every kick, gust or rocket your tail glitters. While it does, coins count double."},
+	"bone": {"text": "A smooth old tool that calms the paper. Madame Crease's folds hold more often, and the number in the crystal ball says how often."},
 }
 
 var on := false
@@ -81,6 +82,16 @@ const STALL := {"title": "Stalling", "kicker": "Too steep, too slow", "ink": "re
 	"text": "Pull up too hard and the wings lose their grip on the air. Let go of W, dip the nose with S, and fly on once you are fast again.",
 	"touch": "Pull up too hard and the wings lose their grip on the air. Let go, slide down to dip the nose, and fly on once you are fast again."}
 
+const BIRD := {"title": "A wild crane", "kicker": "You caught", "ink": "violet", "pic": "crane",
+	"text": "It follows you now, and it comes home with you wherever you land. Cranes never cost you a thing in the air.",
+	"tip": "Keep them. Somebody at the workshop is very fond of cranes."}
+const MADAME := {"title": "Madame Crease", "kicker": "Fortunes, freshly folded", "ink": "violet", "pic": "mad_open",
+	"text": "Three cranes buy one fortune. Every fold doubles it, and every fold may tear it. Keep it whenever you like.",
+	"tip": "The crystal ball shows how often the next fold holds. It never lies."}
+const SNAPPER := {"title": "The Snapper", "kicker": "In the air", "ink": "violet", "pic": "snapper",
+	"text": "Fly through while its mouth is open, and everything you picked up since the last one counts twice. If it shuts on you, it keeps half.",
+	"tip": "Watch the rhythm. It opens and shuts like clockwork."}
+
 
 ## Every card met so far, for the handbook.
 static func known() -> Array[Dictionary]:
@@ -90,6 +101,12 @@ static func known() -> Array[Dictionary]:
 			out.append(for_upgrade(u.id))
 			if u.id == "steer":
 				out.append(STALL)
+	if Game.d.seen.has("bird"):
+		out.append(BIRD)
+	if Game.d.seen.has("madame"):
+		out.append(MADAME)
+	if Game.d.seen.has("snapper"):
+		out.append(SNAPPER)
 	for id: String in Powers.LIST:
 		if Game.d.seen.has("pw_" + id):
 			out.append(for_power(id))

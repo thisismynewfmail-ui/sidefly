@@ -109,15 +109,15 @@ func open(w: int, x: float) -> void:
 		district = part
 		stage = Stage.new()
 		add_child(stage)
-		gen = LevelGen.new(w)
 		stage.setup(w, x)
+		gen = LevelGen.new(w, stage.look.get("marks", []))
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
 		for n: Node in [items, plane, trail, fx, shadow, guide, backing]:
 			stage.add_child(n)
 	else:
-		gen = LevelGen.new(w)                      # fresh coins every throw
+		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
 		marks.gen = gen
 	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
 	place(x)
@@ -384,6 +384,8 @@ func _process(real_dt: float) -> void:
 		guide.show_at(_anchor, held, mode, dt)
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
+	items.me = plane.position
+	items.aloft = mode == Mode.STILL and _gate_t >= 0.0
 	items.show_view(_cam.x - stage.half_width_at(0.0) - 4.0, _cam.x + stage.half_width_at(0.0) + 4.0, dt)
 
 
@@ -613,6 +615,26 @@ func _react(e: Dictionary) -> void:
 			stage.shake(0.5)
 			Audio.sfx("secret")
 			Audio.duck(0.5)
+		&"bird":
+			var at_ := Vector3(e.x, e.y, 0.3)
+			fx.put(Fx.RING, at_, Vector3.ZERO, 3.6, 0.40, Color("cdb0ff"), 0.9)
+			fx.scraps(at_, Vector3(m_vx() * 0.5, 5, 0), 8, [Pal.PAPER, Color("cdb0ff"), Color("ff9ccf"), Color("8ff0d8")], 0.17)
+			Audio.note("chirp", int(e.n) - 1, 0.75, world)
+		&"snap":
+			var at_ := Vector3(e.x, e.y, 0.5)
+			if e.ok:
+				fx.burst(at_, Pal.GOLD, 22, 18.0)
+				fx.confetti(at_, 24, 14.0, [Pal.GOLD, Color("ffe79a"), Pal.PAPER, Pal.VIOLET])
+				_slow_t = 0.10
+				_slow = 0.2
+				stage.shake(0.4)
+				Audio.sfx("double")
+			else:
+				fx.scraps(at_, Vector3(-4, 6, 0), 26, [Pal.PAPER, Color("dfe7f5"), Color("ffcf4a")], 0.26)
+				_slow_t = 0.14
+				_slow = 0.12
+				stage.shake(1.0)
+				Audio.sfx("bite")
 		&"star":
 			fx.burst(Vector3(e.x, e.y, 0.3), Color("ffe79a"), 12, 10.0)
 			Audio.note("coin", 5 + int(e.n) * 2, 0.8, world)
