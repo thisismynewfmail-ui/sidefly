@@ -297,14 +297,17 @@ func _puff(l: Lane, u: Unit, dt: float) -> void:
 	fx.put(Fx.PUFF, at, vel + Vector3(u.v * l.dir * 0.25, 0, 0), fx.r(0.28, 0.5) * (1.0 + load_), fx.r(0.7, 1.3), g.def.get("smoke", _smoke), 0.0, -1.0, 1.3)
 
 
-## Something came down right beside them: everybody near looks, brakes, honks.
-func startle(x: float, reach := 13.0) -> void:
+## Something came down right beside them: everybody near stands on the brake. How many that were?
+func startle(x: float, reach := 13.0) -> int:
+	var n := 0
 	for l in lanes:
 		if l.water or l.air:
 			continue
 		for u in l.units:
 			if u.shown and absf(u.x - l.dir * u.long * 0.5 - x) < reach + u.long * 0.5:
 				u.fright = 0.45 + 0.4 * u.seed_
+				n += 1
+	return n
 
 
 ## Wind along the street: bodies rock, aerials bend.

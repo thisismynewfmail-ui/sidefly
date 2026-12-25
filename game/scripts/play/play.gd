@@ -768,7 +768,9 @@ func _react(e: Dictionary) -> void:
 			fx.puff(p - Vector3(0, 0.3, 0), 5 + int(hit * 8), 3.0 + hit * 4.0, _dust())
 			fx.scraps(p, Vector3(float(e.speed) * 0.3, 4.0 * hit, 0), int(3 + hit * 6), [Color("c9a26a"), Pal.PAPER], 0.14)
 			stage.shake(hit * 0.7)
-			stage.traffic.startle(p.x, 6.0 + 12.0 * hit)
+			if stage.traffic.startle(p.x, 6.0 + 12.0 * hit) > 0:
+				_honked = Stage.now
+				Audio.sfx("horn", 0.30, fx.r(0.86, 1.22))
 			Audio.sfx("land", 0.4 + 0.6 * hit, 1.1 - 0.25 * hit)
 		&"stall":
 			Audio.sfx("stall", 0.45)                        # the paper flutters and the wind goes quiet, no more than that
