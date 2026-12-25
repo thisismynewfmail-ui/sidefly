@@ -331,14 +331,14 @@ PROPS = [
 AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in ("mv_coupe", "mv_van"))
 RIGS = {
     "coupe": dict(body="mv_coupe", nose=4.35, tail=-4.6, high=3.1, axles=[(-2.38, 0.86), (2.38, 0.86)], wheels="mv_w_reel", track=(0.12, 2.25),
-                  hz=1.9, damp=0.24, cg=0.9, pull=4.2, top=1.12, puff=(-4.6, 0.7, 0.8),
+                  hz=1.9, damp=0.24, cg=0.9, pull=4.2, top=1.12, belly=0.52, belly_nose=0.50, puff=(-4.6, 0.7, 0.8),
                   parts=[("mv_reel", (-0.72, 0.30, 1.32), "spin", dict(gear=0.16, idle=0.05)), ("mv_reel", (0.72, 0.30, 1.32), "spin", dict(gear=0.21, idle=0.05)),
                          ("mv_dj", (0.02, 1.05, 1.92), "bob", dict(hz=2.6, damp=0.18, far=0.16, lean=0.9, nod=0.10)),
                          ("mv_dice", (0.72, 0.62, 2.82), "hang", dict(len=0.45, damp=1.2)),
                          ("mv_aerial", (-3.45, 1.6, 2.08), "whip", dict(hz=1.7, damp=0.07, len=1.6)),
                          ("mv_brake", (-3.86, -0.16, 1.57), "brake")]),
     "van": dict(body="mv_van", nose=4.85, tail=-4.75, high=4.9, axles=[(-2.75, 1.0), (2.75, 1.0)], wheels="mv_w_gold", track=(0.10, 2.4),
-                hz=1.55, damp=0.30, cg=1.5, pull=3.0, top=0.95, hop=0.16, puff=(1.72, -0.02, 5.35), chimney=True,
+                hz=1.55, damp=0.30, cg=1.5, pull=3.0, top=0.95, hop=0.16, belly=0.62, belly_nose=0.74, belly_tail=0.74, puff=(1.72, -0.02, 5.35), chimney=True,
                 parts=[("mv_cone", (-3.18, 0.02, 3.02), "beat", dict(by=0.16, on=0)), ("mv_cone", (0.68, 0.02, 3.02), "beat", dict(by=0.16, on=0)),
                        ("mv_sock", (2.62, 1.0, 2.02), "bob", dict(hz=2.1, damp=0.16, far=0.24, lean=0.8, nod=0.06)),
                        ("mv_aerial2", (-4.05, 1.9, 4.68), "whip", dict(hz=1.5, damp=0.05, len=1.9)),

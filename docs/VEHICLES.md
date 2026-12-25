@@ -55,7 +55,8 @@ RIGS = {
                   track=(0.12, 2.25),                                    # y of the near and of the far wheels
                   hz=1.9, damp=0.24, cg=0.9,                             # spring, share of critical damping, height of its weight
                   pull=4.2, top=1.12,                                    # engine in m/s², speed compared to the lane
-                  puff=(-4.6, 0.7, 0.8), chimney=False, belly=0.45,      # where smoke comes out; air under the floor
+                  puff=(-4.6, 0.7, 0.8), chimney=False,                  # where smoke comes out
+                  belly=0.45, belly_nose=0.5, belly_tail=0.5,            # air under the floor, under the chin, under the tail
                   parts=[(piece, (x, y, z) of the joint, how, {…}), …]),
 }
 ```

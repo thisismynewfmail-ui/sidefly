@@ -84,9 +84,10 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 						if l.water:
 							continue
 						# the floor of the body between nose and tail against the road
-						var low: float = g.def.get("belly", 0.4)
+						var floor_: float = g.def.get("belly", 0.45)
 						for q in 9:
 							var bx := lerpf(g.def.tail, g.def.nose, q / 8.0)
+							var low: float = g.def.get("belly_tail", floor_) if q == 0 else (g.def.get("belly_nose", floor_) if q == 8 else floor_)
 							var c: float = g.y + bx * sin(g.p) + low - street.call(g.x + bx)
 							if c < belly:
 								belly = c
@@ -96,6 +97,6 @@ func _drive(t: Traffic, terrain: Terrain, length: float) -> void:
 							return
 	check(touches > 0 and air / maxf(touches, 1.0) < 0.02, "wheels are on the road", "%.1f %% of %d looks in the air" % [100.0 * air / maxf(touches, 1.0), touches])
 	check(tilt < 0.16, "bodies lean with the hill", "%.1f degrees off at most" % rad_to_deg(tilt))
-	check(belly > 0.0, "nobody scrapes the road", "%.2f m, %s" % [belly, belly_of])
+	check(belly > -0.03, "nobody sinks into the road", "%.2f m, %s" % [belly, belly_of])
 	check(close > 0.8, "nobody touches the one in front", "%.1f m, %s" % [close, worst])
 	check(slowest < fastest, "hills and drivers make a difference", "%.1f to %.1f m/s" % [slowest, fastest])

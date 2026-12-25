@@ -54,6 +54,8 @@ var beat := Vector4.ZERO
 var clock := 0.0
 var tint := Color.WHITE
 var floats := false
+var scrape := 0.0                         ## metres its chin or its tail is being pushed up by the road, 0 when it is free
+var scrape_at := 0.0                      ## and where
 
 var _ax := PackedFloat32Array()
 var _r := PackedFloat32Array()
@@ -62,6 +64,7 @@ var _c := 6.0
 var _share := G
 var _rho := 4.0
 var _cg := 1.0
+var _ends := PackedVector2Array()        ## the lowest points of nose and tail
 var _give := 0.3                          ## how far a wheel hangs down when there is no road under it
 var _fresh := true
 
@@ -86,6 +89,9 @@ func _init(d: Dictionary, s := 0.0) -> void:
 	_rho = (long * long + float(d.high) * float(d.high)) / 12.0 * float(d.get("round", 0.85))
 	_cg = d.get("cg", 1.1)
 	_give = d.get("give", 0.3)
+	var belly: float = d.get("belly", 0.45)
+	_ends.append(Vector2(float(d.tail), float(d.get("belly_tail", belly))))
+	_ends.append(Vector2(float(d.nose), float(d.get("belly_nose", belly))))
 	for q: Dictionary in d.parts:
 		var b := Bit.new()
 		b.d = q
@@ -177,6 +183,17 @@ func _step(h: float, road: Callable) -> void:
 			f = -_share
 		fy += f
 		mo += f * arm
+	if not floats:
+		scrape = maxf(scrape - h * 2.0, 0.0)
+		for e in _ends:                                # chin and tail: they scrape, they do not dig
+			var c: float = road.call(x + e.x - e.y * sp) + 0.03 - (y + sp * e.x + e.y)
+			if c > 0.0:
+				var f := (_k * 6.0) * c - _c * 1.5 * minf(vy + w * e.x - v * sp, 0.0)
+				fy += f
+				mo += f * e.x
+				if c > scrape:
+					scrape = c
+					scrape_at = e.x
 	var slope := sp
 	mo += clampf(a + G * slope, -9.0, 9.0) * _cg      # nose up when it pulls, tail up when it brakes
 	vy += fy * h
