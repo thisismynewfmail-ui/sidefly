@@ -1,6 +1,7 @@
 extends Node
 ## Sound. Short sounds from a pool of players, a few loops (wind, fire, surf) that follow the flight, and music in three
 ## layers that start together and are mixed by what is happening. Everything works, silently, if a file is missing.
+## In the browser the page plays the music (game/web/shell.html): there it is unpacked without holding up the game.
 
 const SFX := "res://assets/audio/sfx/%s.ogg"
 const MUSIC := "res://assets/audio/music/%s_%s.ogg"
@@ -131,6 +132,11 @@ func play_song(id: String, fade := 1.2) -> void:
 	if id == song:
 		return
 	song = id
+	if Parcels.page():
+		Parcels.page().song(id, fade)
+		_t0 = Time.get_ticks_usec()
+		_fade_in = 1.0
+		return
 	for p in _old:
 		p.queue_free()
 	_old = _music
@@ -159,6 +165,10 @@ func duck(amount := 0.6) -> void:
 
 
 func song_time() -> float:
+	if Parcels.page():
+		var t := float(Parcels.page().time())
+		if t >= 0.0:
+			return t
 	return (Time.get_ticks_usec() - _t0) * 1e-6
 
 
@@ -167,9 +177,12 @@ func _process(dt: float) -> void:
 	_fade_in = move_toward(_fade_in, 1.0, dt * 0.9)
 	for i in 3:
 		_mix[i] = lerpf(_mix[i], _want[i], 1.0 - exp(-dt * 2.4))
-		if i < _music.size() and _music[i].stream:
+		if Parcels.page() == null and i < _music.size() and _music[i].stream:
 			var v: float = _mix[i] * _music_vol * _fade_in * (1.0 - 0.7 * _duck)
 			_music[i].volume_db = linear_to_db(maxf(v, 0.0001))
+	if Parcels.page():
+		var k := _music_vol * (1.0 - 0.7 * _duck)
+		Parcels.page().mix(_mix[0] * k, _mix[1] * k, _mix[2] * k)
 	for i in range(_old.size() - 1, -1, -1):
 		_old[i].volume_db -= dt * 34.0
 		if _old[i].volume_db < -55.0 or not _old[i].playing:
@@ -178,8 +191,8 @@ func _process(dt: float) -> void:
 	# the beat, for tubes, speakers and pistons
 	var t: Array = tempo.get(song, [100.0])
 	var b := song_time() * float(t[0]) / 60.0
-	var k := fmod(b, 1.0)
+	var one := fmod(b, 1.0)
 	var beats := float(t[2]) if t.size() > 2 else 4.0
 	var bar := fmod(b, beats)
 	var snare := fmod(bar - 1.0 + 4.0, 2.0) if beats != 3.0 else (bar - 1.0 if bar >= 1.0 else 9.0)     # a waltz: one, two, three
-	beat = Vector4(exp(-k * 5.0), exp(-snare * 4.5), exp(-fmod(b * 2.0, 1.0) * 4.0), bar / beats)
+	beat = Vector4(exp(-one * 5.0), exp(-snare * 4.5), exp(-fmod(b * 2.0, 1.0) * 4.0), bar / beats)

@@ -99,6 +99,7 @@ func _ready() -> void:
 	_fit()
 	_quality()
 	curtain.shut()
+	await _unpack(Game.d.world, Game.d.x[Game.d.world])
 	play.open(Game.d.world, Game.d.x[Game.d.world])
 	title.open(true)
 	await get_tree().process_frame
@@ -107,7 +108,21 @@ func _ready() -> void:
 	while not play.stage.skyline.ready_() and Time.get_ticks_msec() - t0 < 4000:
 		await get_tree().process_frame
 	started = true
+	Parcels.ready()
 	await curtain.open()
+
+
+## In the browser a district may still be on its way. The box stays shut until it is here.
+func _unpack(w: int, x: float) -> void:
+	var id := Looks.district_id(w, x)
+	var t := 0.0
+	while not Parcels.here(id):
+		t += get_process_delta_time()
+		if t > 0.4:
+			curtain.note("unpacking %s, %d %%" % [Worlds.get_def(w).name, floori(Parcels.share(id) * 100.0)])
+		await get_tree().process_frame
+	curtain.note("")
+	Parcels.keep(id)
 
 
 func _layer(n: int) -> CanvasLayer:
@@ -285,6 +300,7 @@ func _to_title() -> void:
 	gesture.on = false
 	Game.save()
 	await curtain.swap(func() -> void:
+		await _unpack(Game.d.world, Game.d.x[Game.d.world])
 		_leave_rooms()
 		play.open(Game.d.world, Game.d.x[Game.d.world])
 		_show_street()
@@ -319,6 +335,7 @@ func _leave_rooms() -> void:
 
 func _to_street() -> void:
 	await curtain.swap(func() -> void:
+		await _unpack(Game.d.world, Game.d.x[Game.d.world])
 		_leave_rooms()
 		play.open(Game.d.world, Game.d.x[Game.d.world])
 		_show_street()

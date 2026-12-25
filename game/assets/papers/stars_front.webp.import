@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3me2dd4fsj1p"
+uid="uid://botl3q6fq6pgo"
 path="res://.godot/imported/stars_front.webp-4f9201be1df0b97f2a6aa79ef28080b5.ctex"
 metadata={
 "vram_texture": false
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stars_front.webp-4f9201be1df0b97f2a6aa79ef280
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.92
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

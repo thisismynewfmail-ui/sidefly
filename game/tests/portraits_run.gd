@@ -79,6 +79,23 @@ func _one(n: String, dir: String) -> void:
 		for i in 60:
 			m.tick(0.05)
 		await snap(path)
+	elif n.begins_with("moon"):                                # moon, moon_awake, moon_cap
+		var m := Moon.new()
+		root.add_child(m)
+		for c in m.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).material_override == m.halo:
+				c.visible = false
+		m.capped = n == "moon_cap"
+		m.doze = 1.0 if n == "moon_cap" else (0.0 if n == "moon_awake" else 0.35)
+		m._doze = m.doze
+		m.glow = 0.0
+		m._glow = 0.0
+		m.gaze = Vector2(-0.7, -0.25) if n != "moon_cap" else Vector2.ZERO
+		aim(0.0 if n != "moon_cap" else -0.6, 0.9 if n != "moon_cap" else 2.4, 24.5 if n != "moon_cap" else 28.0)
+		light(cam.position)
+		for i in 60:
+			m.tick(0.05)
+		await snap(path)
 	elif n.begins_with("plane_"):                              # the plane in one of its papers
 		var p := PlaneView.new()
 		root.add_child(p)

@@ -58,18 +58,25 @@ slices/vertical=4
 '''
 
 
-def put(path, text, must=None):
+def put(path, text, must=()):
     """Write settings where there are none, or where the ones there lack something."""
     f = path + ".import"
-    if not os.path.exists(f) or must and must not in open(f).read():
+    old = open(f).read() if os.path.exists(f) else ""
+    if not old or any(m not in old for m in must):
         open(f, "w").write(text)
 
 
+SMALL = ("compress/mode=1", "mipmaps/generate=true")        # what Godot does by itself is large and has no smaller copies
+
+
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.glb"))):
-    put(p, SCENE % os.path.basename(p))
+    put(p, SCENE % os.path.basename(p), ("meshes/generate_lods=false",))
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.webp")) + glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
-    put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel)
+    put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
 # pictures that are drawn at many sizes: smaller copies keep them calm
-for p in sorted(glob.glob(os.path.join(ROOT, "papers", "*.webp")) + glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):
-    put(p, TEX % os.path.relpath(p, ROOT), "mipmaps/generate=true")
+for p in sorted(glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):
+    put(p, TEX % os.path.relpath(p, ROOT), SMALL)
+PAPER = TEX.replace("lossy_quality=0.92", "lossy_quality=0.82")                # printed paper hides it
+for p in sorted(glob.glob(os.path.join(ROOT, "papers", "*.webp"))):
+    put(p, PAPER % os.path.relpath(p, ROOT), SMALL + ("lossy_quality=0.82",))

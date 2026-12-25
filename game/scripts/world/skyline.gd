@@ -19,14 +19,15 @@ var _tex: Texture2D
 func setup(city: City, look: Dictionary, world_index: int) -> void:
 	_seed = int(Worlds.get_def(world_index).seed) + 5
 	_rows = [
-		{"z": -430.0, "s": 1.0, "y": -86.0, "gap": [30.0, 150.0], "step": 700.0, "soft": 0.0, "from": 1, "to": 0},
-		{"z": -900.0, "s": 2.3, "y": -190.0, "gap": [40.0, 260.0], "step": 1500.0, "soft": 0.8, "from": 1, "to": 0},
+		{"z": -430.0, "s": 1.0, "y": -86.0, "gap": [30.0, 150.0], "step": 700.0, "soft": 0.0, "dark": 0.62, "clear": 0.30, "from": 1, "to": 0},
+		{"z": -900.0, "s": 2.3, "y": -190.0, "gap": [40.0, 260.0], "step": 1500.0, "soft": 0.8, "dark": 0.80, "clear": 0.14, "from": 1, "to": 0},
 	]
 	for i in _rows.size():
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/card.gdshader")
 		m.render_priority = -40 - i
-		m.set_shader_parameter("soft", _rows[i].soft)
+		for k: String in ["soft", "dark", "clear"]:
+			m.set_shader_parameter(k, _rows[i][k])
 		_mat.append(m)
 		var q := QuadMesh.new()
 		q.size = Vector2(TALL * SIZE.x / CELLS / SIZE.y, TALL)
@@ -156,9 +157,9 @@ func _mega(city: City, rules: Dictionary, r: RandomNumberGenerator, cx: float, h
 
 
 func _lot(lots: Dictionary, nm: String, pos: Vector3, s: float, sd: float) -> void:
-	if not lots.has(nm):
-		lots[nm] = PackedFloat32Array()
-	(lots[nm] as PackedFloat32Array).append_array([s, 0, 0, pos.x, 0, s, 0, pos.y, 0, 0, s, pos.z, 1, 1, 1, 1, sd, 0, 0, 0])
+	var q: PackedFloat32Array = lots.get(nm, PackedFloat32Array())
+	q.append_array([s, 0, 0, pos.x, 0, s, 0, pos.y, 0, 0, s, pos.z, 1, 1, 1, 1, sd, 0, 0, 0])
+	lots[nm] = q                                        # a cast would have made a copy
 
 
 func show_view(cx: float, half: Callable) -> void:

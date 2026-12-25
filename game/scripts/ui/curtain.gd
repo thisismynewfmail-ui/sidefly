@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Between scenes the box closes and opens again: two flaps, a strip of tape.
 
 var busy := false
+var _note: Label
 var _l: TextureRect
 var _r: TextureRect
 var _tape: TextureRect
@@ -33,6 +34,21 @@ func _init() -> void:
 	_tape.stretch_mode = TextureRect.STRETCH_SCALE
 	_tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tape)
+	_note = Label.new()                        # a strip of paper for when it takes longer
+	_note.add_theme_font_override("font", Ui.HAND)
+	_note.add_theme_font_size_override("font_size", 40)
+	_note.add_theme_color_override("font_color", Pal.INK)
+	var s := StyleBoxTexture.new()
+	s.texture = Ui.tex("paper")
+	s.set_texture_margin_all(12.0)
+	s.content_margin_left = 34.0
+	s.content_margin_right = 34.0
+	s.content_margin_top = 14.0
+	s.content_margin_bottom = 16.0
+	_note.add_theme_stylebox_override("normal", s)
+	_note.rotation = -0.02
+	_note.visible = false
+	add_child(_note)
 	_place()
 
 
@@ -77,6 +93,16 @@ func swap(what: Callable, tape := true) -> void:
 	if tape:
 		Audio.sfx("peel", 0.6)
 	await _open(0.30)
+
+
+## What is taking so long. Empty: nothing.
+func note(text: String) -> void:
+	_note.visible = text != ""
+	if text == "" or text == _note.text:
+		return
+	_note.text = text
+	_note.reset_size()
+	_note.position = (get_viewport().get_visible_rect().size * Vector2(0.5, 0.54) - _note.size * 0.5).round()
 
 
 func shut() -> void:

@@ -173,6 +173,7 @@ func react(e: Dictionary) -> void:
 func make_snapper(a: Actor) -> Node3D:
 	var kit := SetKit.get_set("fortune")
 	if not kit.has("fo_red"):
+		a.data.done = true                                    # nobody is bitten by something that cannot be seen
 		return null
 	var n := Snapper.new()
 	n.setup(kit, Vector3(a.x, float(a.data.y), -2.5))

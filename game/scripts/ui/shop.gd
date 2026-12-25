@@ -188,7 +188,7 @@ func _layout() -> void:
 
 ## She shows up when there is something to eat; once you have met, she stays. Never on the very first visit.
 func _tag() -> void:
-	if first_visit or aside or not on or not (Game.can_fold() or Game.d.told > 0):
+	if first_visit or aside or not on or not (Game.can_fold() or Game.d.told > 0) or not Parcels.here("fortune"):
 		tag.leave()
 		return
 	tag.come(1.3)
