@@ -99,10 +99,10 @@ static func look() -> Dictionary:
 			# nothing is built here: the ends of the long lifts and a dust devil, because the Snapper keeps clear of every mark
 			{"kind": "taken", "x": 1182.0}, {"kind": "taken", "x": 1254.0}, {"kind": "taken", "x": 2590.0}, {"kind": "taken", "x": 2662.0}, {"kind": "taken", "x": 2702.0},
 		],
+		"road": [
+			{"z": -7.9, "dir": 1, "speed": [11.0, 14.0], "n": 5, "mix": {"coupe": 2, "van": 1}},
+		],
 		"traffic": [
-			# one speed for each lane, and a z whose dice spread them out: nobody drives through anybody
-			{"prop": "mx_car", "z": -8.5, "n": 5, "speed": [12.5, 12.5], "road": true},
-			{"prop": "mx_van", "z": -12.99, "n": 3, "speed": [8.5, 8.5], "road": true},
 			{"prop": "mx_ball", "z": -14.0, "y": 17.0, "spread": 26.0, "n": 3, "speed": [1.5, 4.5], "bob": 0.9},
 		],
 		"zones": [

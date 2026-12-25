@@ -27,6 +27,7 @@ var beat := Vector4.ZERO
 var cam: Camera3D
 var city: City
 var skyline: Skyline
+var traffic: Traffic               ## who is on the road
 var water: Node3D                  ## a district by the sea brings its own
 var sky: ShaderMaterial
 var env: Environment
@@ -147,6 +148,10 @@ func setup(world_index: int, at_x := 0.0) -> void:
 		water = (load("res://scripts/world/water.gd") as GDScript).new()
 		add_child(water)
 		water.setup(look.water, terrain)
+	traffic = Traffic.new()
+	add_child(traffic)
+	traffic.setup(look, terrain, int(def.seed))
+	traffic.water = water
 	skyline = Skyline.new()
 	add_child(skyline)
 	moon = Moon.new()
@@ -248,6 +253,9 @@ func show_view(x: float, y: float, dist: float, dt: float, tilt := 0.0) -> void:
 	var f := clampf(x / length if length < 1e6 else fposmod(x, Looks.STRETCH) / Looks.STRETCH, 0.0, 1.0)
 	apply_zone(lerpf(f, 1.0, smoothstep(0.0, 1.0, _late)))
 	city.show_view(x, half_width_at, dt)
+	traffic.beat = beat
+	traffic.letter = plane_at
+	traffic.show_view(x, half_width_at, dt)
 	if water:
 		water.show_view(x, half_width_at, dt)
 	skyline.show_view(x, half_width_at)

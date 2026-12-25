@@ -641,15 +641,39 @@ def wk_wall():
     return p
 
 
+def _scissor_half(p, k, big, y):
+    """One half, pivot at the origin, blade up, its handle on the side k. big: the loop for the fingers, else the one for the thumb."""
+    m = p.mark()
+    f = lambda pts: [(q[0] * k, q[1]) for q in pts][::k]
+    # the blade, ground on the side that cuts: a darker back, a bright edge
+    p.sheet(f([(-0.50, -0.9), (0.42, -0.9), (0.46, 0.6), (0.36, 3.6), (0.05, 7.5), (-0.10, 7.4), (-0.42, 3.4), (-0.54, 0.6)]), "#aab2c1", t=0.22, mat=TIN, bevel=0.06)
+    p.decal(f([(0.40, 0.75), (0.31, 3.6), (0.03, 7.1), (0.02, 3.5), (0.10, 0.75)]), "#e6ebf2", TIN, y=-0.02)
+    # the tang runs over to the other side and into the handle
+    p.sheet(f([(0.42, -0.8), (-0.50, -0.8), (-0.28, -1.5), (0.45, -3.0), (1.15, -2.7), (0.62, -1.5)][::-1]), "#99a1b1", t=0.22, mat=TIN, bevel=0.06)
+    # the loop: thick plastic, a lighter ridge all round
+    w, h = (1.42, 2.15) if big else (1.22, 1.55)
+    cx, cz = (1.72, -4.75) if big else (1.55, -4.20)
+    n = 34
+    o, i = circle(w, n, cx, cz, sq=h / w), circle(w - 0.52, n, cx, cz, sq=(h - 0.52) / (w - 0.52))
+    p.sheet(f(o), "#d1291f", t=0.66, mat=PLASTIC, holes=[f(i)], bevel=0.20).move(0, -0.26, 0)
+    p.sheet(f(circle(w - 0.17, n, cx, cz, sq=(h - 0.17) / (w - 0.17))), "#f0543f", t=0.10, mat=PLASTIC, holes=[f(circle(w - 0.33, n, cx, cz, sq=(h - 0.33) / (w - 0.33)))], bevel=0.04).move(0, -0.33, 0)
+    p.sheet(f(smooth([(0.10, -1.55), (0.72, -1.35), (1.55, -2.55), (1.45, -3.4), (0.60, -3.2)], 2)), "#d1291f", t=0.60, mat=PLASTIC, bevel=0.16).move(0, -0.22, 0)
+    p.group(m)
+    return p.turn(-k * 14, "Y").move(0, y, 0)
+
+
+def _peg(p, x, z, y, r=0.34):
+    """A wooden peg in the board, for hanging things on."""
+    p.tube(r, 1.5, "#c98d4a", 12, mat=WOOD, axis="Y").move(x, y, z)
+    return p.sheet(circle(r * 1.45, 16, x, z), "#e0ab66", t=0.3, mat=WOOD, bevel=0.09).move(0, y - 1.75, 0)
+
+
 def _scissors(p, x, z, s, deg, y):
     m = p.mark()
-    for k in (-1, 1):
-        n = p.mark()
-        p.sheet([(-0.35, 0), (0.35, 0), (0.12, 6.0), (0.0, 6.2)], "#cfd5df", t=0.25, mat=TIN, bevel=0.05)
-        p.sheet(circle(1.15, 20, 0.5 * k, -2.1, sq=1.35), "#d9322b", t=0.5, mat=PLASTIC, holes=[circle(0.72, 16, 0.5 * k, -2.1, sq=1.35)], bevel=0.1).move(0, -0.12, 0)
-        p.group(n)
-        p.turn(k * 13, "Y")
-    p.bolt(0, 0.4, 0.22, -0.2, BRASS)
+    _scissor_half(p, 1, True, 0.0)
+    _scissor_half(p, -1, False, -0.24)
+    p.bolt(0, 0, 0.34, -0.26, BRASS)
+    p.decal(rect(0.42, 0.09, 0, -0.045), INK, PAPER, y=-0.66)
     p.group(m)
     return p.size(s).turn(deg, "Y").move(x, y, z)
 
@@ -657,13 +681,19 @@ def _scissors(p, x, z, s, deg, y):
 def wk_tools():
     """What hangs on the wall."""
     p = Piece(155)
-    _scissors(p, -17, 7.5, 1.5, 180, -0.6)
+    # they hang by the big loop, so their weight lies under the peg
+    size_, deg = 1.18, 203.0
+    c, k = math.cos(math.radians(deg - 14)) * size_, math.sin(math.radians(deg - 14)) * size_
+    lx, lz = 1.72 * c - 4.75 * k, -1.72 * k - 4.75 * c
+    _scissors(p, -16.8 - lx, 10.2 - lz, size_, deg, -0.7)
+    _peg(p, -16.8, 10.2 + 1.36, -0.1, 0.40)
     p.sheet(rect(26, 3.0, 0, -1.5), "#e8b04a", t=0.4, mat=WOOD, bevel=0.08).move(6, -0.4, -7)
     for i in range(27):
         p.box(0.12, 0.03, (1.4 if i % 5 == 0 else 0.8), INK, mat=PAPER).move(6 - 12.6 + i * 0.97, -0.43, -5.55 - (1.4 if i % 5 == 0 else 0.8))
     for x, c, z in ((-6, "#d9a24a", 6), (1.5, "#2f8fd0", 5.0), (9.5, "#d9322b", 6.4)):
         p.sheet(circle(2.9, 34, x, z), c, t=1.6, mat=TAPE, holes=[circle(1.75, 26, x, z)], bevel=0.1).move(0, -1.6, 0)
         p.sheet(circle(1.8, 26, x, z), KRAFT, t=1.7, holes=[circle(1.45, 22, x, z)], bevel=0.05).move(0, -1.7, 0)
+        _peg(p, x, z + 1.06, -0.4)
     return p
 
 
