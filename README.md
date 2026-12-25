@@ -4,7 +4,7 @@
 
 ![The title: eight letters on chains above a neon street of cardboard, and the Moon](docs/pictures/title.webp)
 
-A side-view game about one paper plane in a gigantic city of cardboard, scrap and neon. Grab the letter, swing, let go.
+A side-view game about one paper plane in a gigantic city of cardboard, scrap and neon. Take the letter, throw it.
 It flies on real aerodynamics, lands, and the next throw starts where it came to rest. Six districts, 48.7 kilometres, lie
 between the window with the yellow curtains and the Moon.
 
@@ -15,11 +15,13 @@ between the window with the yellow curtains and the Moon.
 
 ## How it plays
 
-* **Throw** with the mouse or a finger: grab the plane, swing, let go while the hand is moving. The dotted line shows the
-  best angle; a full swing along it is a *crisp throw*.
+* **Throw** with the mouse or a finger: take the plane and it follows your hand wherever you go. Slide, let go while the hand
+  is moving, and it flies on the way your hand was going, as hard as your hand was fast. No slingshot, no aiming line. A quick
+  throw along the first coins is a *crisp throw*.
 * **Land.** A sign counts the distance, the letter hops along the map, and you throw again from that spot.
 * **Every third throw the workshop opens.** 18 upgrades, glued on like stamps and shown on your own plane in the wind tunnel
-  before you buy. *Flight Controls* let you steer: pull up too hard or too long and the plane stalls.
+  before you buy. *Flight Controls* is one stamp, and from then on you fly: W tilts the nose up, S down, from the moment
+  the letter leaves your hand. Climb too steeply and it runs out of speed and drops, as every paper plane does.
 * **Fly into things**: gusts to surf, pinwheels, firecrackers, kites, steam vents, great waves, comets. Each district brings
   its own, and its own upgrades.
 * **Cranes** that follow you home can be fed to Madame Crease, who folds fortunes. Every fold doubles it, every fold may tear
@@ -29,7 +31,7 @@ between the window with the yellow curtains and the Moon.
 
 | | Mouse and keys | Touch | Gamepad |
 |---|---|---|---|
-| Throw | drag and let go | swipe | |
+| Throw | take it, slide, let go | the same with a finger | |
 | Nose up, nose down | W, S or arrows | slide a finger up, down | left stick |
 | Brake, dive | A, D or arrows | | left stick |
 | Rubber band | Space | red button | A |

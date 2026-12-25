@@ -13,7 +13,7 @@ func _init() -> void:
 		var n := 0
 		for f in DirAccess.get_files_at("res://assets/props"):
 			var stem := f.trim_suffix(".import")
-			if f == stem or not stem.get_basename() in [id, id + "_x", id + "_key", id + "_neon", id + "_x_key", id + "_x_neon"]:
+			if f == stem or not stem.get_basename() in [id, id + "_x", id + "_v", id + "_key", id + "_neon", id + "_x_key", id + "_x_neon", id + "_v_key", id + "_v_neon"]:
 				continue
 			var c := ConfigFile.new()
 			c.load("res://assets/props/" + f)

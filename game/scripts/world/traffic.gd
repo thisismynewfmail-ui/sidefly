@@ -40,6 +40,7 @@ class Lane:
 	var units: Array[Unit] = []            ## in the order they drive
 	var gap := 2.5
 	var stop := INF                        ## the road ends here: they queue up in front of it, and nobody comes from the other side
+	var fresh := true                      ## not looked at yet
 
 
 var lanes: Array[Lane] = []
@@ -51,6 +52,7 @@ var letter := Vector2(0, 1e6)
 var water: Node3D                        ## the sea, if there is one: boats are mirrored in it
 var seed_ := 1
 var _wide := 2.4
+var _was := 1e9
 var _smoke := Color("cfc4d8")
 
 
@@ -73,6 +75,7 @@ func _lane(d: Dictionary) -> void:
 	l.air = d.get("air", false)
 	l.bob = d.get("bob", 0.8)
 	l.gap = d.get("gap", 2.5)
+	l.stop = d.get("stop", terrain.length - 7.0 if terrain.length < 1e6 else INF)       # a gate is not a tunnel
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([seed_, "road", d.z])
 	# the kinds take turns the way cards are dealt, so the same one never follows itself while there is another
@@ -152,6 +155,10 @@ func show_view(cx: float, half: Callable, dt: float) -> void:
 		return
 	_wide = maxf(2.4, (half.call(-100.0) - half.call(0.0)) / (100.0 * Stage.HALF))
 	on_road.clear()
+	if absf(cx - _was) > 60.0:                 # another place altogether: nobody has seen anybody yet
+		for l in lanes:
+			l.fresh = true
+	_was = cx
 	begin()
 	for l in lanes:
 		_drive(l, cx, half.call(l.z) + 12.0, minf(dt, 0.1))
@@ -181,7 +188,10 @@ func _drive(l: Lane, cx: float, hw: float, dt: float) -> void:
 		if absf(at - u.x) > 1.0:
 			u.shown = false
 		u.x = at
-		u.away = at > l.stop + (u.long if l.dir < 0.0 else 0.5)
+		# nobody disappears or turns up while somebody is watching
+		if l.fresh or absf(at - l.dir * u.long * 0.5 - cx) > hw + u.long * 0.5:
+			u.away = at > l.stop + (u.long if l.dir < 0.0 else 0.5)
+	l.fresh = false
 	for i in n:
 		var u := l.units[i]
 		if u.away:
@@ -199,8 +209,8 @@ func _drive(l: Lane, cx: float, hw: float, dt: float) -> void:
 			free = maxf(l.stop - u.x, 0.05)
 			dv = u.v
 		if l.air:
-			free = 1e6
-			dv = 0.0
+			free = maxf(l.stop - 4.0 - u.x, 0.05) if l.dir > 0.0 else 1e6
+			dv = u.v if free < 60.0 else 0.0
 		u.a = _wish(l, u, free, dv, dt)
 	for u in l.units:
 		if u.away:

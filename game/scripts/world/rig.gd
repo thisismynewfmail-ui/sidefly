@@ -65,6 +65,8 @@ var _share := G
 var _rho := 4.0
 var _cg := 1.0
 var _ends := PackedVector2Array()        ## the lowest points of nose and tail
+var _r0 := PackedFloat32Array()           ## the road under every axle and both ends, as this picture begins
+var _r1 := PackedFloat32Array()           ## and as it ends
 var _give := 0.3                          ## how far a wheel hangs down when there is no road under it
 var _fresh := true
 
@@ -92,6 +94,8 @@ func _init(d: Dictionary, s := 0.0) -> void:
 	var belly: float = d.get("belly", 0.45)
 	_ends.append(Vector2(float(d.tail), float(d.get("belly_tail", belly))))
 	_ends.append(Vector2(float(d.nose), float(d.get("belly_nose", belly))))
+	_r0.resize(_ax.size() + 2)
+	_r1.resize(_ax.size() + 2)
 	for q: Dictionary in d.parts:
 		var b := Bit.new()
 		b.d = q
@@ -124,11 +128,24 @@ func settle(at: float, road: Callable) -> void:
 	vy = 0.0
 	w = 0.0
 	_fresh = true
+	_look(x, road, _r1)
 	for b in bits:
 		b.o = Vector2.ZERO
 		b.ov = Vector2.ZERO
 		b.t = 0.0
 		b.tv = 0.0
+
+
+## The road below, once for every picture; between two pictures it is a straight line.
+func _look(at: float, road: Callable, into: PackedFloat32Array) -> void:
+	var sp := sin(p)
+	var cp := maxf(cos(p), 0.3)
+	var n := _ax.size()
+	for i in n:
+		into[i] = road.call(at + _ax[i] * cp - _r[i] * sp)
+	if not floats:
+		into[n] = road.call(at + _ends[0].x * cp - _ends[0].y * sp)
+		into[n + 1] = road.call(at + _ends[1].x * cp - _ends[1].y * sp)
 
 
 ## Move on to nx, where it goes nv, with the push acc. road.call(x) is the height of the street, or of the water.
@@ -142,14 +159,21 @@ func ride(dt: float, nx: float, nv: float, acc: float, road: Callable) -> void:
 	v = nv
 	a = acc
 	clock += dt
+	var was := _r0
+	_r0 = _r1
+	_r1 = was
+	_look(nx, road, _r1)
+	if _fresh:
+		_look(x0, road, _r0)
 	for s in n:
-		x = lerpf(x0, nx, (s + 1.0) / n)
-		_step(h, road)
+		var u := (s + 1.0) / n
+		x = lerpf(x0, nx, u)
+		_step(h, u)
 	_loose(dt, n, h)
 	_fresh = false
 
 
-func _step(h: float, road: Callable) -> void:
+func _step(h: float, u: float) -> void:
 	var fy := 0.0
 	var mo := 0.0
 	var sp := sin(p)
@@ -157,7 +181,7 @@ func _step(h: float, road: Callable) -> void:
 	for i in _ax.size():
 		var r := _r[i]
 		var arm := _ax[i]
-		var g: float = road.call(x + arm * cp - r * sp) + r / cp
+		var g := lerpf(_r0[i], _r1[i], u) + r / cp
 		var mount := y + sp * arm + r * cp - lift[i]
 		var mv := vy + w * arm
 		if floats:
@@ -188,8 +212,10 @@ func _step(h: float, road: Callable) -> void:
 		mo += f * arm
 	if not floats:
 		scrape = maxf(scrape - h * 2.0, 0.0)
+		var k := _ax.size()
 		for e in _ends:                                # chin and tail: they scrape, they do not dig
-			var c: float = road.call(x + e.x * cp - e.y * sp) + 0.03 - (y + sp * e.x + e.y * cp)
+			var c := lerpf(_r0[k], _r1[k], u) + 0.03 - (y + sp * e.x + e.y * cp)
+			k += 1
 			if c > 0.0:
 				var f := (_k * 6.0) * c - _c * 1.5 * minf(vy + w * e.x - v * sp, 0.0)
 				fy += f

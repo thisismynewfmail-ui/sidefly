@@ -59,10 +59,13 @@ distance, the progress rail, the purse and what is running at the moment.
 
 ### The throw
 
-Grab the letter, swing, let go while the hand is moving. The speed of the hand just before letting go sets power and angle. It
-is measured in *screen heights per second*, so every monitor plays the same. Pulling back and letting go without a swing works
-like a slingshot with less power, so nobody ever throws a dud. A dotted line shows the best angle for the plane as it is now;
-letting go close to it with a full swing is a **crisp throw**: faster, and worth extra coins.
+Take the letter and it is in your hand: it follows the mouse anywhere on the street, with a weight of its own. It lags a
+little, swings through when the hand stops, turns its nose into its own movement, bends its wings. Letting go hands over
+exactly what the hand gave it: same place, same direction, same speed on the screen, which then settles into the speed the
+arm can really throw (the Throwing Arm upgrade makes the arm stronger). The hand is measured in *screen heights per second*,
+so every monitor plays the same. A hand that is not moving only puts the letter down again: there is no slingshot, no pull
+to build up, no line to aim along. A quick throw close to the best angle for this plane is a **crisp throw**: faster, and
+worth extra coins. The first coins lie along it.
 
 ## 4. Flight physics (`scripts/flight/flight_model.gd`)
 
@@ -74,8 +77,21 @@ A rigid body in the side view, 240 steps a second, drawn in between.
 * Pitch: stability about a trim angle, damping, elevator, a nose that drops in the stall. Trim relaxes with speed because paper
   bends, which keeps hard throws from looping by themselves.
 * Everything that helps or hurts is **wind or thrust**, never a teleport (except the hole punch, which says so).
-* W and S pitch, A flares (brake), D tucks (fast, little lift). Pull too hard or too long and it stalls: shown on the plane,
-  heard, and explained by a card the first time.
+* Flight Controls is one stamp that switches steering on. W and S move flaps: they turn the nose and bend the wing at the same
+  moment, so the path follows the nose, smoothly, from the first instant after the hand has let go. A flares (brake), D tucks
+  (fast, little lift).
+* A stall is nobody's button and no event on the screen. Whoever holds the nose up trades speed for height until there is no
+  speed left; the paper starts to tremble, the wind goes quiet, the nose drops, and it flies again once it is fast enough.
+
+### What else has weight
+
+* **Vehicles** (`scripts/world/rig.gd`, [VEHICLES.md](VEHICLES.md)): axles follow the street, bodies sit on springs between
+  them, wheels turn exactly as far as they roll, loads and drivers feel every hill and every braking. Drivers keep their
+  distance, crawl up hills, brake for a landing next to them, are rocked by the wind the letter surfs on, and queue at the gate.
+* **The 4:15** runs on its own track a step behind the letter, so it never hides it. The engine pulls, every hill pulls too, and
+  each wagon leans with its two axles. Its roofs are the only moving ground a letter can land on (`FlightSession.roof`).
+* **Cranes** that follow the letter fly along the way it took, but above every hill and every roof.
+* `tests/clip.gd` measures for a whole district what sinks into the street, stands in a lane or hides the letter.
 
 ## 5. Districts
 

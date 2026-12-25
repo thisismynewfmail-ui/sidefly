@@ -94,7 +94,7 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 
 
 func _special(sp: Dictionary, _i: int) -> void:
-	_add(String(sp.kind), float(sp.x), 130.0, sp)
+	_add(String(sp.kind), float(sp.x), 130.0 + 1.7 * float(sp.get("run", 0.0)), sp)          # a train is also where its rails are
 
 
 ## A new throw brings a new level: whoever ran away, flew off or fell asleep is back in their place.

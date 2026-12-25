@@ -5,6 +5,7 @@ extends District
 const CABINS := 8
 const ROPE := 72.0                       ## metres of tape between the two reels of the lift
 const REEL := 6.6
+const SPINNER := 2.35                    ## radius of the record a whirlwind dances on
 const BEAMS := [[-24.0, Color(1.0, 0.18, 0.60, 0.85), 0.62], [-9.0, Color(0.20, 0.55, 1.0, 0.70), 0.20], [9.0, Color(0.63, 0.30, 1.0, 0.70), -0.22], [24.0, Color(0.20, 0.55, 1.0, 0.85), -0.60]]   ## x, light, lean
 
 ## Light with nothing to land on: searchlights, the rays of a mirror ball, and its flecks wandering over the pavement.
@@ -212,11 +213,15 @@ func hop(shift := 0.0) -> float:
 
 # --- headphones, left standing after the loudest night of the year ---------------------------------------------------------------
 
+## They stand on the pavement and nowhere else: behind them the road is open.
 func make_arch(a: Landmarks.Actor) -> Node3D:
-	var n := bent("my_arch")
-	if n == null:
+	var arch := bent("my_arch")
+	if arch == null:
 		return null
-	n.position = Vector3(a.x, -0.05, -6.0)
+	var n := Node3D.new()
+	n.position = Vector3(a.x, -0.05, -3.0)
+	arch.scale.z = 0.43
+	n.add_child(arch)
 	var y := ground(a.x) + 29.4
 	var ball := hang(n, "my_globe", "Ball", Vector3(0, y, 0))
 	if ball:
@@ -224,9 +229,9 @@ func make_arch(a: Landmarks.Actor) -> Node3D:
 		rays.name = "Rays"
 		rays.position = Vector3(0, y, -0.6)
 		n.add_child(rays)
-		var flecks := light(2, Vector2(34, 30), Color(1.0, 0.50, 0.85, 0.55))
+		var flecks := light(2, Vector2(34, 22), Color(1.0, 0.50, 0.85, 0.55))
 		flecks.name = "Flecks"
-		flecks.position = Vector3(0, 0.16, 0)
+		flecks.position = Vector3(0, 0.16, -3.0)
 		n.add_child(flecks)
 	return n
 
@@ -253,7 +258,6 @@ func make_train(a: Landmarks.Actor) -> Node3D:
 	if not kit.has("my_platform") or not fleet.load_set("mixtape"):
 		fleet.free()
 		return null
-	a.reach = float(a.data.run) * 1.6 + 170.0     # it is still the same train at the end of its ride
 	var n := Node3D.new()
 	var station := bent("my_platform")
 	station.position = Vector3(a.x - 1.0, -0.05, -3.62)
@@ -583,6 +587,8 @@ func air_source(kind: StringName, half: float) -> Node3D:
 				return null
 			for i in 2:
 				hang(n, "my_cone", "Cone%d" % i, Vector3(-5.4 if i == 0 else 5.4, 4.12, -0.15))
+			n.scale.z = 0.51                       # between the kerb and the letter there are four metres
+			n.position.z = 1.67
 			return n
 		&"devil":
 			if not kit.has("my_disc"):
@@ -592,14 +598,15 @@ func air_source(kind: StringName, half: float) -> Node3D:
 			tip.name = "Tip"
 			n.add_child(tip)
 			var d := hang(tip, "my_disc", "Disc")
-			d.scale = Vector3.ONE * (half + 0.4) / 7.0
+			d.scale = Vector3.ONE * SPINNER / 7.0
+			n.position.z = 0.9
 			return n
 		&"sink":
 			return box("my_horn")
 	return null
 
 
-func play_air_source(kind: StringName, node: Node3D, on: float, _dt: float) -> void:
+func play_air_source(kind: StringName, node: Node3D, on: float, dt: float) -> void:
 	var t := Stage.now
 	match kind:
 		&"thermal", &"vent":
@@ -614,9 +621,20 @@ func play_air_source(kind: StringName, node: Node3D, on: float, _dt: float) -> v
 				c.scale = Vector3.ONE * 0.53
 		&"devil":                                  # a record that has lost its player, still spinning
 			var tip := node.get_node("Tip") as Node3D
-			tip.rotation = Vector3(-1.18 + 0.10 * sin(t * 5.3), 0.0, 0.10 * cos(t * 5.3))
-			tip.position.y = 1.5 + 0.15 * sin(t * 10.6) + ground(node.global_position.x) - node.global_position.y
+			# it spins the way a coin spins before it lies down: flat over the pavement, leaning now this way, now that way.
+			# It follows the hill, and its lowest edge never touches the ground
+			var x := node.global_position.x
+			var hill := atan(gen.terrain.slope(x))
+			var lean := 0.34 + 0.10 * sin(t * 5.3)
+			var side := 0.10 * cos(t * 5.3)
+			tip.basis = Basis(Vector3.BACK, hill + side) * Basis(Vector3.RIGHT, -PI * 0.5 + lean)
+			tip.position.y = ground(x) - node.global_position.y + SPINNER * sin(lean + 0.03) / cos(hill) + 0.32
 			(tip.get_node("Disc") as Node3D).rotation.z = -t * 9.0
+			if fx.r(0, 1) < dt * 14.0:
+				var a := fx.r(0.0, TAU)
+				var rim := Vector3(x + cos(a) * SPINNER, 0.0, node.global_position.z + sin(a) * SPINNER)
+				rim.y = ground(rim.x) + 0.25
+				fx.put(Fx.SCRAP if fx.r(0, 1) < 0.5 else Fx.PUFF, rim, Vector3(-sin(a) * 6.0, fx.r(1.0, 4.5), cos(a) * 2.0), fx.r(0.16, 0.34), fx.r(0.6, 1.1), Color("cdb6dc"), 0.0, 1.5, 1.2, fx.r(-6, 6), 0.0, 0.5)
 		&"sink":
 			node.rotation.z = 0.05 * sin(t * 0.9)
 			node.scale = Vector3(1.0 - 0.03 * kick(), 1.0 + 0.03 * kick(), 1.0)

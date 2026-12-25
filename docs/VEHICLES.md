@@ -43,7 +43,7 @@ The finished example is Mixtape Mile: `art/mixtape_v.py`. Read it together with 
 * Triangles: up to about 6,000 for a body, 900 for a wheel, 800 for a loose part, 45,000 for the whole set. Every kind of
   piece is a draw call: share wheels, drivers, aerials between vehicles.
 * `PROPS = [(name, function, light weight), …]`, `AIRBORNE` = everything that is not a body, `NEON_POWER = 14.0`.
-  Names start with a two-letter prefix of your own; none may end in `_wheel`, `_col`, `_rigid`, `_vehicle`, `_occ`, `_loop`.
+  Names start with a two-letter prefix of your own; none may contain `_deck` (the light baker takes that for a piece of street) or end in `_wheel`, `_col`, `_rigid`, `_vehicle`, `_occ`, `_loop`.
 
 ## `RIGS`: how it belongs together
 

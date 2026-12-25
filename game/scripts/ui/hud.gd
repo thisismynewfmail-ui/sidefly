@@ -229,7 +229,7 @@ func _draw() -> void:
 		var fs := 46
 		var tw := Ui.width(Ui.HAND, _hint_text, fs) + 90.0
 		var at := Vector2(w * 0.5, h - (74.0 if w > h else 52.0) + 150.0 * (1.0 - Ui.ease_out(_hint)))
-		var letter := play.on_screen(play.held)
+		var letter := play.on_screen(play._anchor)                    # where it was taken from: the strip does not run after the hand
 		if letter.y > h - 260.0:                                      # the hand that shows how starts here: leave it room
 			at.x = clampf(letter.x + 110.0 + tw * 0.5, w * 0.5, maxf(w * 0.5, w - tw * 0.5 - 24.0))
 		var r := Rect2(at.x - tw * 0.5, at.y - 36, tw, 72)

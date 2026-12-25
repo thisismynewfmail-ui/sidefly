@@ -10,6 +10,7 @@ extends RefCounted
 ##        [jerk, x, y, x, y]  a whole swing between two pictures
 ##        [cards, 1]  read help cards while waiting, with a picture of each        [swing, seconds, degrees, how far]  throw with the mouse
 ##        [toss, [[dx, dy, seconds, picture?], ...]]  take the letter, move it to those places (shares of the height, from where it lay), let go
+##        [ride, wagon 0-4]  puts the flying letter above the train that has just left      [birds, n]  so many cranes follow it
 ##        [buy, id]  [throw, power, degrees]  [put, x]  [call, "path.to.method", args...]  [set, "path.to.property", value]
 
 const DT := 1.0 / 30.0
@@ -527,6 +528,22 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 			"monkey": await monkey(float(q[1]), int(q[2]), float(q[3]))
 			"throw": main.play.throw(q[1], deg_to_rad(q[2]))
 			"put": main.play.place(q[1])
+			"birds":
+				for i in int(q[1]):
+					var b: Birds.Bird = main.play.items.birds.add(main.play.items.me + Vector3(-3.0 - i, 2.0, 0.0), i)
+					b.data = {"t": 0.0}
+					main.play.items._train.append(b)
+			"ride":
+				var ses: FlightSession = main.play.session
+				for sp: Dictionary in ses.gen.specials:
+					if sp.kind == &"train" and sp.has("t0"):
+						ses.m.x = float(sp.x) + FlightSession.TRAIN_STOP + float(sp.go) - float(FlightSession.TRAIN_CARS[int(q[1])][0])
+						ses.m.y = float(ses.roof(ses.m.x).top) + 1.5
+						ses.m.vx = float(sp.v)
+						ses.m.vy = -1.5
+						ses.m.theta = 0.0
+						ses.m.omega = 0.0
+						print("RIDE ", sp.go, " ", sp.v)
 			"call":
 				var r := resolve(q[1])
 				(r[0] as Object).callv(r[1], q.slice(2))

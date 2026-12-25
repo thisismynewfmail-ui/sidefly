@@ -44,6 +44,8 @@ var terrain: Terrain
 var length := 1000.0
 var clear: Array[Vector2] = []       ## stretches of street kept free for set pieces
 
+var kerb := -1e9                     ## what stands on the pavement ends here, or somebody drives into it
+
 var still_mat: ShaderMaterial        ## no growing, no bending: movers, portraits
 var still_print: ShaderMaterial
 
@@ -53,6 +55,9 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 	length = t.length
 	seed_ = int(Worlds.get_def(world_index).seed)
 	_load_set(look.set, look)
+	for d: Dictionary in look.get("road", []):
+		if not d.get("air", false) and float(d.z) < -4.0:
+			kerb = maxf(kerb, float(d.z) + 0.62)
 	var n := 0
 	for d: Dictionary in look.lanes:
 		var l := Lane.new()
@@ -224,7 +229,11 @@ func _chunk(l: Lane, k: int) -> Array:
 						free = false
 				if free and x > float(l.d.get("start", -1e9)):
 					var b := Basis.from_scale(Vector3.ONE * s).rotated(Vector3.UP, r.randf_range(-0.12, 0.12))
-					out.append([nm, Transform3D(b, Vector3(x - p.x0 * s, l.y, l.z + r.randf_range(-1.0, 1.0) * float(l.d.get("depth", 1.0)))), Color(r.randf(), 0.0, 0, 0)])
+					var z := l.z + r.randf_range(-1.0, 1.0) * float(l.d.get("depth", 1.0))
+					if l.z > -12.0:                          # between the letter and the first lane, whatever its size
+						var box := p.mesh.get_aabb()
+						z = minf(maxf(z, kerb - box.position.z * s), -0.8 - box.end.z * s)
+					out.append([nm, Transform3D(b, Vector3(x - p.x0 * s, l.y, z)), Color(r.randf(), 0.0, 0, 0)])
 				x += p.w * s + r.randf_range(l.d.gap[0], l.d.gap[1])
 		"air":
 			if r.randf() < float(l.d.get("chance", 0.6)):

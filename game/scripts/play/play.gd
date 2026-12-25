@@ -15,6 +15,7 @@ const HAND := 2.3                        ## height the letter waits at; what a t
 const ROOM := Rect2(-9.5, -1.85, 18.5, 11.2)      ## metres around that place where the hand may take it: nearly everywhere one can see
 const STRETCH := 1.4                     ## and so far an arm gives beyond
 const FULL := 2.6                        ## screen heights per second of a full-power throw
+const FULL_TOUCH := 4.4                  ## a finger crosses a small screen much faster than a mouse a large one
 const SLOW := 0.32                       ## slower than this the hand only puts it down
 const WINDOW := 0.07                     ## seconds of movement that count at the release
 
@@ -378,12 +379,16 @@ func release() -> void:
 		Audio.loop("wind", 0.0)
 		fumbled.emit("still" if _grab_t > 0.12 else "click")
 		return
-	throw(power_of(v.length()), v.angle(), v * _tall())
+	throw(power_of(v.length(), full()), v.angle(), v * _tall())
+
+
+func full() -> float:
+	return FULL_TOUCH if touch else FULL
 
 
 ## What a hand is worth that moves so many screen heights in a second, 0..1.
-static func power_of(v: float) -> float:
-	return pow(clampf(v / FULL, 0.0, 1.0), 0.9)
+static func power_of(v: float, all := FULL) -> float:
+	return pow(clampf(v / all, 0.0, 1.0), 0.9)
 
 
 ## Metres from the top of the picture to the bottom, where the letter flies.
@@ -486,7 +491,7 @@ func _process(real_dt: float) -> void:
 			var k := lerpf(plane.scale.x, big, 1.0 - exp(-real_dt * 7.0))
 			plane.scale = Vector3.ONE * (k if absf(k - big) > 0.002 else big)
 		var tail := p - Vector2(cos(plane.body.rotation.z), sin(plane.body.rotation.z)) * 0.9 * (1.0 if session.dir > 0.0 else -1.0)
-		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT or mode == Mode.HELD and power_of(held_v.length() / _tall()) > 0.86, dt)
+		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT or mode == Mode.HELD and power_of(held_v.length() / _tall(), full()) > 0.86, dt)
 		_shade(p)
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
@@ -607,7 +612,7 @@ func _in_hand(dt: float) -> void:
 		held_w = 0.0
 	held.y = maxf(held.y, gen.ground(held.x) + 0.36)
 	plane.in_hand(held_a, held_v, (held_v - was) / maxf(dt, 0.001), 1.0, dt)
-	var fast := clampf(held_v.length() / (FULL * _tall()), 0.0, 1.0)
+	var fast := clampf(held_v.length() / (full() * _tall()), 0.0, 1.0)
 	Audio.loop("wind", fast * fast * 0.5, 0.7 + 0.9 * fast)
 	if fast > 0.3 and fx.r(0, 1) < dt * 60.0 * fast:
 		fx.put(Fx.STREAK, Vector3(held.x, held.y, 0.1) + fx.dir() * 0.9, Vector3(held_v.x, held_v.y, 0) * 0.35, 0.07, 0.22, Color("dff4ff"), 0.7 * fast, 0.0, 1.0, 0.0, 0.5)
@@ -696,11 +701,15 @@ func _effects(dt: float) -> void:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 1.2 * s.dir, p.y - m.height + 0.1, 0.4), 1, 2.0, _dust(), 0.7)
 	if m.height < 3.4 and sp > 7.5 and Stage.now - _honked > 3.2 and s.phase == FlightSession.Phase.AIR:
-		for c in stage.city.on_road:                         # somebody down there has the right of way
+		for c in stage.traffic.on_road:                      # somebody down there has the right of way
 			if absf(c - p.x) < 5.0:
 				_honked = Stage.now
 				Audio.sfx("horn", 0.38, fx.r(0.86, 1.22))
 				break
+	for w in s.waves:                                        # the wind that runs along the street rocks whatever drives there
+		stage.traffic.blow(w.x, 8.0, dt * (3.4 if w.big else 2.2))
+	if (s.t_comet > 0.0 or s.t_bolt > 0.0) and m.height < 14.0:
+		stage.traffic.blow(p.x - 2.0 * s.dir, 9.0, dt * 2.6)
 	if s.phase == FlightSession.Phase.GROUND and m.touching and sp > 2.5 and Stage.now - _last_puff > 0.045:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 0.7 * s.dir, p.y - 0.2, 0.4), 1, 2.0 + sp * 0.15, _dust(), 0.6)
@@ -757,6 +766,7 @@ func _react(e: Dictionary) -> void:
 			fx.puff(p - Vector3(0, 0.3, 0), 5 + int(hit * 8), 3.0 + hit * 4.0, _dust())
 			fx.scraps(p, Vector3(float(e.speed) * 0.3, 4.0 * hit, 0), int(3 + hit * 6), [Color("c9a26a"), Pal.PAPER], 0.14)
 			stage.shake(hit * 0.7)
+			stage.traffic.startle(p.x, 6.0 + 12.0 * hit)
 			Audio.sfx("land", 0.4 + 0.6 * hit, 1.1 - 0.25 * hit)
 		&"stall":
 			Audio.sfx("stall", 0.45)                        # the paper flutters and the wind goes quiet, no more than that

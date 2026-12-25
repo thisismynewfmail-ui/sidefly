@@ -639,7 +639,7 @@ def mv_scarf():
 
 
 # --- the turntable truck -------------------------------------------------------------------------------------------------------------------
-def mv_deck():
+def mv_turn():
     """A record player on its side goes to the party. Everybody can see what is on."""
     p = Piece(370)
     cream, orange = "#efe0b8", "#e8702a"
@@ -743,7 +743,7 @@ def mv_taxi():
     p.box(0.26, 0.10, 0.08, CHROME, mat=TIN, bottom=True).move(0.18, -0.10, 1.98)
     # the lamp on the roof
     pillow(p, rrect(1.30, 0.50, 0.12, -0.05, 3.52, n=3), blk, 0.7, 0.08, 2, PLASTIC).move(0, 0.8, 0)
-    p.neon_text("TAXI", 0.40, WARM, -0.05, 0.76, 3.63, glow=3.0)
+    p.neon_text("TAXI", 0.42, WARM, -0.05, 0.74, 3.62, r=0.10, glow=2.2)
     fender(p, -ax, r, 1.05, 4, 178, 0.62, blk, 0.10, -0.24)
     fender(p, ax, r, 1.05, 2, 176, 0.62, blk, 0.10, -0.24)
     headlamp(p, -3.40, 1.40, 0.26, -1, -0.04, long=9.0)
@@ -966,10 +966,10 @@ PROPS = [
     ("mv_aerial", mv_aerial, 0.8), ("mv_aerial2", mv_aerial2, 0.8), ("mv_cone", mv_cone, 1.2), ("mv_brake", mv_brake, 0.3), ("mv_lantern", mv_lantern, 0.8), ("mv_cord", mv_cord, 0.8), ("mv_scarf", mv_scarf, 0.8),
     ("mv_platter", mv_platter, 1.1), ("mv_tone", mv_tone, 0.8), ("mv_needle", mv_needle, 0.8), ("mv_hammers", mv_hammers, 0.9), ("mv_candles", mv_candles, 0.8),
     ("mv_prop", mv_prop, 0.8), ("mv_speaker", mv_speaker, 1.2),
-    ("mv_coupe", mv_coupe, 1.5), ("mv_van", mv_van, 1.4), ("mv_scoot", mv_scoot, 1.5), ("mv_deck", mv_deck, 1.3), ("mv_taxi", mv_taxi, 1.4), ("mv_bus", mv_bus, 1.2), ("mv_limo", mv_limo, 1.3), ("mv_ball", mv_ball, 1.1),
+    ("mv_coupe", mv_coupe, 1.5), ("mv_van", mv_van, 1.4), ("mv_scoot", mv_scoot, 1.5), ("mv_turn", mv_turn, 1.3), ("mv_taxi", mv_taxi, 1.4), ("mv_bus", mv_bus, 1.2), ("mv_limo", mv_limo, 1.3), ("mv_ball", mv_ball, 1.1),
     ("mv_loco", mv_loco, 1.5), ("mv_wag_a", mv_wag_a, 1.3), ("mv_wag_b", mv_wag_b, 1.3), ("mv_wag_tail", mv_wag_tail, 1.3), ("mv_rail", mv_rail, 0.5),
 ]
-_BODIES = ("mv_coupe", "mv_van", "mv_scoot", "mv_deck", "mv_taxi", "mv_bus", "mv_limo", "mv_loco", "mv_wag_a", "mv_wag_b", "mv_wag_tail")
+_BODIES = ("mv_coupe", "mv_van", "mv_scoot", "mv_turn", "mv_taxi", "mv_bus", "mv_limo", "mv_loco", "mv_wag_a", "mv_wag_b", "mv_wag_tail")
 AIRBORNE = tuple(q[0] for q in PROPS if q[0] not in _BODIES)
 _TRAIN = dict(axles=[(-1.2, 0.62), (1.2, 0.62)], wheels="mv_w_train", track=(0.12, 2.25), hz=4.2, damp=0.45, cg=0.5, belly=0.75, nose=2.0, tail=-2.0, high=ROOF)
 _PEOPLE = [("mv_reel", (-0.80, 0.30, 2.41), "spin", dict(gear=0.20)), ("mv_reel", (0.80, 0.30, 2.41), "spin", dict(gear=0.26)),
@@ -994,7 +994,7 @@ RIGS = {
                          ("mv_scarf", (-0.72, 0.66, 2.34), "whip", dict(hz=1.3, damp=0.10, len=1.0, dir=180, wind=0.010)),
                          ("mv_cord", (-1.70, 0.75, 1.12), "whip", dict(hz=0.9, damp=0.10, len=1.8, dir=180, wind=0.004)),
                          ("mv_brake", (-1.42, 0.30, 1.56), "brake")]),
-    "deck": dict(body="mv_deck", nose=4.65, tail=-4.4, high=4.8, axles=[(-2.62, 1.0), (2.62, 1.0)], wheels="mv_w_gold", track=(0.10, 2.4),
+    "deck": dict(body="mv_turn", nose=4.65, tail=-4.4, high=4.8, axles=[(-2.62, 1.0), (2.62, 1.0)], wheels="mv_w_gold", track=(0.10, 2.4),
                  hz=1.5, damp=0.24, cg=1.7, pull=2.8, top=0.92, belly=0.70, belly_nose=0.76, belly_tail=0.74, puff=(-4.4, 0.6, 0.9),
                  parts=[("mv_platter", (-1.86, -0.20, 3.14), "spin", dict(idle=0.555)), ("mv_tone", (0.58, -0.30, 4.02), "wag", dict(amp=0.035, hz=0.12, mid=0.04)),
                         ("mv_sock", (2.42, 1.0, 1.82), "bob", dict(hz=2.1, damp=0.16, far=0.24, lean=0.8, nod=0.06)),

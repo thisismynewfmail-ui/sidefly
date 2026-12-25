@@ -21,7 +21,7 @@ static func get_set(id: String) -> SetKit:
 			for m: Array in [k.still, k.drop]:
 				(m[1] as ShaderMaterial).render_priority = 30
 				(m[2] as ShaderMaterial).render_priority = 10
-		elif not Parcels.here(id.trim_suffix("_x")):
+		elif not Parcels.here(id.trim_suffix("_x").trim_suffix("_v")):
 			return k                                    # still on its way, ask again later
 		_sets[id] = k
 	return _sets[id]

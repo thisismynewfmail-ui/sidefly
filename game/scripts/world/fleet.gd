@@ -8,7 +8,8 @@ const ROOM := 8                            ## pools grow in steps of so many
 
 class Pool:
 	var mm: Array[MultiMesh] = []
-	var buf := PackedFloat32Array()
+	var ink: Array[Color] = []             ## what every place in the row looks like already
+	var seeds := PackedFloat32Array()
 	var n := 0
 	var cap := 0
 
@@ -68,41 +69,32 @@ func begin() -> void:
 		(pools[id] as Pool).n = 0
 
 
+## One more of these, here. Only what has changed since the last picture is sent on.
 func put(id: String, t: Transform3D, seed_ := 0.0, col := Color.WHITE) -> void:
-	var p := _pool(id)
-	if p.n >= p.cap:
+	var p: Pool = pools.get(id)
+	if p == null:
+		p = _pool(id)
+	var i := p.n
+	p.n += 1
+	if i >= p.cap:
 		p.cap += ROOM
-		p.buf.resize(p.cap * 20)
+		p.ink.resize(p.cap)
+		p.seeds.resize(p.cap)
 		for mm in p.mm:
 			mm.instance_count = p.cap
-	var i := p.n * 20
-	var b := p.buf
-	var x := t.basis.x
-	var y := t.basis.y
-	var z := t.basis.z
-	var o := t.origin
-	b[i] = x.x
-	b[i + 1] = y.x
-	b[i + 2] = z.x
-	b[i + 3] = o.x
-	b[i + 4] = x.y
-	b[i + 5] = y.y
-	b[i + 6] = z.y
-	b[i + 7] = o.y
-	b[i + 8] = x.z
-	b[i + 9] = y.z
-	b[i + 10] = z.z
-	b[i + 11] = o.z
-	b[i + 12] = col.r
-	b[i + 13] = col.g
-	b[i + 14] = col.b
-	b[i + 15] = 1.0
-	b[i + 16] = seed_
-	b[i + 17] = 0.0
-	b[i + 18] = 0.0
-	b[i + 19] = 0.0
-	p.buf = b
-	p.n += 1
+		for k in p.cap:
+			p.ink[k] = Color(-1, 0, 0)
+			p.seeds[k] = -1.0
+	for mm in p.mm:
+		mm.set_instance_transform(i, t)
+	if p.ink[i] != col:
+		p.ink[i] = col
+		for mm in p.mm:
+			mm.set_instance_color(i, Color(col.r, col.g, col.b, 1.0))
+	if p.seeds[i] != seed_:
+		p.seeds[i] = seed_
+		for mm in p.mm:
+			mm.set_instance_custom_data(i, Color(seed_, 0.0, 0.0, 0.0))
 
 
 ## Everything that belongs to one vehicle.
@@ -128,6 +120,5 @@ func flush() -> void:
 	for id: String in pools:
 		var p: Pool = pools[id]
 		for mm in p.mm:
-			mm.visible_instance_count = p.n
-			if p.n:
-				mm.buffer = p.buf
+			if mm.visible_instance_count != p.n:
+				mm.visible_instance_count = p.n
