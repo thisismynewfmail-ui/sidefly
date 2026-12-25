@@ -7,6 +7,7 @@ signal choice(what: String)                ## map, logbook, title, reset, throw
 
 var on := ""
 var host := ""                             ## where it was opened: "title" or "play"
+var flying := false                        ## in mid-air there is no way out but down
 var pause_: Hang
 var set_: Hang
 var sure: Hang
@@ -29,6 +30,7 @@ func _init() -> void:
 		b.position = Vector2(60, 118 + _pause_btns.size() * 100)
 		b.pressed.connect(func() -> void: _pick(q[3]))
 		pause_.add_child(b)
+		b.set_meta("what", q[3])
 		_pause_btns.append(b)
 	set_ = _hang(Vector2(820, 770), "Settings")
 	var y := 150.0
@@ -89,6 +91,14 @@ func _hang(s: Vector2, title: String) -> Hang:
 func open(what := "pause", from := "play") -> void:
 	host = from
 	visible = true
+	var y := 118.0
+	for b in _pause_btns:
+		b.visible = not (flying and String(b.get_meta("what")) in ["map", "title"])
+		if b.visible:
+			b.position.y = y
+			y += 100.0
+	pause_.size.y = y + 26.0
+	(pause_.get_child(0) as Control).size = pause_.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_back = "" if what != "pause" else "pause"
 	_show(what)

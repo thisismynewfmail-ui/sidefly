@@ -31,6 +31,7 @@ const UPS := {
 	"gyro": {"text": "It feels a stall coming and eases the nose down for you. You can pull harder now."},
 	"sail": {"text": "Starlight pushes you when you fly high. Climb above the roofs and stay there."},
 	"comet": {"text": "After every kick, gust or rocket your tail glitters. While it does, coins count double."},
+	"bone": {"text": "A smooth old tool that calms the paper. Madame Crease's folds hold more often, and the number in the crystal ball says how often."},
 }
 
 var on := false
@@ -68,7 +69,52 @@ static func for_power(id: String) -> Dictionary:
 		var p: Dictionary = Powers.PLACES[id]
 		return {"title": p.name, "text": p.text, "pic": {"thermal": "pw_gust", "vent": "pw_gust", "jet": "pw_gust", "devil": "pw_gust", "well": "moon", "sink": "g_down", "rain": "g_down"}[id], "ink": p.ink, "kicker": "In the air"}
 	var q: Dictionary = Powers.LIST[id]
-	return {"title": q.name, "text": q.text, "pic": "pw_" + id, "ink": q.ink, "tip": q.get("tip", ""), "kicker": "You found"}
+	var tip: String = q.get("early", "") if q.has("early") and Game.level("steer") == 0 else q.get("tip", "")   # no advice nobody can follow yet
+	return {"title": q.name, "text": q.text, "pic": "pw_" + id, "ink": q.ink, "tip": tip, "kicker": "You found"}
+
+
+const THROW := {"title": "Throwing", "kicker": "The basics", "ink": "red", "pic": "hand_grab",
+	"text": "Grab the letter, pull back a little, swing forward and let go while your hand is still moving. The faster the swing, the harder the throw.",
+	"tip": "The dotted line shows the best angle. A full swing along it is a crisp throw: faster, and worth extra coins."}
+const LAND := {"title": "Your journey", "kicker": "The basics", "ink": "blue", "pic": "plane_letter",
+	"text": "The letter stays where it lands, and the next throw starts there. Metres and coins fill your purse; every third throw the workshop opens.",
+	"tip": "Fewer throws across a district earn a better postal class."}
+const STALL := {"title": "Stalling", "kicker": "Too steep, too slow", "ink": "red", "pic": "g_down",
+	"text": "Pull up too hard and the wings lose their grip on the air. Let go of W, dip the nose with S, and fly on once you are fast again.",
+	"touch": "Pull up too hard and the wings lose their grip on the air. Let go, slide down to dip the nose, and fly on once you are fast again."}
+
+const BIRD := {"title": "A wild crane", "kicker": "You caught", "ink": "violet", "pic": "crane",
+	"text": "It follows you now, and it comes home with you wherever you land. Cranes never cost you a thing in the air.",
+	"tip": "Keep them. Somebody at the workshop is very fond of cranes."}
+const MADAME := {"title": "Madame Crease", "kicker": "Fortunes, freshly folded", "ink": "violet", "pic": "mad_open",
+	"text": "Three cranes buy a fortune; a second one on the same visit costs six. Every fold doubles it, and every fold may tear it. Keep it whenever you like.",
+	"tip": "The crystal ball shows how often the next fold holds. It never lies."}
+const SNAPPER := {"title": "The Snapper", "kicker": "In the air", "ink": "violet", "pic": "snapper",
+	"text": "Fly through while its mouth is open, and everything you picked up since the last one counts twice. If it shuts on you, it keeps half.",
+	"tip": "Watch the rhythm. It opens and shuts like clockwork."}
+
+
+## Every card met so far, for the handbook.
+static func known() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [THROW, LAND]
+	for u in Upgrades.LIST:
+		if Game.level(u.id) > 0:
+			out.append(for_upgrade(u.id))
+			if u.id == "steer":
+				out.append(STALL)
+	if Game.d.seen.has("bird"):
+		out.append(BIRD)
+	if Game.d.seen.has("madame"):
+		out.append(MADAME)
+	if Game.d.seen.has("snapper"):
+		out.append(SNAPPER)
+	for id: String in Powers.LIST:
+		if Game.d.seen.has("pw_" + id):
+			out.append(for_power(id))
+	for id: String in Powers.PLACES:
+		if Game.d.seen.has("pl_" + id):
+			out.append(for_power(id))
+	return out
 
 
 func open(d: Dictionary) -> void:
@@ -113,13 +159,18 @@ func _layout() -> void:
 	if _keys().size() > 0:
 		h += 104.0
 	if String(data.get("tip", "")) != "":
-		h += 74.0
+		h += maxf(74.0, Ui.lines(Ui.HAND, String(data.tip), _tip_width(w), 34).size() * 34.0 + 14.0)
 	if tall:
 		h += 190.0
 	board.size = Vector2(w, h)
 	board.home = Vector2((s.x - w) * 0.5, maxf(70.0, (s.y - h) * 0.42))
 	(board.get_child(0) as Control).size = board.size
 	ok.position = Vector2(w - ok.size.x - 54.0, h - 62.0)
+
+
+## The tip keeps clear of the button in the corner.
+func _tip_width(w: float) -> float:
+	return w - 116.0 if w < 760.0 else w - ok.size.x - 54.0 - 58.0 - 30.0
 
 
 func _keys() -> Array:
@@ -221,7 +272,7 @@ class Face extends Control:
 				kx += Ui.say(self, Ui.TEXT, k[1], Vector2(kx, y), 32, ink) + 34.0
 			y += 44.0
 		if String(d.get("tip", "")) != "":
-			Ui.write(self, Ui.HAND, d.tip, Rect2(58.0, y + 12.0, w - 116.0 - (0.0 if tall else 200.0), 90), 34, Color("a02818"), HORIZONTAL_ALIGNMENT_LEFT, 1.0)
+			Ui.write(self, Ui.HAND, d.tip, Rect2(58.0, y + 12.0, o._tip_width(w), 90), 34, Color("a02818"), HORIZONTAL_ALIGNMENT_LEFT, 1.0)
 
 
 ## A wooden hand shows how to throw, over and over, until the player does it.

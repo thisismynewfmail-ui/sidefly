@@ -39,14 +39,15 @@ static func info(id: String) -> Array:
 ## A picture of a part or an item at a size, centred. Returns the scale used.
 static func pic(ci: CanvasItem, id: String, mid: Vector2, size: float, col := Color.WHITE, turn := 0.0) -> void:
 	var t := tex(id)
-	if t == null:
+	if t == null or size < 0.5:
 		return
 	var s := t.get_size()
 	var k := size / maxf(s.x, s.y)
-	if turn != 0.0:
-		ci.draw_set_transform(mid, turn)
-		ci.draw_texture_rect(t, Rect2(-s * k * 0.5, s * k), false, col)
-		ci.draw_set_transform(Vector2.ZERO)
+	if turn != 0.0:                       # turned by hand: a transform set here would undo the caller's
+		var h := s * k * 0.5
+		var x := Vector2.from_angle(turn) * h.x
+		var y := Vector2.from_angle(turn).orthogonal() * -h.y
+		ci.draw_polygon([mid - x - y, mid + x - y, mid + x + y, mid - x + y], [col], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], t)
 	else:
 		ci.draw_texture_rect(t, Rect2(mid - s * k * 0.5, s * k), false, col)
 
@@ -86,6 +87,8 @@ static func nine(ci: CanvasItem, id: String, r: Rect2, col := Color.WHITE, k := 
 	var sy := [0.0, pad + float(cut[1]), pad + h - float(cut[3]), h + pad * 2.0 + low]
 	var dx := [r.position.x - pad * kk, r.position.x + float(cut[0]) * kk, r.end.x - float(cut[2]) * kk, r.end.x + pad * kk]
 	var dy := [r.position.y - pad * kk, r.position.y + float(cut[1]) * kk, r.end.y - float(cut[3]) * kk, r.end.y + (pad + low) * kk]
+	var tall: float = (sy[2] - sy[1]) * kk                # a small part is cut from the sheet, never squeezed: squeezing blurs the flutes
+	var unit: float = (sx[2] - sx[1]) * kk
 	for j in 3:
 		var hh: float = dy[j + 1] - dy[j]
 		if hh <= 0.01:
@@ -95,12 +98,13 @@ static func nine(ci: CanvasItem, id: String, r: Rect2, col := Color.WHITE, k := 
 			if ww <= 0.01:
 				continue
 			var src := Rect2(sx[i] * res, sy[j] * res, (sx[i + 1] - sx[i]) * res, (sy[j + 1] - sy[j]) * res)
+			if j == 1:
+				src.size.y *= minf(hh / tall, 1.0)
+			if i == 1 and ww < unit * 0.75:
+				src.size.x *= ww / unit
 			if i == 1 and cut[4]:
 				# whole copies, or one shorter cut: flutes keep their shape
-				var unit: float = (sx[2] - sx[1]) * kk
 				var n := maxi(1, roundi(ww / unit))
-				if ww < unit * 0.75:
-					src.size.x *= ww / unit
 				for c in n:
 					var a: float = dx[1] + ww * c / n
 					ci.draw_texture_rect_region(t, Rect2(a, dy[j], ww / n, hh), src, col)
@@ -115,6 +119,15 @@ static func width(font: Font, s: String, size: int) -> float:
 
 
 ## One line of text. at is the middle left, centre or right of the letters, following align (0, 0.5, 1).
+## A strip of tape with a few words on it: what a click does right now.
+static func strip(ci: CanvasItem, s: String, at: Vector2, alpha := 1.0, size := 32) -> void:
+	var w := width(BOLD, s, size) + 56.0
+	var r := Rect2(at.x - w * 0.5, at.y - size * 0.80, w, size * 1.60)
+	shadow(ci, r.grow(-3.0), Vector2(3, 7), 0.35 * alpha, 0.35)
+	nine(ci, "tape", r, Color(1, 1, 1, alpha), 1.0)
+	say(ci, BOLD, s, at, size, Color(Pal.INK, alpha), 0.5)
+
+
 static func say(ci: CanvasItem, font: Font, s: String, at: Vector2, size: int, col: Color, align := 0.0, rim := 0, rim_col := Color.BLACK, drop := Vector2.ZERO, drop_col := Color(0, 0, 0, 0.4)) -> float:
 	var w := width(font, s, size)
 	var p := Vector2(at.x - w * align, at.y + (font.get_ascent(size) - font.get_descent(size)) * 0.5 - _lift(font, size))

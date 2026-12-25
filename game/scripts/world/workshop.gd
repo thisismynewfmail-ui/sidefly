@@ -6,12 +6,15 @@ extends Nook
 const HOME := Vector3(-5.0, 0.4, 0.6)
 const BIG := 5.0                            ## the plane, larger than life
 const TUBE := 0.86
+const GLIDE := 1.1                          ## seconds along the bench to Madame Crease
 
 var plane: PlaneView
 var fx: Fx
 var trail: Trail
 var demo := ""                              ## upgrade being shown
-var shift := 0.0                            ## where the middle of the view lies: -1 left .. 1 right of the bench
+var parlour: Parlour                         ## Madame Crease, at the dark end of the bench
+var visiting := false
+var visit := 0.0                            ## 0 at the wind tunnel, 1 in front of her booth
 var _blades: Node3D
 var _spin := 0.0
 var _wind := 1.0                            ## of the fan
@@ -35,8 +38,8 @@ func _init() -> void:
 	street_m = 0.30
 	paint_sky(Color("04050f"), Color("0a0e28"), Color("151033"), Color(0.05, 0.05, 0.14, 0.5), 0.0)
 	var dim := kit.own({"tint": Color(0.05, 0.06, 0.14, 0.30)})
-	for i in 3:
-		put("wk_wall", Vector3(-20.0 + 124.0 * (i - 1), 8.0, -26.0 - 0.1 * absf(i - 1)), 1.15, 0.0, null, dim)
+	for i in 4:
+		put("wk_wall", Vector3(-20.0 + 124.0 * (i - 2), 8.0, -26.0 - 0.1 * absf(i - 2)), 1.15, 0.0, null, dim)
 	put("wk_tools", Vector3(24.0, 13.0, -25.0), 1.0, 0.0, null, dim)
 	var tube := Node3D.new()
 	tube.position.x = -4.0
@@ -48,11 +51,11 @@ func _init() -> void:
 			c.visible = false
 	put("wk_stand", Vector3(-15.0, 0.0, -1.0), 1.0, 0.0, tube)
 	put("wk_stand", Vector3(15.0, 0.0, -1.0), 1.0, 0.0, tube)
-	for i in 2:
-		put("wk_bench", Vector3(-30.0 + 108.0 * i, -13.4, 8.0))
+	for i in 4:
+		put("wk_bench", Vector3(-30.0 + 108.0 * (i - 2), -13.4, 8.0))
 	put("wk_jar", Vector3(-31.5, -13.4, 3.0), 1.0)
 	put("wk_spool", Vector3(38.0, -13.4, 3.0), 1.0, -0.2)
-	var lamp := put("wk_lamp", Vector3(-17.0, 15.0, -5.0), 1.0)
+	var lamp := put("wk_lamp", Vector3(-1.0, 15.0, -5.0), 1.0)
 	lamp.set_meta("swing", 1.0)
 	_lamp = lamp
 	var fan := Node3D.new()
@@ -90,6 +93,23 @@ var _lamp: Node3D
 var _air: ShaderMaterial
 
 
+## Down to the end of the bench, where the light flickers. She is built the first time somebody goes there.
+func call_on(yes: bool) -> void:
+	visiting = yes
+	if yes and parlour == null:
+		parlour = Parlour.new()
+		add_child(parlour)
+
+
+func exit() -> void:
+	super()
+	visiting = false
+	visit = 0.0
+	if parlour:
+		parlour.cancel()
+		parlour.visible = false
+
+
 func refresh(levels: Dictionary) -> void:
 	_show = levels.duplicate()
 	plane.set_paper(Game.d.paper)
@@ -110,9 +130,10 @@ func celebrate(id: String, levels: Dictionary) -> void:
 			n.scale = Vector3.ONE * 3.2
 			create_tween().tween_property(n, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	at.z += 1.5
-	var col: Color = {"red": Pal.RED, "blue": Color("5aa0ff"), "gold": Pal.GOLD, "mint": Pal.MINT}.get(String(Upgrades.get_def(id).get("ink", "red")), Pal.RED)
+	var col: Color = {"red": Pal.RED, "blue": Color("5aa0ff"), "gold": Pal.GOLD, "mint": Pal.MINT, "violet": Color("a06cff")}.get(String(Upgrades.get_def(id).get("ink", "red")), Pal.RED)
 	fx.burst(at, col, 26, 26.0)
 	fx.confetti(at, 34, 20.0)
+	Audio.sfx("confetti", 0.45)
 	fx.scraps(at, Vector3(-12, 6, 0), 18, [Pal.PAPER, col, Color("d9b98a")], 0.5)
 
 
@@ -130,6 +151,9 @@ func tick(dt: float) -> void:
 	if not active:
 		return
 	dt = minf(dt, 0.05)
+	visit = move_toward(visit, 1.0 if visiting else 0.0, dt / GLIDE)
+	if parlour and visit > 0.0:
+		parlour.tick(dt)
 	_t += dt
 	_flash = move_toward(_flash, 0.0, dt * 1.6)
 	_gust = move_toward(_gust, 0.0, dt * 1.2)
@@ -207,6 +231,16 @@ func tick(dt: float) -> void:
 			if absf(u - 0.7) < dt:
 				fx.scraps(plane.position, Vector3(2, 16, 0), 16, [Pal.PAPER, Color("cfe0ff"), Pal.MINT], 0.5)
 				Audio.sfx("cranes", 0.4)
+		"bone":                                  # cranes in its slipstream, and a crease that shines
+			want = 0.9
+			var u := fmod(_t, 2.8)
+			target = Vector2(4.0, 0.9 * sin(_t * 1.1))
+			angle = 0.07 * cos(_t * 1.1)
+			glow = 0.6 * exp(-u * 2.0)
+			glow_c = Color("b48aff")
+			if u < dt:
+				fx.burst(plane.position + Vector3(0, 0, 1), Color("a06cff"), 12, 14.0)
+				Audio.sfx("fold", 0.35)
 		"rocket":
 			want = 2.2
 			flame = c < 1.7
@@ -244,6 +278,7 @@ func tick(dt: float) -> void:
 	plane.set_glow(maxf(glow, _flash * 0.8), glow_c if _flash < 0.1 else Color(1, 0.95, 0.8))
 	plane.scale = Vector3.ONE * BIG * (1.0 + 0.10 * _flash * sin(_flash * 12.0))
 	look_at_ = Vector2(plane.position.x, plane.position.y)
+	_cranes(dt, demo == "bone" and visit <= 0.0)
 	_lamp.rotation.z = 0.05 * sin(Stage.now * 1.1)
 	_wools(dt)
 	# aim so that the tunnel lies in the free part of the screen
@@ -252,7 +287,56 @@ func tick(dt: float) -> void:
 	var half := d * Stage.HALF * aspect
 	_x = half * 0.50 if wide else 2.0
 	var y := 1.0 if wide else -d * Stage.HALF * 0.46
-	light(Vector3(_x - 1.0, y + d * sin(0.05), d * cos(0.05)), dt, 0.05)
+	var at := Vector3(_x - 1.0, y + d * sin(0.05), d * cos(0.05))
+	var tilt := 0.05
+	key_m = 1.45
+	sky_m = 0.42
+	street_m = 0.30
+	neon = 1.05
+	awe = 0.25
+	if parlour and visit > 0.0:
+		var u := Ui.ease_io(visit)
+		var eye := parlour.camera(aspect)
+		at = at.lerp(Parlour.AT + (eye[0] as Vector3), u) + Vector3(0, 0, 16.0 * sin(PI * u))
+		tilt = lerpf(tilt, eye[1], u)
+		var m := parlour.mood()
+		key_m = lerpf(key_m, m.x, u)
+		sky_m = lerpf(sky_m, m.y, u)
+		street_m = lerpf(street_m, m.z, u)
+		neon = lerpf(neon, m.w, u)
+		if visit > 0.5:
+			look_at_ = parlour.eyes()
+			awe = parlour.awe
+	light(at, dt, tilt)
+	if parlour and visit > 0.5:
+		parlour.shine()
+	elif parlour and visit <= 0.0 and not visiting and parlour.visible:
+		parlour.visible = false
+
+
+var _flock: Birds
+
+## Three of them keep the letter company while the Bone Folder is looked at.
+func _cranes(dt: float, on: bool) -> void:
+	if on and _flock == null:
+		_flock = Birds.new(0.45)
+		add_child(_flock)
+		for i in 3:
+			_flock.add(Vector3(-52.0 - 7.0 * i, 5.0, 1.0), i * 5 + 1).size = 1.7
+	if _flock == null:
+		return
+	var gone := not on
+	for i in _flock.list.size():
+		var b := _flock.list[i]
+		var k := (i + 2) / 2
+		var side := 1.0 if i % 2 == 0 else -1.0
+		b.go(plane.position + Vector3(-9.0 * k - 3.0, side * 3.1 * k + 0.5 * sin(Stage.now * 2.0 + i * 2.0), 0.4) if on else Vector3(70.0, 14.0 + 4.0 * i, 1.0), (3.0 - 0.45 * i) if on else 1.3, dt)
+		b.face(dt)
+		gone = gone and b.p.x > 40.0
+	_flock.show_all()
+	if gone:
+		_flock.queue_free()
+		_flock = null
 
 
 func _wools(dt: float) -> void:

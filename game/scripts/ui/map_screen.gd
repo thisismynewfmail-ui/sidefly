@@ -99,6 +99,11 @@ func open(data: Dictionary) -> void:
 		_plan.append([1.55 if not info.gate else 2.0, func() -> void: _done()])
 
 
+	_steps = _plan.size()
+
+var _steps := 0
+
+
 ## From the menu: leaf through the book.
 func open_browse() -> void:
 	browse = true
@@ -227,10 +232,15 @@ func _process(dt: float) -> void:
 	_t += dt
 	_flip = minf(_flip + dt * 4.0, 1.0)
 	_layout()
-	_left = lerpf(_left, _want, 1.0 - exp(-dt * 5.0))
-	if absf(_left - _want) < 0.6:
-		_left = _want
 	book.tick(dt)
+	if not browse and page < 6 and not _fresh:           # the metres run down exactly as the letter hops
+		_left = maxf(book_len(page) - Book.metres(page, book.x_now), 0.0)
+		if not book.busy and _plan.size() < _steps:
+			_left = _want
+	else:
+		_left = lerpf(_left, _want, 1.0 - exp(-dt * 5.0))
+		if absf(_left - _want) < 0.6:
+			_left = _want
 	if on and not browse and not _plan.is_empty():
 		var p: Array = _plan[0]
 		if float(p[0]) < 0.0:                    # wait for the hop

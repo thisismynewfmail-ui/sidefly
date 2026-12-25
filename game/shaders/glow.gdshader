@@ -8,6 +8,7 @@ uniform float grow = 1.0;
 uniform float bend = 0.0;
 uniform vec4 road = vec4(0.0);
 uniform vec4 road2 = vec4(0.0);
+uniform vec4 burn = vec4(1.0);
 
 varying vec3 v_w;
 varying flat vec2 v_inst;
@@ -38,5 +39,5 @@ void fragment() {
 	float f = (1.0 - d);
 	f = f * f * (0.55 + 0.45 * f) + 0.35 * exp(-d * d * 26.0);
 	float on = tube_on(UV2.x, 1.0 - UV2.y, v_inst.y, v_inst.x);
-	ALBEDO = COLOR.rgb * f * on * 0.60 * g_fog_k.z * haze_left(v_w);
+	ALBEDO = COLOR.rgb * burn.rgb * f * on * burn.a * 0.60 * g_fog_k.z * haze_left(v_w);
 }

@@ -58,13 +58,28 @@ slices/vertical=4
 '''
 
 
-def put(path, text):
-    if not os.path.exists(path + ".import"):
-        open(path + ".import", "w").write(text)
+def put(path, text, must=()):
+    """Write settings where there are none, or where the ones there lack something."""
+    f = path + ".import"
+    old = open(f).read() if os.path.exists(f) else ""
+    if not old or any(m not in old for m in must):
+        open(f, "w").write(text)
+
+
+SMALL = ("compress/mode=1", "mipmaps/generate=true")        # what Godot does by itself is large and has no smaller copies
 
 
 for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.glb"))):
-    put(p, SCENE % os.path.basename(p))
-for p in sorted(glob.glob(os.path.join(ROOT, "props", "*.webp")) + glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
+    put(p, SCENE % os.path.basename(p), ("meshes/generate_lods=false",))
+LIGHT = TEX.replace("lossy_quality=0.92", "lossy_quality=0.8")                 # baked light is soft: a third smaller, nothing to see
+for p in sorted(glob.glob(os.path.join(ROOT, "props", "*_key.webp")) + glob.glob(os.path.join(ROOT, "props", "*_neon.webp"))):
+    put(p, LIGHT % os.path.relpath(p, ROOT), SMALL + ("lossy_quality=0.8\n",))
+for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
-    put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel)
+    put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
+# pictures that are drawn at many sizes: smaller copies keep them calm
+for p in sorted(glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):
+    put(p, TEX % os.path.relpath(p, ROOT), SMALL)
+PAPER = TEX.replace("lossy_quality=0.92", "lossy_quality=0.82")                # printed paper hides it
+for p in sorted(glob.glob(os.path.join(ROOT, "papers", "*.webp"))):
+    put(p, PAPER % os.path.relpath(p, ROOT), SMALL + ("lossy_quality=0.82",))

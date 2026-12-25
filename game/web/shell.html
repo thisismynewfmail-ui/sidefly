@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Par Avion</title>
+<meta name="claude:search" content="Par Avion is a side-view paper plane throwing game. The player grabs a letter folded into a paper plane, throws it with the mouse or a finger through a huge neon city built of cardboard scraps, collects coins, buys upgrades, steers with WASD and travels district by district towards the Moon. Similar to launch and distance games such as Learn to Fly or Flight.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+@font-face{font-family:Hand;src:url(hand.woff2);font-display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a49;touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none;-webkit-tap-highlight-color:transparent}
+/* the box, still closed: exactly the way the game shows it a moment later */
+#box{position:fixed;inset:0;z-index:2;background:#b98545;transition:opacity .28s;overflow:hidden}
+#box.open{opacity:0;pointer-events:none}
+#box>img{position:absolute;top:-20px;height:calc(100% + 40px);width:calc(50% + 2px);object-fit:cover}
+#left{left:0;filter:brightness(.9)}
+#right{left:calc(50% - 1px)}
+#strip{position:absolute;left:50%;top:54%;width:min(78vw,980px);height:clamp(74px,11vh,104px);transform:translate(-50%,-50%) rotate(-.8deg);
+ background:linear-gradient(180deg,#fffdf6 0,#f5efe0 100%);box-shadow:0 5px 14px #2b160066,0 1px 0 #fff inset;
+ clip-path:polygon(0 6%,.7% 16%,0 27%,.8% 38%,0 50%,.7% 61%,0 73%,.8% 84%,0 95%,1% 100%,99% 100%,100% 94%,99.3% 82%,100% 71%,99.2% 60%,100% 48%,99.3% 36%,100% 25%,99.2% 14%,100% 4%,99% 0,1% 0)}
+#way{position:absolute;left:7%;right:12%;top:40%;height:0}
+#way i{position:absolute;inset:0;border-top:4px dashed #1f5fbf;opacity:.30}
+#way b{position:absolute;left:0;top:0;width:0;border-top:4px dashed #1f5fbf}
+#plane{position:absolute;left:0;top:0;width:clamp(64px,10vh,92px);transform:translate(-62%,-56%);filter:drop-shadow(0 4px 3px #2b160055)}
+#moon{position:absolute;right:2.4%;top:42%;height:92%;transform:translateY(-50%);filter:drop-shadow(0 3px 5px #2b160044)}
+#words{position:absolute;left:0;right:0;bottom:5%;text-align:center;font:clamp(17px,2.7vh,25px)/1 Hand,cursive;color:#1b2a49}
+@media (prefers-reduced-motion:no-preference){#plane{animation:bob 1.5s ease-in-out infinite alternate}}
+@keyframes bob{from{margin-top:-3px}to{margin-top:4px}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Par Avion needs a browser with canvas support.</canvas>
+<div id="box">
+ <img id="left" src="flap_l.webp" alt="" draggable="false"><img id="right" src="flap_r.webp" alt="" draggable="false">
+ <div id="strip"><div id="way"><i></i><b id="done"></b><img id="plane" src="plane.webp" alt="" draggable="false"></div><img id="moon" src="moon.webp" alt="The Moon" draggable="false"><div id="words" role="status">finding the scissors</div></div>
+</div>
+<noscript>Par Avion needs JavaScript.</noscript>
+<script>
+{
+const SIZES = {/*SIZES*/};          // name -> bytes, written by tools/build_web.sh
+const TEMPO = {/*TEMPO*/};          // song -> [beats a minute, bars, beats in a bar]
+const LEAD = 0.25;                  // seconds of the end of a song that are repeated before its start, see tools/build_web.sh
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+
+// --- the way to the Moon ------------------------------------------------------------------------------------------------
+
+const got = {};
+let first = [], shown = 0, over = false;
+const LINES = ['finding the scissors', 'cutting out the streets', 'folding the wings', 'plugging in the neon', 'hanging up the Moon', 'asking for a little wind'];
+const say = s => { if ($('words').textContent !== s) $('words').textContent = s; };
+function step() {
+	if (over) return;
+	const all = first.reduce((a, n) => a + (SIZES[n] || 0), 0) || 1;
+	const now = first.reduce((a, n) => a + Math.min(got[n] || 0, SIZES[n] || 0), 0) / all;
+	shown += (now - shown) * .09;
+	const p = (Math.min(shown, 1) * 88).toFixed(2) + '%';
+	$('plane').style.left = p;
+	$('done').style.width = p;
+	if (!step.bad) say(LINES[Math.min(LINES.length - 1, Math.floor(shown * LINES.length))]);
+	requestAnimationFrame(step);
+}
+function trouble(text) {
+	step.bad = true;
+	say(text);
+}
+
+// --- fetching: with a counter, patient, and unpacked on the way ---------------------------------------------------------
+
+const fetch0 = window.fetch.bind(window);
+const pause = ms => new Promise(ok => setTimeout(ok, ms));
+async function bring(name) {
+	for (let go = 0; ; go++) {
+		try {
+			got[name] = 0;
+			const r = await fetch0(name);
+			if (!r.ok) throw Object.assign(new Error(name + ' ' + r.status), {kept: [401, 403, 404, 415].includes(r.status)});
+			const count = new TransformStream({transform(c, t) { got[name] += c.byteLength; t.enqueue(c); }});
+			return r.body.pipeThrough(count);
+		} catch (e) {
+			if (go > 5 || e.kept) throw e;                    // some hosts keep a game's files from visitors: asking again will not help
+			await pause(600 * (go + 1));
+		}
+	}
+}
+async function bytes(name) {
+	for (let go = 0; ; go++) {
+		try {
+			return new Uint8Array(await new Response(await bring(name)).arrayBuffer());
+		} catch (e) {
+			if (go > 5 || e.kept) throw e;
+			await pause(900 * (go + 1));
+		}
+	}
+}
+window.fetch = async (what, how) => {
+	const url = typeof what === 'string' ? what : what.url;
+	if (/index\.wasm$/.test(url)) {
+		const body = (await bring('index.wasm.gz')).pipeThrough(new DecompressionStream('gzip'));
+		return new Response(body, {status: 200, headers: {'Content-Type': 'application/wasm'}});
+	}
+	if (/index\.pck$/.test(url)) return new Response(await bring('index.pck'), {status: 200});
+	return fetch0(what, how);
+};
+
+// --- a lid on the loudness, and music that is unpacked off the main thread ------------------------------------------------
+
+let ctx = null, lid = null;
+const connect = AudioNode.prototype.connect;
+AudioNode.prototype.connect = function (to, ...more) {
+	if (to instanceof AudioDestinationNode && this !== lid && !(this.context instanceof OfflineAudioContext)) {
+		if (this.context !== ctx) {
+			ctx = this.context;
+			lid = ctx.createDynamicsCompressor();
+			lid.threshold.value = -9; lid.knee.value = 8; lid.ratio.value = 12; lid.attack.value = .003; lid.release.value = .16;
+			connect.call(lid, ctx.destination);
+		}
+		return connect.call(this, lid, ...more);
+	}
+	return connect.call(this, to, ...more);
+};
+const wake = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => 0); };
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, true);
+document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : wake(); });
+
+const LAYERS = ['base', 'drive', 'sky'];
+const shelf = new Map();            // decoded songs, the last few
+let song = '', now = null, level = [0, 0, 0];
+async function unpack(id) {
+	if (!shelf.has(id)) shelf.set(id, Promise.all(LAYERS.map(async l => {
+		const raw = await (await fetch0(`music/${id}_${l}.webm`)).arrayBuffer();
+		return ctx.decodeAudioData(raw);
+	})));
+	const it = shelf.get(id);
+	shelf.delete(id); shelf.set(id, it);
+	for (const k of [...shelf.keys()]) if (shelf.size > 3 && k !== id) shelf.delete(k);
+	return it;
+}
+
+// --- what the game may ask of the page -------------------------------------------------------------------------------------
+
+const PARCELS = Object.keys(SIZES).filter(n => n.startsWith('parcels/')).map(n => n.slice(8, -4));
+let queue = [...PARCELS], busy = false, up = null;
+async function deliver() {
+	if (busy || !up) return;
+	busy = true;
+	while (queue.length) {
+		const id = queue.shift(), name = `parcels/${id}.pck`;
+		try {
+			const b = await (early[id] || bytes(name));
+			up.copyToFS('/' + name, b);
+		} catch (e) {
+			console.warn(e);
+			queue.push(id);
+			await pause(4000);
+		}
+		delete early[id];
+	}
+	busy = false;
+}
+const early = {};
+window.parAvion = {
+	/** This parcel is needed next. */
+	want(id) {
+		const i = queue.indexOf(id);
+		if (i > 0) { queue.splice(i, 1); queue.unshift(id); }
+		deliver();
+	},
+	/** How much of it is here, 0 to 1. */
+	share: id => Math.min(1, (got[`parcels/${id}.pck`] || 0) / (SIZES[`parcels/${id}.pck`] || 1)),
+	/** Bring this one along with the first load next time. */
+	keep(id) { try { localStorage.setItem('par-avion-district', id); } catch (e) {} },
+	/** The first street is built: open the box. */
+	ready() {
+		over = true;
+		$('box').classList.add('open');
+		setTimeout(() => $('box').remove(), 400);
+		canvas.focus();
+		deliver();
+	},
+	song(id, fade) {
+		if (!ctx || id === song) return;
+		song = id;
+		if (now) {
+			const old = now, t = ctx.currentTime;
+			old.out.gain.cancelScheduledValues(t);
+			old.out.gain.setTargetAtTime(0, t, .32);
+			setTimeout(() => old.src.forEach(s => { try { s.stop(); } catch (e) {} s.disconnect(); }), 2600);
+			now = null;
+		}
+		unpack(id).then(bufs => {
+			if (song !== id) return;
+			const t = ctx.currentTime + .06, tempo = TEMPO[id], out = ctx.createGain();
+			const len = tempo ? tempo[1] * tempo[2] * 60 / tempo[0] : bufs[0].duration - 2 * LEAD;
+			out.gain.setValueAtTime(fade > 0 ? 0 : 1, t);
+			if (fade > 0) out.gain.linearRampToValueAtTime(1, t + fade);
+			out.connect(ctx.destination);
+			const gains = [];
+			const src = bufs.map((b, i) => {
+				const s = ctx.createBufferSource(), g = ctx.createGain();
+				s.buffer = b; s.loop = true; s.loopStart = LEAD; s.loopEnd = LEAD + len;
+				g.gain.value = level[i];
+				s.connect(g); g.connect(out); s.start(t, LEAD);
+				gains.push(g);
+				return s;
+			});
+			now = {out, src, gains, t};
+		}).catch(e => { console.warn(e); shelf.delete(id); });
+	},
+	mix(a, b, c) {
+		level = [a, b, c];
+		if (now) now.gains.forEach((g, i) => g.gain.setTargetAtTime(level[i], ctx.currentTime, .04));
+	},
+	/** Seconds the song has been playing, or -1. */
+	time: () => now && ctx.state === 'running' ? Math.max(0, ctx.currentTime - now.t) : -1,
+};
+
+// --- go -----------------------------------------------------------------------------------------------------------------------
+
+addEventListener('contextmenu', e => e.preventDefault());
+const CONFIG = $GODOT_CONFIG;
+const script = document.createElement('script');
+script.src = '$GODOT_URL';
+script.onload = async () => {
+	const missing = Engine.getMissingFeatures({threads: false});
+	if (missing.length || !window.DecompressionStream) {
+		trouble('this box needs a newer browser with WebGL 2');
+		console.error(missing);
+		return;
+	}
+	let next = '';
+	try { next = localStorage.getItem('par-avion-district') || ''; } catch (e) {}
+	first = ['index.wasm.gz', 'index.pck'];
+	if (PARCELS.includes(next)) {
+		first.push(`parcels/${next}.pck`);
+		early[next] = bytes(`parcels/${next}.pck`);
+		early[next].catch(() => 0);
+		queue = [next, ...queue.filter(q => q !== next)];
+	}
+	requestAnimationFrame(step);
+	CONFIG.canvas = canvas;
+	CONFIG.onExit = () => trouble('the box fell off the table. Reload the page to pick it up');
+	const engine = new Engine(CONFIG);
+	try {
+		await Promise.all([engine.init('index'), engine.preloadFile('index.pck', 'index.pck'), next && early[next]]);
+		up = engine;
+		if (early[next]) { engine.copyToFS(`/parcels/${next}.pck`, await early[next]); queue.shift(); delete early[next]; }
+		await engine.start({args: ['--main-pack', 'index.pck']});
+	} catch (e) {
+		console.error(e);
+		trouble(e.kept ? 'this address does not hand the game out to visitors. Please ask whoever sent you here' : 'something got lost in the post. Please reload the page');
+	}
+};
+script.onerror = () => trouble('something got lost in the post. Please reload the page');
+document.head.append(script);
+}
+</script>
+</body>
+</html>

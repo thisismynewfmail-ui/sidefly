@@ -1,6 +1,6 @@
 """Paper itself: tileable fibre and 16 print patterns.   python3 tools/make_textures.py
 
-patterns.webp   4 x 4 tiles, imported as a Texture2DArray. rgb = dark ink (multiplied), a = white ink (mixed in).
+art/patterns.webp   4 x 4 tiles for tools/make_papers.py. rgb = dark ink (multiplied), a = white ink (mixed in).
                 One tile covers 1.28 m of paper.
 fibre.webp      r fine fibre, g blotches, b crumple shading, a tearing noise. All centred on 0.5.
 """
@@ -267,7 +267,7 @@ if __name__ == "__main__":
     sheet = np.zeros((S * 4, S * 4, 4), np.float32)
     for i, l in enumerate(layers):
         sheet[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S] = l
-    Image.fromarray((sheet * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "patterns.webp"), quality=90, method=4, exact=True)
+    Image.fromarray((sheet * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "..", "..", "..", "art", "patterns.webp"), quality=90, method=4, exact=True)
     prev = Image.fromarray(((sheet[..., :3] * np.array([0.86, 0.80, 0.70]) * (1 - sheet[..., 3:]) + sheet[..., 3:]) * 255).astype(np.uint8)).resize((1400, 1400), Image.LANCZOS)
     if len(sys.argv) > 1:
         f = np.stack([fine, blotch, crease, tear], 0)

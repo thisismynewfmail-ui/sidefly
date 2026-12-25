@@ -9,7 +9,7 @@ from scipy.ndimage import distance_transform_edt
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC, OUT = os.path.join(ROOT, "art", "out", "icons"), os.path.join(ROOT, "game", "assets", "ui")
 SIZE = 192
-RIM = {"pw": 5.0, "ch": 5.0, "plane": 4.5, "crane": 5.0}          # in final pixels; the rest stays bare
+RIM = {"pw": 5.0, "ch": 5.0, "plane": 4.5, "crane": 5.0, "ft": 5.0, "res": 4.0, "moon": 4.0}          # in final pixels; the rest stays bare
 LIGHT = {"coin_foil": 1.75, "up_foil": 1.6, "crane_gold": 1.6, "up_clip": 1.3, "up_gyro": 1.35, "up_ink": 1.3, "pw_gear": 1.25, "coin_ink": 1.2, "star": 1.3}   # foil reads darker than it is
 only = sys.argv[1:]
 

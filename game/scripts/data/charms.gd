@@ -28,6 +28,12 @@ const LIST: Array[Dictionary] = [
 		"hint": "On a very small planet, somebody is watering something."},
 	{"id": "pebble", "name": "Moon Pebble", "text": "Gravity lets go of you a little.",
 		"hint": "Connect the stars in order."},
+	{"id": "whistle", "name": "Crane Whistle", "text": "Wild cranes come flying to you.",
+		"hint": "Bring five cranes home from a single flight."},
+	{"id": "wishbone", "name": "Wishbone", "text": "Madame mends the first torn fortune of every visit. Works from the drawer, too.",
+		"hint": "Madame Crease has a soft spot for losers."},
+	{"id": "tooth", "name": "Paper Tooth", "text": "The Snapper keeps its mouth open longer for you.",
+		"hint": "The Snapper respects those who come back for more. And more."},
 ]
 
 

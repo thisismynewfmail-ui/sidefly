@@ -75,6 +75,7 @@ float tube_on(float phase, float at, float x, float seed) {
 		return smoothstep(0.0, 0.06, up) * (0.22 + 0.78 * smoothstep(0.55, 0.45, c));
 	}
 	float draw = smoothstep(at - 0.02, at + 0.02, up * 1.35);
+	phase = floor(phase * 1024.0 + 0.5) / 1024.0;      // the same number for every pixel of a tube, or it breaks out in spots
 	float k = hash1(phase * 17.0 + seed * 31.0);
 	float buzz = 1.0;
 	if (k > 0.86) {                                // one tube in seven is tired

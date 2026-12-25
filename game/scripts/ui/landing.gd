@@ -20,6 +20,7 @@ var _lines: Array = []
 var _printed := 0
 var _coins: Array[Dictionary] = []
 var _paid := false
+var _n := 1                           ## how many coins were thrown
 var _best_t := -1.0
 var _medal_t := -1.0
 var _line := ""
@@ -103,8 +104,7 @@ func close() -> void:
 
 
 func _pay_now() -> void:
-	if _paid:
-		return
+	hud.owed = 0
 	_paid = true
 
 
@@ -145,6 +145,7 @@ func _process(dt: float) -> void:
 			sign_.knock(-0.55)
 			_flash = 1.0
 			hud.play.fx.confetti(Vector3(hud.play.stage.plane_at.x, hud.play.stage.plane_at.y + 3.0, 1.0), 60, 13.0)
+			Audio.sfx("confetti", 0.7)
 			hud.play.stage.shake(0.35)
 	if _done_count and info.gate and _medal_t < 1.0:
 		var before := _medal_t
@@ -167,6 +168,7 @@ func _process(dt: float) -> void:
 		_coins[i].t += dt / 0.55
 		if _coins[i].t >= 1.0:
 			_coins.remove_at(i)
+			hud.owed = int(float(info.total) * _coins.size() / maxf(_n, 1.0))
 			hud._coin_t = 1.0
 			Audio.sfx("coin", 0.25, randf_range(1.2, 1.5), 0.04)
 	if t > _end + 2.1 + 0.25 * _lines.size():
@@ -176,6 +178,7 @@ func _process(dt: float) -> void:
 
 func _throw_coins() -> void:
 	var n := clampi(int(6 + sqrt(float(info.total)) * 0.6), 6, 26)
+	_n = n
 	var r := _receipt_rect()
 	for i in n:
 		_coins.append({"t": -0.028 * i, "from": Vector2(r.position.x + randf_range(60, r.size.x - 60), r.position.y + r.size.y - 60.0), "side": randf_range(-160, 160), "spin": randf_range(-6, 6)})
@@ -202,8 +205,7 @@ func _draw() -> void:
 		var p := a.lerp(m, u).lerp(m.lerp(b, u), u)
 		Ui.pic(self, "coin_foil" if Game.level("foil") > 0 else "coin", p, 52.0 - 10.0 * u, Color.WHITE, c.spin * c.t)
 	if on and t > _end + 0.5:
-		var a := minf((t - _end - 0.5) * 2.0, 1.0) * (0.6 + 0.4 * sin(t * 4.0))
-		Ui.say(self, Ui.TEXT, "tap to go on" if hud.play.touch else "click to go on", Vector2(size.x * 0.5, size.y - 46), 32, Color(1, 1, 1, a), 0.5, 9, Color(0.07, 0.05, 0.16, a * 0.9))
+		Ui.strip(self, "tap to go on" if hud.play.touch else "click to go on", Vector2(size.x * 0.5, size.y - 62.0 - 4.0 * sin(t * 4.0)), minf((t - _end - 0.5) * 3.0, 1.0))
 
 
 func _receipt() -> void:

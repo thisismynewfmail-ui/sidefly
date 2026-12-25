@@ -18,6 +18,7 @@ const WINDOW := 0.09                     ## seconds of movement that count at th
 
 var mode := Mode.OFF
 var district := ""                 ## part of the city the stage is built from
+var guests: Array[Node] = []                ## things others hang into the street; they outlive it
 var stage: Stage
 var gen: LevelGen
 var session: FlightSession
@@ -26,8 +27,11 @@ var trail: Trail
 var items: ItemsView
 var fx: Fx
 var marks: Landmarks
+var loft: Loft                            ## what is above the sky, while a letter is near it
+var attic := 0.0                          ## how far the picture has moved up there, 0..1
 var shadow: MeshInstance3D
 var guide: ThrowGuide
+var backing: MeshInstance3D              ## a little dusk behind the letter, so it never drowns in the city
 
 var world := -1
 var sweet := 10.0                        ## best release angle right now, degrees
@@ -41,6 +45,8 @@ var touch := false                       ## last pointer was a finger
 var steer_touch := 0.0
 var focus: Variant = null                ## Vector4 x, y, dist, tilt: the camera goes there instead
 var focus_rate := 3.0
+const SIZE := 1.3                        ## the letter is drawn a little larger than it flies, so the eye never loses it
+var big := SIZE                          ## larger still: held up closer to the audience, on the title
 
 var _anchor := Vector2.ZERO
 var _samples: Array[Vector3] = []        ## px x, px y, seconds
@@ -56,7 +62,11 @@ var _rest: Dictionary = {}
 var _grab_t := 0.0
 var _lie := 0.0
 var _last_puff := 0.0
-var _gate_t := -1.0
+var _gate_t := -1.0                      ## seconds since the letter flew through the gate, -1 before
+var _gate_p := Vector2.ZERO
+var _gate_v := 0.0
+var _gate_a := 0.0
+var _back := 0.0
 
 
 func _init() -> void:
@@ -76,6 +86,15 @@ func _init() -> void:
 	sm.render_priority = 5
 	shadow.material_override = sm
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backing = MeshInstance3D.new()
+	var bq := QuadMesh.new()
+	bq.size = Vector2(9.0, 6.4)
+	backing.mesh = bq
+	var bm := ShaderMaterial.new()
+	bm.shader = preload("res://shaders/backing.gdshader")
+	bm.render_priority = 28
+	backing.material_override = bm
+	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Go to a place in a world. Builds the stage if it is another one.
@@ -83,25 +102,29 @@ func open(w: int, x: float) -> void:
 	var part := Looks.district_id(w, x)
 	if w != world or part != district or stage == null:
 		if stage:
-			for n: Node in [plane, trail, fx, items, shadow, guide]:
+			for n: Node in [plane, trail, fx, items, shadow, guide, backing] + guests:
 				if n.get_parent():
 					n.get_parent().remove_child(n)
 			remove_child(stage)
 			stage.queue_free()
+			loft = null
 		world = w
 		district = part
 		stage = Stage.new()
 		add_child(stage)
-		gen = LevelGen.new(w)
 		stage.setup(w, x)
+		gen = LevelGen.new(w, stage.look.get("marks", []))
 		marks = Landmarks.new()
 		stage.add_child(marks)
 		marks.setup(stage, gen, fx)
-		for n: Node in [items, plane, trail, fx, shadow, guide]:
+		for n: Node in [items, plane, trail, fx, shadow, guide, backing]:
 			stage.add_child(n)
 	else:
-		gen = LevelGen.new(w)                      # fresh coins every throw
-		marks.gen = gen
+		gen = LevelGen.new(w, stage.look.get("marks", []))      # fresh coins every throw
+		marks.renew(gen)
+	gen.forget(Game.d.cranes, Game.d.letters, Game.d.charms)
+	if Game.level("steer") > 2 and Loft.ready_():            # from here on somebody may get that far: no hiccup on the way up
+		SetKit.get_set("loft")
 	place(x)
 	_snap = true
 
@@ -122,6 +145,8 @@ func place(x: float) -> void:
 	plane.set_glow(0.0)
 	plane.set_flame(false)
 	guide.setup(sweet, session.stats)
+	_finger = -1
+	steer_touch = 0.0
 	held = Vector2(x, gen.ground(x) + 0.30)
 	held_v = Vector2.ZERO
 	held_a = 0.10
@@ -139,6 +164,20 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 	var pts := FlightSession.preview(gen, st, x, _anchor.y, st.throw_max * 0.96, deg_to_rad(sweet), 1.6, float(gen.world.swoop.gap) * 1.2)
 	for i in range(3, mini(pts.size(), 9)):
 		gen.items.append(LevelGen.Item.new(&"coin", pts[i].x, pts[i].y, 0.0))
+	# nothing lies on top of the letter: a power-up that would hangs where the throw goes past, a wave waits a little behind
+	for it in gen.items:
+		var q: Dictionary = Powers.LIST.get(String(it.kind), {})
+		if q.is_empty() or absf(it.x - x) > 5.5 or absf(it.y - _anchor.y) > 6.0:
+			continue
+		if q.low:
+			it.y += gen.ground(x - 9.0) - gen.ground(it.x)
+			it.x = x - 9.0
+		else:
+			var to: Vector2 = pts[mini(10, pts.size() - 1)]
+			it.x = to.x
+			it.y = to.y
+		it.gx = it.x
+		it.gy = it.y
 	gen.items.sort_custom(LevelGen._before)
 
 
@@ -147,36 +186,39 @@ func _lay_coins(st: PlaneStats, x: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not input_on:
 		return
-	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+	if e is InputEventScreenTouch:                       # fingers steer by themselves: the other thumb may be on a button
 		touch = true
-	elif e is InputEventMouseMotion and (e as InputEventMouseMotion).device >= 0 and e.relative.length_squared() > 0.0:
-		if e.device != InputEvent.DEVICE_ID_EMULATION:
-			touch = false
+		if e.pressed and mode == Mode.FLIGHT and _finger < 0:
+			_finger = e.index
+			_touch_from = e.position
+		elif not e.pressed and e.index == _finger:
+			_finger = -1
+			steer_touch = 0.0
+		return
+	if e is InputEventScreenDrag:
+		touch = true
+		if mode == Mode.FLIGHT and e.index == _finger:
+			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
+		return
+	if e is InputEventMouseMotion and e.relative.length_squared() > 0.0 and e.device != InputEvent.DEVICE_ID_EMULATION:
+		touch = false
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			if mode == Mode.READY and _over_plane(e.position):
 				grab(e.position)
 				get_viewport().set_input_as_handled()
-			elif mode == Mode.FLIGHT and touch:
-				_touch_from = e.position
-				_touching = true
-		else:
-			_touching = false
-			steer_touch = 0.0
-			if mode == Mode.HELD:
-				_sample(e.position)
-				release()
-				get_viewport().set_input_as_handled()
+		elif mode == Mode.HELD:
+			_sample(e.position)
+			release()
+			get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion:
 		if mode == Mode.HELD:
 			_sample(e.position)
-		elif mode == Mode.FLIGHT and _touching:
-			steer_touch = clampf((_touch_from.y - e.position.y) / (get_viewport().get_visible_rect().size.y * 0.13), -1.0, 1.0)
 	elif e.is_action_pressed("kick") and mode == Mode.FLIGHT and not e.is_echo():
 		kick()
 
 var _touch_from := Vector2.ZERO
-var _touching := false
+var _finger := -1                        ## the one that steers
 
 
 func kick() -> void:
@@ -198,7 +240,7 @@ func on_screen(p: Vector2) -> Vector2:
 
 func _over_plane(px: Vector2) -> bool:
 	var h := get_viewport().get_visible_rect().size.y
-	return on_screen(held).distance_to(px) < maxf(h * (0.16 if touch else 0.13), 60.0)
+	return on_screen(held).distance_to(px) < maxf(h * (0.16 if touch else 0.13), 60.0) * lerpf(1.0, big, 0.4)
 
 
 func hovering() -> bool:
@@ -217,15 +259,22 @@ func grab(px: Vector2) -> void:
 	grabbed.emit()
 
 
+## Seconds on the wall clock. Tests that run faster than real time set their own.
+var test_clock := -1.0
+
+func _now() -> float:
+	return test_clock if test_clock >= 0.0 else Time.get_ticks_usec() * 1e-6
+
+
 func _sample(px: Vector2) -> void:
-	_samples.append(Vector3(px.x, px.y, Time.get_ticks_usec() * 1e-6))
+	_samples.append(Vector3(px.x, px.y, _now()))
 	if _samples.size() > 60:
 		_samples.pop_front()
 
 
 ## How the hand was moving just now, in screen heights per second, y up.
 func _hand_speed() -> Vector2:
-	var now := Time.get_ticks_usec() * 1e-6
+	var now := _now()
 	var pts := _samples.filter(func(s: Vector3) -> bool: return now - s.z <= WINDOW)
 	if pts.size() < 2:
 		# very low frame rates: fall back to the last two
@@ -325,22 +374,85 @@ func _process(real_dt: float) -> void:
 		Mode.STILL:
 			session.clock += dt
 			_still_t += dt
-			plane.still(session.m.theta, session.dir < 0.0)
-			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 0.9):
+			if _gate_t < 0.0:
+				plane.still(session.m.theta, session.dir < 0.0)
+			if _gate_t >= 0.0:
+				_victory(dt)
+			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 2.2):
 				var info := _rest
 				_rest = {}
 				rested.emit(info.gate, info)
 	if session:
 		var p := Vector2(session.view_x(), session.view_y()) + _off if mode == Mode.FLIGHT or mode == Mode.STILL else held
+		if mode == Mode.STILL and _gate_t >= 0.0:
+			p = _gate_p
 		plane.position = Vector3(p.x, p.y, 0.0)
 		stage.plane_at = p
+		backing.position = Vector3(p.x, p.y, -1.6 * plane.scale.x)
+		backing.rotation.z = plane.body.rotation.z
+		backing.scale = Vector3.ONE * plane.scale.x * (_cam.z / 50.0 if mode == Mode.FLIGHT else 1.0)
+		_back = move_toward(_back, 0.0 if mode == Mode.OFF else (0.50 if mode != Mode.FLIGHT else 0.34), real_dt * 0.8)
+		(backing.material_override as ShaderMaterial).set_shader_parameter("dark", _back)
+		backing.visible = _back > 0.01 and plane.visible
+		if mode != Mode.OFF:
+			var k := lerpf(plane.scale.x, big, 1.0 - exp(-real_dt * 7.0))
+			plane.scale = Vector3.ONE * (k if absf(k - big) > 0.002 else big)
 		var tail := p - Vector2(cos(plane.body.rotation.z), sin(plane.body.rotation.z)) * 0.9 * (1.0 if session.dir > 0.0 else -1.0)
 		trail.follow(tail, session.boosted() and mode == Mode.FLIGHT, dt)
 		_shade(p)
 		guide.show_at(_anchor, held, mode, dt)
 	_camera(dt, real_dt)
 	marks.show_view(_cam.x, stage.half_width_at(0.0), dt)
+	_attic(dt)
+	items.me = plane.position
+	items.aloft = mode == Mode.STILL and _gate_t >= 0.0
 	items.show_view(_cam.x - stage.half_width_at(0.0) - 4.0, _cam.x + stage.half_width_at(0.0) + 4.0, dt)
+
+
+## The place above the sky goes up while the letter is still on its way, and away again when it is out of sight.
+func _attic(dt: float) -> void:
+	if loft == null:
+		if _cam.y < 104.0 or mode != Mode.FLIGHT or not Loft.ready_():
+			return
+		loft = Loft.new()
+		stage.add_child(loft)
+		loft.setup(stage, fx)
+	elif _cam.y < 96.0:
+		loft.leave()
+		loft.queue_free()
+		loft = null
+		return
+	loft.session = session
+	loft.show_view(_cam.x, stage.half_width_at(0.0), dt)
+
+
+## Through the gate: the letter flies on by itself, does a loop for joy and waits in front of the new district.
+func _victory(dt: float) -> void:
+	_gate_t += dt
+	var g := gen.ground(gen.length) + 13.0
+	var goal := Vector2(gen.length + 30.0, g)
+	const UP := 0.55
+	const ROUND := 1.15
+	if _gate_t < UP:                                     # gather height
+		_gate_a = lerp_angle(_gate_a, 0.5 if _gate_p.y < g - 2.0 else 0.0, 1.0 - exp(-dt * 7.0))
+		_gate_v = lerpf(_gate_v, 26.0, 1.0 - exp(-dt * 4.0))
+	elif _gate_t < UP + ROUND:                           # once around
+		_gate_a += TAU / ROUND * dt
+		_gate_v = lerpf(_gate_v, 22.0 - 7.0 * sin(_gate_a), 1.0 - exp(-dt * 8.0))
+	else:                                                # and hang on the breeze
+		var d := goal + Vector2(0, 0.5 * sin(Stage.now * 1.9)) - _gate_p
+		var want := clampf(d.angle(), -0.35, 0.35) if d.x > 1.0 else 0.10 + 0.04 * sin(Stage.now * 1.9)
+		_gate_a = lerp_angle(wrapf(_gate_a, -PI, PI), want, 1.0 - exp(-dt * 4.0))
+		_gate_v = lerpf(_gate_v, clampf(d.length() * 1.6, 0.0, 24.0), 1.0 - exp(-dt * 4.0))
+		if d.x < 4.0:
+			_gate_p = _gate_p.lerp(goal + Vector2(0, 0.5 * sin(Stage.now * 1.9)), 1.0 - exp(-dt * 1.6))
+	_gate_p += Vector2.from_angle(_gate_a) * _gate_v * dt * (1.0 if _gate_t < UP + ROUND or goal.x - _gate_p.x > 4.0 else 0.0)
+	_gate_p.y = maxf(_gate_p.y, gen.ground(gen.length) + 2.0)
+	plane.fly(_gate_a, 0.0, 0.0, 0.0, 1.0, dt)
+	if fx.r(0, 1) < dt * 16.0:
+		fx.put(Fx.STAR, Vector3(_gate_p.x, _gate_p.y, 0.1) - Vector3(cos(_gate_a), sin(_gate_a), 0) * 1.2, fx.dir() * 1.5, fx.r(0.2, 0.45), fx.r(0.5, 1.0), Color("ffe08a"), 1.0, 2.0, 1.0, fx.r(-4, 4))
+	if floori(_gate_t / 0.42) != floori((_gate_t - dt) / 0.42) and _gate_t < 3.2:
+		fx.confetti(Vector3(gen.length + fx.r(-12.0, 62.0), g + fx.r(4.0, 22.0), fx.r(-6.0, 1.5)), 34, 17.0)
 
 
 func _hold(dt: float) -> void:
@@ -354,12 +466,15 @@ func _hold(dt: float) -> void:
 			d = d.normalized() * (REACH + (1.0 - exp(-(d.length() - REACH) * 0.12)) * 1.3)
 		want = _anchor + d
 		want.y = maxf(want.y, g + 0.45)
-		# a light, quick spring: the paper trails the fingers a little
-		var acc := (want - held) * 900.0 - held_v * 52.0
-		held_v += acc * dt
-		held += held_v * dt
+		# a light, quick spring: the paper trails the fingers a little. Small steps, or it flies to pieces on a slow machine
+		var n := maxi(1, ceili(dt / 0.006))
+		var h := dt / n
+		for i in n:
+			held_v += ((want - held) * 900.0 - held_v * 52.0) * h
+			held += held_v * h
 		if held.distance_to(want) > REACH * 2.0:
 			held = want
+			held_v = Vector2.ZERO
 		var v := held_v
 		var a := deg_to_rad(sweet) * 0.8
 		if v.length() > 7.0:
@@ -376,8 +491,12 @@ func _hold(dt: float) -> void:
 		var want := Vector2(_anchor.x, lerpf(g + 0.30, _anchor.y - 0.55 + 0.16 * sin(t * 2.1), up))
 		var hov := 1.0 if input_on and hovering() else 0.0
 		want.y += 0.22 * hov
-		held_v = held_v * exp(-dt * 9.0) + (want - held) * 60.0 * dt
-		held += held_v * dt * 3.0
+		var n := maxi(1, ceili(dt / 0.012))
+		var h := dt / n
+		held_v = held_v.limit_length(60.0)
+		for i in n:
+			held_v = held_v * exp(-h * 9.0) + (want - held) * 60.0 * h
+			held += held_v * h * 3.0
 		held_a = lerp_angle(held_a, lerpf(0.02, 0.16 + 0.05 * sin(t * 2.1 + 0.8) + 0.05 * hov, up), 1.0 - exp(-dt * 6.0))
 	plane.still(held_a)
 
@@ -455,10 +574,22 @@ func _effects(dt: float) -> void:
 	if m.height < 1.4 and sp > 7.0 and s.phase == FlightSession.Phase.AIR and Stage.now - _last_puff > 0.07:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 1.2 * s.dir, p.y - m.height + 0.1, 0.4), 1, 2.0, _dust(), 0.7)
+	if m.height < 3.4 and sp > 7.5 and Stage.now - _honked > 3.2 and s.phase == FlightSession.Phase.AIR:
+		for c in stage.city.on_road:                         # somebody down there has the right of way
+			if absf(c - p.x) < 5.0:
+				_honked = Stage.now
+				Audio.sfx("horn", 0.38, fx.r(0.86, 1.22))
+				break
 	if s.phase == FlightSession.Phase.GROUND and m.touching and sp > 2.5 and Stage.now - _last_puff > 0.045:
 		_last_puff = Stage.now
 		fx.puff(Vector3(p.x - 0.7 * s.dir, p.y - 0.2, 0.4), 1, 2.0 + sp * 0.15, _dust(), 0.6)
 		Audio.sfx("slide", clampf(sp / 26.0, 0.05, 0.4), 0.9 + sp * 0.02, 0.10)
+
+
+var _honked := -9.0
+
+## Voices of the ones you meet. The rest is told by the fanfare.
+const VOICES := {&"scarecrow": "robot", &"ufo": "ufo", &"cat": "purr", &"whale": "spout"}
 
 
 func _dust() -> Color:
@@ -538,8 +669,36 @@ func _react(e: Dictionary) -> void:
 			_slow_t = 0.25
 			_slow = 0.3
 			stage.shake(0.5)
-			Audio.sfx("secret")
-			Audio.duck(0.5)
+			Audio.sfx("secret", 0.8 if VOICES.has(StringName(e.what)) else 1.0)
+			if VOICES.has(StringName(e.what)):
+				Audio.sfx(VOICES[StringName(e.what)])
+			Audio.duck(0.6)
+		&"whale_rise":
+			Audio.sfx("whale", 0.9)
+			Audio.duck(0.4)
+		&"bird":
+			var at_ := Vector3(e.x, e.y, 0.3)
+			fx.put(Fx.RING, at_, Vector3.ZERO, 3.6, 0.40, Color("cdb0ff"), 0.9)
+			fx.scraps(at_, Vector3(m_vx() * 0.5, 5, 0), 8, [Pal.PAPER, Color("cdb0ff"), Color("ff9ccf"), Color("8ff0d8")], 0.17)
+			Audio.note("chirp", int(e.n) - 1, 0.75, world)
+		&"snap":
+			var at_ := Vector3(e.x, e.y, 0.5)
+			if e.ok:
+				fx.burst(at_, Pal.GOLD, 22, 18.0)
+				fx.confetti(at_, 24, 14.0, [Pal.GOLD, Color("ffe79a"), Pal.PAPER, Pal.VIOLET])
+				_slow_t = 0.10
+				_slow = 0.2
+				stage.shake(0.4)
+				Audio.sfx("double")
+			else:
+				fx.scraps(at_, Vector3(-4, 6, 0), 26, [Pal.PAPER, Color("dfe7f5"), Color("ffcf4a")], 0.26)
+				_slow_t = 0.14
+				_slow = 0.12
+				stage.shake(1.0)
+				Audio.sfx("bite")
+		&"flick":
+			_slow_t = 0.30
+			_slow = 0.22
 		&"star":
 			fx.burst(Vector3(e.x, e.y, 0.3), Color("ffe79a"), 12, 10.0)
 			Audio.note("coin", 5 + int(e.n) * 2, 0.8, world)
@@ -550,14 +709,20 @@ func _react(e: Dictionary) -> void:
 			_rest.gate = e.kind == &"gate"
 			if e.kind == &"gate":
 				fx.confetti(p, 90, 20.0)
+				Audio.sfx("confetti", 0.8)
 				stage.shake(0.8)
 				_slow_t = 0.35
 				_slow = 0.2
 				Audio.sfx("gate")
 				_gate_t = 0.0
+				_gate_p = Vector2(session.view_x(), session.view_y())
+				_gate_v = clampf(session.m.speed(), 15.0, 34.0)
+				_gate_a = clampf(session.m.path_angle(), -0.6, 1.0)
 			else:
 				Audio.sfx("rest", 0.5)
 	marks.react(e)
+	if loft:
+		loft.react(e)
 
 
 func m_vx() -> float:
@@ -625,26 +790,30 @@ func _wish() -> Vector4:
 	if focus != null:
 		return focus
 	var vh := 2.0 * Stage.HALF
+	if mode == Mode.STILL and _gate_t >= 0.0:                # the whole gate, with the letter in front of it
+		var d := _aspect_dist(112.0, 74.0)
+		return Vector4(gen.length + 26.0, gen.ground(gen.length) + d * vh * 0.385, d, 0.02)
 	if mode == Mode.FLIGHT or mode == Mode.STILL:
 		var s := session
 		var p := Vector2(s.view_x(), s.view_y())
 		var g := gen.terrain.height(p.x, s.clock)
 		var h := maxf(p.y - g, 0.0)
 		var sp := s.m.speed() if mode == Mode.FLIGHT else 0.0
-		var d := 50.0 + clampf(h - 7.0, 0.0, 60.0) * 0.95 + clampf(sp - 13.0, 0.0, 30.0) * 0.75
+		var d := 45.0 + clampf(h - 6.0, 0.0, 60.0) * 0.98 + clampf(sp - 13.0, 0.0, 30.0) * 0.80
 		if mode == Mode.STILL:
-			d = 42.0
-		d = _aspect_dist(minf(d, 132.0), 34.0)
+			d = 36.0
+		attic = smoothstep(136.0, 171.0, p.y)            # up there the show is above the letter
+		d = _aspect_dist(lerpf(minf(d, 132.0), 112.0, attic), 30.0)
 		var H := d * vh
 		var W := H * stage.aspect
 		var ahead := W * (0.17 + 0.05 * clampf((sp - 12.0) / 20.0, 0.0, 1.0)) * s.dir
 		if mode == Mode.STILL:
 			ahead = W * 0.10 * s.dir
 		var y := g + H * 0.37
-		y = maxf(y, p.y - H * 0.16)                     # never lose it off the top
-		var tilt := lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0))
+		y = maxf(y, p.y - H * lerpf(0.16, -0.14, attic))  # never lose it off the top
+		var tilt := lerpf(lerpf(0.02, 0.12, clampf((p.y - 14.0) / 50.0, 0.0, 1.0)), -0.05, attic)
 		return Vector4(p.x + ahead, y, d, tilt)
-	var d := _aspect_dist(48.0, 32.0)
+	var d := _aspect_dist(41.0, 28.0)
 	var H := d * vh
 	var W := H * stage.aspect
 	var g := gen.ground(_anchor.x)
@@ -659,7 +828,7 @@ func _camera(dt: float, real_dt: float) -> void:
 		_cam = w
 		stage.front = minf(stage.front, w.x + 20.0) if stage.front > -1e5 else w.x - 40.0
 	else:
-		var fast := mode == Mode.FLIGHT
+		var fast := mode == Mode.FLIGHT and not session.in_hand()
 		var rate := focus_rate if focus != null else (6.5 if fast else 4.2)
 		var kx := 1.0 - exp(-real_dt * rate)
 		var ky := 1.0 - exp(-real_dt * (3.4 if fast else 4.0) * (1.0 if focus == null else focus_rate / 4.0))

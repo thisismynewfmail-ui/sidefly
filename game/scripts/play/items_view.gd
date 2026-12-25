@@ -42,6 +42,16 @@ var _string: MeshInstance3D
 var _smoke := 0.0
 var hush := false                       ## hide pick-ups (gallery shots)
 var secret_near := {}                   ## nearest secret, for the compass
+var birds: Birds                        ## wild cranes: the ones out there, and the ones that follow the letter
+var me := Vector3.ZERO                  ## the letter as it is drawn
+var aloft := false                      ## it flies on after the throw is over: through a gate
+var _wild := {}                         ## LevelGen.Item -> Birds.Bird
+var _train: Array[Birds.Bird] = []
+var _path: Array[Vector4] = []          ## where the letter has been: x, y, z, when
+var _sent := -1.0                       ## seconds since they set off for the counter, -1 before
+var _to: Callable                       ## where the counter is, in the world
+var _landed: Callable                   ## one of them has arrived, with so many cranes
+var _beacons := {}                      ## key of a hidden thing -> its light
 
 
 func _init() -> void:
@@ -60,6 +70,8 @@ func _init() -> void:
 	_string.material_override = sm
 	_string.extra_cull_margin = 1e4
 	add_child(_string)
+	birds = Birds.new(0.85)
+	add_child(birds)
 
 
 func _multi(mesh: Mesh, mat: ShaderMaterial, _prio: int) -> MultiMesh:
@@ -91,6 +103,14 @@ func setup(g: LevelGen, s: FlightSession) -> void:
 		(_waves[w] as Node3D).queue_free()
 	_waves.clear()
 	_drop_helpers()
+	birds.list.clear()
+	_wild.clear()
+	_train.clear()
+	_path.clear()
+	_sent = -1.0
+	for k: String in _beacons:
+		(_beacons[k] as Node3D).queue_free()
+	_beacons.clear()
 
 
 func _drop_helpers() -> void:
@@ -129,6 +149,9 @@ func show_view(x0: float, x1: float, dt: float) -> void:
 			if it.kind == &"coin":
 				if not it.taken:
 					_coin(2 if it.ink else _foil, it.gx, it.gy, 0.0, 0.0)
+			elif it.kind == &"bird":
+				if not it.taken and not _wild.has(it):
+					_wild[it] = birds.add(Vector3(it.x, it.y, 0.0), int(it.x * 0.37))
 			elif not _live.has(it) and not it.taken and _wanted(it):
 				_live[it] = _make(it)
 	for k in range(_fading.size() - 1, -1, -1):
@@ -163,6 +186,8 @@ func show_view(x0: float, x1: float, dt: float) -> void:
 		_animate(p, dt)
 	_show_waves(dt)
 	_show_helpers(dt)
+	_show_birds(x0, x1, dt)
+	_show_beacons(x0, x1)
 
 
 func _coin(kind: int, x: float, y: float, z: float, shrink: float) -> void:
@@ -439,3 +464,175 @@ func _cord(im: ImmediateMesh, a: Vector3, b: Vector3, col: Color, w := 0.030) ->
 		for v: Vector3 in [last - n, last + n, q + n, last - n, q + n, q - n]:
 			im.surface_add_vertex(v)
 		last = q
+
+
+# --- wild cranes ------------------------------------------------------------------------------------------------------------
+
+const BIRD := 0.88                       ## size of a wild crane
+
+func _show_birds(x0: float, x1: float, dt: float) -> void:
+	var t := Stage.now
+	for it: LevelGen.Item in _wild.keys():
+		var b: Birds.Bird = _wild[it]
+		if it.taken:
+			_wild.erase(it)
+			b.data = {"t": 0.0}
+			_train.append(b)
+			continue
+		if it.x < x0 - 14.0 or it.x > x1 + 14.0 or hush:
+			_wild.erase(it)
+			birds.drop(b)
+			continue
+		# in a small ring in the air, until something white comes flying
+		var near := 1.0 - clampf((Vector2(it.gx - me.x, it.gy - me.y).length() - 5.0) / 20.0, 0.0, 1.0)
+		var a := t * 0.8 + it.x
+		b.go(Vector3(it.gx + 1.2 * cos(a), it.gy + 0.40 * sin(a * 2.0), 0.7 * sin(a)), 5.0, dt)
+		b.rate = 7.0 + 9.0 * near
+		b.wide = 0.62 + 0.25 * near
+		b.size = lerpf(b.size, BIRD, 1.0 - exp(-dt * 6.0))
+		b.face(dt, PI if me.x < it.gx else 0.0)
+	_follow(dt)
+	birds.show_all()
+
+
+## The ones that came along fly in a wedge along the way the letter took, so a loop runs through the whole flock.
+func _follow(dt: float) -> void:
+	var s := session
+	var now := Stage.now
+	if _sent >= 0.0:
+		_send(dt)
+		return
+	if s.active() or aloft:
+		_path.append(Vector4(me.x, me.y, me.z, now))
+		if _path.size() > 400:
+			_path = _path.slice(120)
+	if _train.is_empty():
+		return
+	var k := _path.size() - 1
+	var down := s.phase == FlightSession.Phase.DONE and not aloft
+	for i in _train.size():
+		var b := _train[i]
+		b.data.t += dt
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var row := float(i / 2)
+		if down:                                                       # they sit down around it and hop about
+			var x := me.x - s.dir * (2.7 + 1.35 * i) if i < 9 else me.x + s.dir * (2.7 + 1.35 * (i - 9))
+			var hop := maxf(sin(now * 5.0 + i * 2.1), 0.0) * (1.0 if fmod(now * 0.31 + i * 0.37, 1.0) < 0.4 else 0.0)
+			b.go(Vector3(x, gen.terrain.height(x, s.clock) + 0.42 + 0.35 * hop, -0.5 + 0.5 * side), 3.6, dt)
+			var sits := b.v.length() < 2.5
+			b.open = move_toward(b.open, 0.22 * hop if sits else 1.0, dt * 3.0)
+			b.rate = 11.0
+			b.face(dt, 0.0 if s.dir > 0.0 else PI)
+			continue
+		var late := now - 0.16 - 0.10 * i
+		while k > 0 and _path[k].w > late:
+			k -= 1
+		var q := _path[k] if not _path.is_empty() else Vector4(me.x, me.y, 0, now)
+		var ahead := _path[mini(k + 3, _path.size() - 1)] if not _path.is_empty() else q
+		var d := Vector2(ahead.x - q.x, ahead.y - q.y)
+		d = d.normalized() if d.length() > 0.01 else Vector2(s.dir, 0)
+		var across := Vector2(-d.y, d.x) * side * (0.75 + 0.42 * row)
+		var home := Vector3(q.x, q.y, 0.0) - Vector3(d.x, d.y, 0) * (1.5 + 0.42 * i) + Vector3(across.x, across.y + 0.18 * sin(now * 2.7 + i * 1.7), side * (0.5 + 0.2 * row))
+		b.go(home, lerpf(3.0, 13.0, smoothstep(0.0, 0.9, b.data.t)), dt)
+		b.open = move_toward(b.open, 1.0, dt * 5.0)
+		b.rate = 8.0 + clampf(s.m.speed(), 0.0, 40.0) * 0.28 + 1.2 * sin(i * 3.1)
+		b.wide = 0.8
+		b.size = lerpf(b.size, BIRD, 1.0 - exp(-dt * 6.0))
+		b.face(dt, 0.0 if s.dir > 0.0 else PI)
+
+
+## Off to the counter, one after the other. total cranes, spread over the birds that are here; who came for free drops in from above.
+func deliver(total: int, to: Callable, landed: Callable) -> void:
+	if total <= 0:
+		return
+	_to = to
+	_landed = landed
+	_sent = 0.0
+	for i in range(_train.size(), mini(total, maxi(_train.size(), 4))):
+		var b := birds.add(me + Vector3(-34.0 - i * 2.0, 22.0 + i * 1.6, -2.0), i * 7)
+		b.size = BIRD
+		b.data = {"t": 0.0}
+		_train.append(b)
+	var n := mini(_train.size(), total)
+	for i in _train.size():
+		var b := _train[i]
+		b.data["n"] = (i + 1) * total / n - i * total / n if i < n else 0
+		b.data["at"] = -0.13 * i
+		b.data["from"] = b.p
+
+
+func delivering() -> bool:
+	return _sent >= 0.0
+
+
+## Everybody home, at once.
+func rush() -> void:
+	if _sent < 0.0:
+		return
+	for b in _train:
+		birds.drop(b)
+		if int(b.data.get("n", 0)) > 0:
+			_landed.call(int(b.data.n))
+	_train.clear()
+	_sent = -1.0
+
+
+func _send(dt: float) -> void:
+	_sent += dt
+	var goal: Vector3 = _to.call()
+	for b: Birds.Bird in _train.duplicate():
+		b.data.at += dt / 0.85
+		var u := clampf(b.data.at, 0.0, 1.0)
+		if u <= 0.0:
+			b.open = move_toward(b.open, 0.3, dt * 2.0)
+			b.face(dt, b.yaw)
+			continue
+		var from: Vector3 = b.data.from
+		var mid := from.lerp(goal, 0.35) + Vector3(-5.0, 6.5, 2.0)
+		var e := Ui.ease_io(u)
+		var q := from.lerp(mid, e).lerp(mid.lerp(goal, e), e)
+		b.v = (q - b.p) / maxf(dt, 0.0001)
+		b.p = q
+		b.open = 1.0
+		b.rate = 17.0
+		b.size = lerpf(BIRD, BIRD * 0.55, e)
+		b.face(dt, 0.0)
+		if fmod(b.data.at, 0.08) < dt / 0.85:
+			fx.put(Fx.STAR, b.p, fx.dir() * 1.2, fx.r(0.10, 0.24), 0.5, Color("cdb0ff"), 0.9, 1.0, 1.0, 3.0)
+		if u >= 1.0:
+			_train.erase(b)
+			birds.drop(b)
+			if int(b.data.n) > 0:
+				_landed.call(int(b.data.n))
+	if _train.is_empty():
+		_sent = -1.0
+
+
+# --- where a little bird has been ------------------------------------------------------------------------------------------------------------
+
+## A shaft of violet light stands over everything Madame Crease gave away.
+func _show_beacons(x0: float, x1: float) -> void:
+	if Game.d.beacons.is_empty():
+		return
+	for it in gen.items:
+		if it.kind != &"crane" and it.kind != &"letter":
+			continue
+		var key := "%s:%d" % [it.kind, it.v]
+		var here: bool = it.x > x0 - 20.0 and it.x < x1 + 20.0 and not it.taken and not hush and Game.d.beacons.has(key)
+		if here and not _beacons.has(key):
+			var n := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(9.0, 90.0)
+			q.center_offset = Vector3(0, 45.0, 0)
+			n.mesh = q
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://shaders/beacon.gdshader")
+			m.render_priority = 22
+			n.material_override = m
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.position = Vector3(it.x, it.y - 0.6, -1.2)
+			add_child(n)
+			_beacons[key] = n
+		elif not here and _beacons.has(key):
+			(_beacons[key] as Node3D).queue_free()
+			_beacons.erase(key)

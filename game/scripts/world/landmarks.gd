@@ -10,6 +10,7 @@ class Actor:
 	var reach := 120.0                   ## metres either side of the view where it exists
 	var node: Node3D
 	var data: Dictionary
+	var first: Dictionary                ## the data as it was before anything happened
 	var make: Callable
 	var play: Callable
 
@@ -21,7 +22,7 @@ var fx: Fx
 var cast: District                       ## the district's own script knows how its residents behave
 var actors: Array[Actor] = []
 var airs: Array[Node3D] = []             ## updrafts and the like
-var _signs: Array[Label3D] = []
+var _signs: Array[Node3D] = []           ## enamel plates with the distance, on the front of the street
 var _best: Node3D
 
 
@@ -43,21 +44,35 @@ func setup(s: Stage, g: LevelGen, f: Fx) -> void:
 		_add("air", z.x, z.w * 2.0 + 60.0, {"zone": z})
 	var room := cast.clear()
 	for a in actors:
+		if a.kind == "snapper":                               # its paper is fetched while the curtain is still down
+			SetKit.get_set("fortune")
 		if room.has(a.kind):
 			var c: Array = room[a.kind]
 			stage.city.keep_clear(a.x + float(c[0]), a.x + float(c[1]))
 	for n in 14:
-		var l := Label3D.new()
-		l.font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
-		l.font_size = 120
-		l.pixel_size = 0.0125
-		l.modulate = Color(0.13, 0.09, 0.06, 0.86)
-		l.outline_size = 0
-		l.position.z = 3.06
-		l.render_priority = 12
-		l.visible = false
-		add_child(l)
-		_signs.append(l)
+		_signs.append(_plate())
+
+
+func _plate() -> Node3D:
+	var n := MeshInstance3D.new()
+	n.mesh = QuadMesh.new()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/plaque.gdshader")
+	m.set_shader_parameter("fibre", load("res://assets/tex/fibre.png"))
+	m.render_priority = 11
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visible = false
+	var l := Label3D.new()
+	l.font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
+	l.font_size = 96
+	l.outline_size = 0
+	l.modulate = Color(0.98, 0.97, 0.90)
+	l.position.z = 0.02
+	l.render_priority = 12
+	n.add_child(l)
+	add_child(n)
+	return n
 
 
 func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
@@ -66,6 +81,7 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 	a.x = x
 	a.reach = reach
 	a.data = data
+	a.first = data.duplicate()
 	if cast.has_method("make_" + kind):
 		a.make = Callable(cast, "make_" + kind)
 		a.play = Callable(cast, "play_" + kind)
@@ -79,6 +95,17 @@ func _add(kind: String, x: float, reach: float, data: Dictionary) -> void:
 
 func _special(sp: Dictionary, _i: int) -> void:
 	_add(String(sp.kind), float(sp.x), 130.0, sp)
+
+
+## A new throw brings a new level: whoever ran away, flew off or fell asleep is back in their place.
+func renew(g: LevelGen) -> void:
+	gen = g
+	for a in actors:
+		if a.node:
+			a.node.queue_free()
+			a.node = null
+		a.data = a.first.duplicate()
+		a.data = now(a)
 
 
 ## A special by kind, as the flight session knows it right now.
@@ -104,25 +131,56 @@ func show_view(cx: float, hw: float, dt: float) -> void:
 			a.play.call(a, dt)
 	_show_signs(cx, hw)
 	_show_best(cx, hw)
+	_show_pins(cx, hw)
 
 
-## Distances stencilled on the front of the street.
+## Distances, screwed to the front edge of the street. Over water they hang on nothing, so the harbour has its buoys.
 func _show_signs(cx: float, hw: float) -> void:
-	var step := 25.0 if hw < 60.0 else 50.0
+	var step := 25.0 if hw < 52.0 else (50.0 if hw < 95.0 else 100.0)
 	var first := ceili((cx - hw) / step) * step
+	var k := clampf(hw / 36.0, 1.0, 2.2)              # from far away they grow, so they stay readable
 	for i in _signs.size():
-		var l := _signs[i]
+		var n := _signs[i] as MeshInstance3D
 		var x := first + i * step
-		if x > cx + hw or x < 0.0 or x > gen.length or stage.terrain.water:
-			l.visible = false
+		n.visible = x <= cx + hw and x >= 0.0 and x <= gen.length and not stage.terrain.water
+		if not n.visible:
 			continue
-		l.visible = true
-		l.text = "%d" % int(x)
+		var l := n.get_child(0) as Label3D
+		var txt := Ui.num(int(x))
 		var big := fmod(x, 100.0) < 0.5
-		l.font_size = 150 if big else 84
-		l.position.x = x
-		l.position.y = gen.ground(x) - (1.02 if big else 1.0)
-		l.rotation.z = atan(gen.terrain.slope(x))
+		var h := (1.30 if big else 0.98) * k
+		if l.text != txt or absf((n.mesh as QuadMesh).size.y - h - 0.5) > 0.04:
+			l.text = txt
+			l.pixel_size = h * 0.0078
+			var w := maxf(l.font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x * l.pixel_size + 1.55 * h, 1.9 * h)
+			(n.mesh as QuadMesh).size = Vector2(w + 0.5, h + 0.5)
+			var m := n.material_override as ShaderMaterial
+			m.set_shader_parameter("size", Vector2(w + 0.5, h + 0.5))
+			m.set_shader_parameter("col", Color("17459c") if big else Color("2b3354"))
+		n.position = Vector3(x, gen.ground(x) - 0.95 - 0.35 * (k - 1.0), 3.10)
+		n.rotation.z = atan(gen.terrain.slope(x))
+
+
+## A paper pin wherever the letter has come down on this crossing.
+func _show_pins(cx: float, hw: float) -> void:
+	var at: Array = Game.d.pins[mini(gen.index, 6)]
+	var n := 0
+	for x: float in at:
+		if absf(x - cx) > hw + 2.0 or session and (absf(x - session.x0) < 1.5 or not session.active() and absf(x - session.world_x()) < 2.0):
+			continue                                                # not where the letter itself is lying
+		if n >= _pins.size():
+			var p := ItemKit.node("it_peg")
+			add_child(p)
+			_pins.append(p)
+		var q := _pins[n]
+		q.visible = true
+		q.position = Vector3(x, gen.ground(x), 0.9)
+		q.rotation = Vector3(0.0, 0.0, atan(gen.terrain.slope(x)) * 0.5 + 0.10 * sin(x * 7.0))
+		n += 1
+	for i in range(n, _pins.size()):
+		_pins[i].visible = false
+
+var _pins: Array[Node3D] = []
 
 
 ## A pennant where your best throw would come down from here.
@@ -144,6 +202,22 @@ func react(e: Dictionary) -> void:
 	for a in actors:
 		if a.node and a.node.has_meta("react"):
 			(a.node.get_meta("react") as Callable).call(e, a)
+
+
+# --- the Snapper --------------------------------------------------------------------------------------------------------------------
+
+func make_snapper(a: Actor) -> Node3D:
+	var kit := SetKit.get_set("fortune")
+	if not kit.has("fo_red"):
+		a.data.done = true                                    # nobody is bitten by something that cannot be seen
+		return null
+	var n := Snapper.new()
+	n.setup(kit, Vector3(a.x, float(a.data.y), -2.5))
+	return n
+
+
+func play_snapper(a: Actor, dt: float) -> void:
+	(a.node as Snapper).play(now(a), session, session.stats.mouth if session else 0.55, dt)
 
 
 # --- wind that belongs to a place ------------------------------------------------------------------------------------------------

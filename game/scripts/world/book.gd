@@ -14,6 +14,7 @@ var token: PlaneView
 var pages: Array[Dictionary] = []
 var moon: Node3D
 var moon_mats: Array = []
+var cap: Node3D                             ## the Moon's nightcap: only once somebody has handed it over
 var focus_x := 0.0
 var at_page := 0
 var x_now := 0.0                           ## token, along the whole book
@@ -141,7 +142,8 @@ func _moon() -> void:
 	moon_mats = kit.own({"lift": 0.9, "doze": 1.0, "watch": 1.0})
 	put("mo_ball", Vector3.ZERO, 1.0, 0.0, moon, moon_mats)
 	put("mo_ring", Vector3.ZERO, 1.0, 0.0, moon, moon_mats)
-	put("mo_cap", Vector3(-3.6, 7.4, 1.0), 0.86, 0.0, moon, moon_mats).rotation.z = 0.42
+	cap = put("mo_cap", Vector3(-3.6, 7.4, 1.0), 0.86, 0.0, moon, moon_mats)
+	cap.rotation.z = 0.42
 	put("ti_chain", Vector3(0, 9.6, -0.5), 1.4, 0.0, moon)
 	var h := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -167,9 +169,15 @@ static func book_x(world: int, x: float) -> float:
 	return world * PAGE + (PAGE - RUN) * 0.5 + RUN * f
 
 
+## And back: metres into a district.
+static func metres(world: int, bx: float) -> float:
+	return clampf((bx - world * PAGE - (PAGE - RUN) * 0.5) / RUN, 0.0, 1.0) * float(Worlds.get_def(world).length)
+
+
 ## Set everything as it is now. unlocked and at: before a change is played, they may lag behind the save.
 func prepare(world: int, x: float, unlocked: int) -> void:
 	token.set_paper(Game.d.paper)
+	cap.visible = Game.d.album.has("sun")
 	token.set_levels(Game.d.levels)
 	for i in PAGES:
 		var p := pages[i]
@@ -225,8 +233,34 @@ func _put_pins(world: int) -> void:
 	if world < PAGES:
 		for x: float in Game.d.pins[world]:
 			put("mp_pin", Vector3(book_x(world, x), 0.0, 6.2), 0.72, 0.0, _pins)
+	for w in mini(Game.d.unlocked, PAGES - 1) + 1:                 # a little bird told us
+		for b in Game.beacons(w):
+			_beacon(Vector3(book_x(w, float(b[1])), 0.0, 6.6))
 	_flag.visible = world < PAGES
 	_flag.position = Vector3(world * PAGE + PAGE - 1.3, 0.0, 5.8)
+
+
+## A paper crane over the page, in a shaft of its own light.
+func _beacon(at: Vector3) -> void:
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.3, 11.0)
+	q.center_offset = Vector3(0, 5.5, 0)
+	n.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/beacon.gdshader")
+	m.render_priority = 22
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = at
+	_pins.add_child(n)
+	var s := Sprite3D.new()
+	s.texture = Ui.tex("crane")
+	s.pixel_size = 0.0098
+	s.position = at + Vector3(0, 2.3, 0.05)
+	s.shaded = false
+	s.render_priority = 23
+	_pins.add_child(s)
 
 
 func _fill_to(x: float) -> void:

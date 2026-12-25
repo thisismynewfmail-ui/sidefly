@@ -4,6 +4,9 @@ extends Node3D
 ## one MultiMesh per prop.
 
 
+const CEILING := 138.0               ## above it only a roof may follow: the sky hangs from a beam at 183
+
+
 class Lane:
 	var id := 0
 	var kind := "towers"             ## towers, props, deck, air
@@ -35,6 +38,7 @@ class Prop:
 var props := {}                      ## name -> Prop
 var lanes: Array[Lane] = []
 var traffic: Array[Dictionary] = []
+var on_road := PackedFloat32Array()              ## where the cars are right now
 var seed_ := 1
 var terrain: Terrain
 var length := 1000.0
@@ -63,6 +67,7 @@ func setup(world_index: int, look: Dictionary, t: Terrain) -> void:
 		n += 1
 	for d: Dictionary in look.get("traffic", []):
 		_add_traffic(d)
+	_line_up()
 
 
 ## Leave room on this side of the street for something bigger.
@@ -202,6 +207,7 @@ func _chunk(l: Lane, k: int) -> Array:
 				var pick: String = names[0 if q < 40 else (1 if q < 70 else 2)]
 				out.append([pick, Transform3D(Basis.IDENTITY, Vector3(x0 + 12.0 + i * 24.0, l.y, l.z)), Color(r.randf(), 0, 0, 0)])
 		"towers":
+			_next_door = ["", ""]
 			var x := x0 + r.randf_range(l.d.gap[0], l.d.gap[1]) * 0.5
 			while x < x0 + l.step:
 				x = _tower(l, r, x, x0 + l.step, out)
@@ -228,12 +234,25 @@ func _chunk(l: Lane, k: int) -> Array:
 	return out
 
 
+var _next_door := ["", ""]            ## ground floor and roof of the house before
+
+## Neighbours never have the same shop or the same roof. Throws no dice, so the rest of the street stays as it is.
+func _other(d: Dictionary, nm: String, i: int) -> String:
+	if nm == _next_door[i] and d.size() > 1:
+		var k := d.keys()
+		nm = k[(k.find(nm) + 1) % k.size()]
+	_next_door[i] = nm
+	return nm
+
+
 ## One tower: a ground floor, storeys, a crown. Slightly crooked, like anything stacked by hand.
 func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array) -> float:
 	var s := l.s * r.randf_range(0.92, 1.10)
 	var y := l.y
-	var base: String = _pick(l.d.base, r)
+	var base := _other(l.d.base, _pick(l.d.base, r), 0)
 	var w: float = props[base].w * s
+	if x + w > end + float(l.d.gap[0]) * 0.5:        # it would stand in the first tower of the next block
+		return end
 	if l.z > -40.0:
 		for c in clear:
 			if x + w > c.x and x < c.y:
@@ -242,6 +261,7 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 	var floors := r.randi_range(l.d.floors[0], l.d.floors[1])
 	if r.randf() < float(l.d.get("tall", 0.2)):
 		floors += r.randi_range(2, 5)
+	var low := l.z <= -40.0 and l.z > -120.0 and _behind(cx, w * 0.3)
 	var last := ""
 	var lean := r.randf_range(-1.0, 1.0) * float(l.d.get("lean", 0.35))
 	var sd := r.randf()
@@ -252,15 +272,28 @@ func _tower(l: Lane, r: RandomNumberGenerator, x: float, end: float, out: Array)
 				nm = _pick(l.d.crown if i == floors + 1 else l.d.mid, r)
 				if nm != last:
 					break
-		var p: Prop = props[nm]
+			if i == floors + 1:
+				nm = _other(l.d.crown, nm, 1)
+		var p: Prop = props.get(nm)
+		if p == null:
+			push_error("the set has no storey " + nm)
+			continue
 		var off := r.randf_range(-1.0, 1.0) * float(l.d.get("jitter", 2.2)) * s if i > 0 else 0.0
 		var b := Basis.from_scale(Vector3.ONE * s).rotated(Vector3.FORWARD, r.randf_range(-0.012, 0.012) * (1.0 if i > 0 else 0.0))
 		b = b.rotated(Vector3.UP, r.randf_range(-0.07, 0.07))
 		var pos := Vector3(cx + off + lean * i, y, l.z + r.randf_range(-0.5, 0.5))
+		if i > 0 and i <= floors and (low or y + p.h * s > CEILING):      # all dice are thrown, so nothing else in the city moves
+			last = nm
+			continue
 		out.append([nm, Transform3D(b, pos), Color(fmod(sd + i * 0.137, 1.0), minf(i / 9.0, 1.0), 0, 0)])
 		y += p.h * s - 0.05
 		last = nm
 	return x + w
+
+
+## Second row, right behind something big: there the roofs stay low, so that it stands against the haze.
+func _behind(cx: float, half_: float) -> bool:
+	return clear.any(func(c: Vector2) -> bool: return cx + half_ > c.x - 4.0 and cx - half_ < c.y + 4.0)
 
 
 static func _pick(d: Dictionary, r: RandomNumberGenerator) -> String:
@@ -281,15 +314,56 @@ func _add_traffic(d: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([seed_, "traffic", d.prop, d.z])
 	var t := {"prop": d.prop, "z": d.z, "y": d.get("y", 0.0), "s": d.get("s", 1.0), "road": d.get("road", false), "bob": d.get("bob", 0.0), "cars": []}
-	for i in int(d.n):
+	# d.n is what a usual view shows; the loop is longer than that
+	var usual := maxf(160.0, 2.0 * (Stage.HALF * 1.778 * (70.0 - float(d.z)) + 20.0))
+	for i in maxi(1, roundi(int(d.n) * loop(d.z) / usual)):
 		var v := r.randf_range(d.speed[0], d.speed[1])
 		t.cars.append({"x": r.randf(), "v": v, "y": r.randf_range(0.0, float(d.get("spread", 0.0))), "seed": r.randf()})
 	traffic.append(t)
 
 
+## One lane, one speed, and the kinds take turns: nobody drives through anybody.
+func _line_up() -> void:
+	var lane := {}
+	for t in traffic:
+		if t.road:
+			if not lane.has(t.z):
+				lane[t.z] = []
+			(lane[t.z] as Array).append((t.cars as Array).duplicate())
+	for z: float in lane:
+		var kinds: Array = lane[z]
+		kinds.sort_custom(func(a: Array, b: Array) -> bool: return a.size() > b.size())
+		var all: int = kinds.reduce(func(n: int, k: Array) -> int: return n + k.size(), 0)
+		var speed: float = (kinds[0] as Array).reduce(func(s: float, c: Dictionary) -> float: return s + float(c.v), 0.0) / kinds[0].size()
+		var due := []                                        # each kind spread evenly over the lane, then everybody moves up
+		for k: Array in kinds:
+			for i in k.size():
+				due.append([(i + 0.5) / k.size(), k[i]])
+		due.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for i in all:
+			var c: Dictionary = due[i][1]
+			c.x = (i + 0.45 * float(c.x)) / all
+			c.v = speed
+
+
+## The stretch of road the traffic goes round on. As long as the widest view: zooming must not shuffle the cars.
+func loop(z: float) -> float:
+	return snappedf(2.0 * Stage.HALF * _wide * (140.0 - z) + 50.0, 10.0)
+
+
+## Where one of them is right now, for somebody who looks at cx.
+func car_x(t: Dictionary, c: Dictionary, cx: float) -> float:
+	var l := loop(t.z)
+	return cx + fposmod(c.x * l + c.v * Stage.now - cx, l) - l * 0.5
+
+
+var _wide := 2.4                      ## the window, width by height, or a very wide one
+
 func _drive(cx: float, half: Callable, _dt: float) -> void:
+	_wide = maxf(2.4, (half.call(-100.0) - half.call(0.0)) / (100.0 * Stage.HALF))
 	var now: float = Stage.now
 	var used := {}
+	on_road.clear()
 	for t in traffic:
 		var p: Prop = props[t.prop]
 		if not used.has(t.prop):
@@ -297,12 +371,14 @@ func _drive(cx: float, half: Callable, _dt: float) -> void:
 			p.buf.clear()
 			p.n = 0
 		var hw: float = half.call(t.z) + 20.0
-		var span := maxf(hw * 2.0, 160.0)
 		for c: Dictionary in t.cars:
-			var x := cx + fposmod(c.x * span + c.v * now - cx, span) - span * 0.5
+			var x := car_x(t, c, cx)
+			if absf(x - cx) > hw:
+				continue
 			var y: float = t.y + c.y
 			if t.road:
 				y += terrain.height(x, now)
+				on_road.append(x)
 			if t.bob:
 				y += sin(now * 1.7 + c.seed * 20.0) * t.bob
 			var b := Basis.from_scale(Vector3(t.s if c.v > 0 else -t.s, t.s, t.s))

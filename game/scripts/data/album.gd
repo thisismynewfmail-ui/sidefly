@@ -37,6 +37,8 @@ const LIST: Array[Dictionary] = [
 	{"id": "dart", "name": "Nosedive", "text": "Land straight down, nose first.", "hint": "There are worse ways to stop.", "coins": 80, "secret": true},
 	{"id": "upside", "name": "Paper Beetle", "text": "Come to rest upside down.", "hint": "Legs in the air.", "coins": 200, "secret": true},
 	{"id": "short", "name": "It Slipped", "text": "Throw it less than 5 m.", "hint": "We all have off days.", "coins": 50, "secret": true},
+	{"id": "fortune", "name": "Second Opinion", "text": "Have Madame Crease tell your fortune.", "coins": 100},
+	{"id": "vee", "name": "The V", "text": "Bring five cranes home from one flight.", "coins": 1500},
 	{"id": "sun", "name": "Good Night", "text": "Hand the Moon its nightcap.", "hint": "It is chilly up there without one.", "coins": 300, "secret": true},
 	{"id": "ufo", "name": "Close Encounter", "text": "Borrow a beam of light.", "hint": "Two paper plates, one hovering.", "coins": 300, "secret": true},
 	{"id": "train", "name": "Fare Dodger", "text": "Ride the 4:15 tape train.", "hint": "All aboard.", "coins": 700, "secret": true},
@@ -46,13 +48,17 @@ const LIST: Array[Dictionary] = [
 	{"id": "torii", "name": "Seven Gates", "text": "Thread all seven gates in one flight.", "hint": "They stand in a row for a reason.", "coins": 4000, "secret": true},
 	{"id": "clock", "name": "Right on Time", "text": "Pass the tower as it strikes.", "hint": "It keeps your time.", "coins": 6000, "secret": true},
 	{"id": "edge", "name": "Behind the Scenes", "text": "Fly so high you see how it is done.", "hint": "What is the sky hanging from?", "coins": 5000, "secret": true},
+	{"id": "dark", "name": "Lights Out", "text": "Bump into the lamp that lights the sky.", "hint": "There is a sign on it for a reason.", "coins": 2500, "secret": true},
 	{"id": "stars", "name": "Join the Dots", "text": "Complete a constellation.", "hint": "In order, please.", "coins": 9000, "secret": true},
 	{"id": "tune", "name": "Perfect Pitch", "text": "Play the title.", "hint": "Eight letters. Eight notes.", "coins": 200, "secret": true},
 	{"id": "code", "name": "Up Up Down Down", "text": "Enter the old code.", "hint": "Some of us still remember.", "coins": 300, "secret": true},
 	{"id": "nap", "name": "Do Not Disturb", "text": "Let the plane fall asleep.", "hint": "Do nothing, properly.", "coins": 100, "secret": true},
+	{"id": "seven", "name": "Nobody Folds Seven", "text": "Fold a fortune seven times.", "hint": "They say it cannot be done.", "coins": 777, "secret": true},
+	{"id": "house", "name": "The House Wins", "text": "Tear three fortunes in a row.", "hint": "Bad luck is still luck.", "coins": 500, "secret": true},
+	{"id": "snap3", "name": "Root Canal", "text": "Through the Snapper three times in one flight.", "hint": "It has a very big mouth.", "coins": 2500, "secret": true},
 	{"id": "cranes1", "name": "Paper Trail", "text": "Find a golden crane.", "hint": "Something golden is hiding.", "coins": 200, "secret": true},
 	{"id": "cranes18", "name": "A Wish", "text": "Find all eighteen golden cranes.", "hint": "Keep folding.", "coins": 50000, "secret": true},
-	{"id": "letter", "name": "Dear Moon", "text": "Read the whole letter.", "hint": "Pieces of it blew away.", "coins": 25000, "secret": true},
+	{"id": "letter", "name": "The Second Page", "text": "Find every scrap of the second page.", "hint": "The wind took the second page.", "coins": 25000, "secret": true},
 ]
 
 

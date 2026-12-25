@@ -16,6 +16,7 @@ var sky_m := 0.50
 var street_m := 0.34
 var neon := 1.05
 var look_at_ := Vector2.ZERO                ## what the eyes follow
+var awe := 0.25                              ## how wide their pupils are
 var _sky_node: MeshInstance3D
 
 
@@ -82,7 +83,7 @@ func light(at: Vector3, dt: float, tilt := 0.0) -> void:
 	var g := RenderingServer.global_shader_parameter_set
 	g.call("g_time", Stage.now)
 	g.call("g_cam", Vector4(at.x, at.y, at.z * Stage.HALF * aspect, at.z))
-	g.call("g_plane", Vector4(look_at_.x, look_at_.y, 0.0, 0.25))
+	g.call("g_plane", Vector4(look_at_.x, look_at_.y, 0.0, awe))
 	g.call("g_beat", Audio.beat)
 	g.call("g_key", lin.call(KEY, key_m))
 	g.call("g_sky", lin.call(SKY, sky_m))

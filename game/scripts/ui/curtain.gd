@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Between scenes the box closes and opens again: two flaps, a strip of tape.
 
 var busy := false
+var _note: Label
 var _l: TextureRect
 var _r: TextureRect
 var _tape: TextureRect
@@ -33,6 +34,21 @@ func _init() -> void:
 	_tape.stretch_mode = TextureRect.STRETCH_SCALE
 	_tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tape)
+	_note = Label.new()                        # a strip of paper for when it takes longer
+	_note.add_theme_font_override("font", Ui.HAND)
+	_note.add_theme_font_size_override("font_size", 40)
+	_note.add_theme_color_override("font_color", Pal.INK)
+	var s := StyleBoxTexture.new()
+	s.texture = Ui.tex("paper")
+	s.set_texture_margin_all(12.0)
+	s.content_margin_left = 34.0
+	s.content_margin_right = 34.0
+	s.content_margin_top = 14.0
+	s.content_margin_bottom = 16.0
+	_note.add_theme_stylebox_override("normal", s)
+	_note.rotation = -0.02
+	_note.visible = false
+	add_child(_note)
 	_place()
 
 
@@ -57,19 +73,17 @@ func _place() -> void:
 	_tape.position = Vector2(hw - 75.0, -40.0)
 
 
-## Shut the box, do what has to be done in the dark, open it.
+## Shut the box, do what has to be done in the dark, open it. Returns when it is open wide enough to click through.
 func swap(what: Callable, tape := true) -> void:
 	if busy:
 		what.call()
 		return
 	busy = true
 	Audio.sfx("fold", 0.6)
-	var tw := create_tween()
-	tw.tween_method(_set_p, 0.0, 1.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _move(1.0, 0.24 * (1.0 - _p), Tween.TRANS_QUAD, Tween.EASE_IN)
 	Audio.sfx("stamp", 0.25, 0.7)
 	if tape:
-		tw = create_tween()
+		var tw := create_tween()
 		tw.tween_method(_set_t, 0.0, 1.0, 0.10)
 		await tw.finished
 	await what.call()
@@ -78,10 +92,17 @@ func swap(what: Callable, tape := true) -> void:
 	_set_t(0.0)
 	if tape:
 		Audio.sfx("peel", 0.6)
-	tw = create_tween()
-	tw.tween_method(_set_p, 1.0, 0.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await tw.finished
-	busy = false
+	await _open(0.30)
+
+
+## What is taking so long. Empty: nothing.
+func note(text: String) -> void:
+	_note.visible = text != ""
+	if text == "" or text == _note.text:
+		return
+	_note.text = text
+	_note.reset_size()
+	_note.position = (get_viewport().get_visible_rect().size * Vector2(0.5, 0.54) - _note.size * 0.5).round()
 
 
 func shut() -> void:
@@ -91,9 +112,23 @@ func shut() -> void:
 func open() -> void:
 	busy = true
 	Audio.sfx("peel", 0.5)
-	var tw := create_tween()
-	tw.tween_method(_set_p, 1.0, 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	await _open(0.45)
+
+
+var _tw: Tween
+
+func _move(to: float, secs: float, trans: Tween.TransitionType, easing: Tween.EaseType) -> void:
+	if _tw:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_method(_set_p, _p, to, maxf(secs, 0.01)).set_trans(trans).set_ease(easing)
+	await _tw.finished
+
+
+func _open(secs: float) -> void:
+	_move(0.0, secs, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+	while _p > 0.30:                          # what is behind can already be clicked; a new swap may start any time
+		await get_tree().process_frame
 	busy = false
 
 

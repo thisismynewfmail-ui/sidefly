@@ -17,7 +17,7 @@ reset()
 made = []
 total = 0
 for name, fn in items.ITEMS:
-    ob, gl = fn().build(name, cull=name not in ("it_coin", "it_coin_foil", "it_coin_ink", "it_crane_wing", "pt_band", "pt_clip", "pt_gyro", "pt_match", "pt_nib", "pt_sail", "pt_crane", "pt_eraser"))
+    ob, gl = fn().build(name, cull=name not in ("it_coin", "it_coin_foil", "it_coin_ink", "it_crane_wing", "it_bird", "pt_band", "pt_clip", "pt_gyro", "pt_match", "pt_nib", "pt_sail", "pt_crane", "pt_eraser"))
     for o in (ob, gl):
         if o is None:
             continue

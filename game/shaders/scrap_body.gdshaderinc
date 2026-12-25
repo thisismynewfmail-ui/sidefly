@@ -11,10 +11,14 @@ uniform vec4 road = vec4(0.0);       // a1, k1, a2, k2
 uniform vec4 road2 = vec4(0.0);      // p1, p2, length, 1 on water
 uniform float watch = 1.0;
 uniform float doze = 0.0;            // eyelids: 0 awake, 1 fast asleep
+uniform vec3 gaze = vec3(0.0);       // a look to follow instead of the letter: x, y, how much
 uniform float haze = 1.0;
 uniform float lift = 0.0;            // things to pick up carry a little extra light
 uniform vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec4 dye = vec4(1.0, 1.0, 1.0, 0.0);      // recolour a whole piece, keeping its light and dark
+uniform vec4 burn = vec4(1.0);       // colour and strength of tubes and bulbs
+uniform float flap = 0.0;            // 1: a flock of paper cranes; custom.x is the angle at the shoulder, custom.y the bend towards the tip
+uniform vec4 drape = vec4(0.0);      // a theatre curtain: how far it is drawn aside, height of the rope, full height, sway
 
 varying vec3 v_w;
 varying vec3 v_n;
@@ -37,6 +41,24 @@ void vertex() {
 	vec3 p = VERTEX;
 	float drop = 0.0;
 	vec3 nrm = NORMAL;
+	if (flap > 0.5) {
+		float s = abs(p.z) - 0.18;
+		if (s > 0.0) {
+			float sg = sign(p.z);
+			float am = custom.x + 0.5 * custom.y * s;
+			float an = custom.x + custom.y * s;
+			p.y += s * sin(am);
+			p.z = sg * (0.18 + s * cos(am));
+			nrm.yz = vec2(nrm.y * cos(an) + sg * nrm.z * sin(an), nrm.z * cos(an) - sg * nrm.y * sin(an));
+		}
+	}
+	if (drape.z > 0.5) {
+		float up = clamp((drape.z - p.y) / (drape.z - drape.y), 0.0, 1.0);
+		float lo = clamp((drape.y - p.y) / drape.y, 0.0, 1.0);
+		float w = mix(1.0, p.y > drape.y ? 1.0 - 0.66 * pow(up, 2.2) : 0.34 + 0.34 * pow(lo, 0.7), drape.x);
+		p.z = p.z * (1.0 + 1.2 * (1.0 - w)) + 0.9 * (1.0 - w);
+		p.x = p.x * w + drape.w * sin(p.y * 0.21 + g_time * 2.3) * (1.0 - p.y / drape.z) * abs(p.x) * 0.05;
+	}
 	if (grow > 2.5) {
 		// coins: a wave of turning runs along the row; custom.y shrinks one that is being taken
 		float a = g_time * 2.6 - ix * 0.34 + custom.x * 0.5;
@@ -182,6 +204,7 @@ vec3 eyeball(vec2 p, vec3 iris, vec2 mid, float seed, vec3 key, vec3 amb) {
 	vec2 look = to / max(far, 0.001) * (0.50 * far / (far + 9.0));
 	vec2 idle = vec2(noise1(g_time * 0.7 + id * 20.0) - 0.5, noise1(g_time * 0.6 + id * 50.0) - 0.5) * 0.7;
 	look = mix(idle, look, smoothstep(170.0, 90.0, far) * watch);
+	look = mix(look, gaze.xy + 0.06 * idle, gaze.z);
 	look += 0.015 * vec2(hash1(floor(g_time * 7.0) + id), hash1(floor(g_time * 6.0) - id));
 	vec3 g = normalize(vec3(look, sqrt(max(1.0 - dot(look, look), 0.05))));
 	float a = acos(clamp(dot(n, g), -1.0, 1.0));
@@ -231,7 +254,8 @@ void fragment() {
 	if (m >= M_NEON && m != M_GLASS && m != M_PRINT) {
 		float up = lit_up(v_inst.z, 0.4);
 		if (m == M_NEON) {
-			float on = tube_on(UV2.x, 1.0 - UV2.y, v_inst.z, seed);
+			float on = tube_on(UV2.x, 1.0 - UV2.y, v_inst.z, seed) * burn.a;
+			base *= burn.rgb * burn.rgb;
 			float f = abs(dot(n, v));
 			vec3 hot = mix(base, vec3(1.0), 0.62 * smoothstep(0.35, 1.0, f));
 			c = mix(base * 0.16 + 0.02, hot * (1.0 + 1.1 * f) * g_fog_k.z, on);
