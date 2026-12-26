@@ -156,7 +156,7 @@ A place lists it in `AMBIENT`, and the game does the rest (`scripts/night/night_
 ### Budgets
 
 A place module: at most 200,000 triangles standing still after what nobody sees is gone, 60 kinds of movable pieces with 60,000 triangles in all, 90 AMBIENT
-entries. Its GLB stays under 12 MB, its print sheet is one 2048 x 2048 picture.
+entries. Its GLB stays under 20 MB (about 100 bytes a triangle), its print sheet is one 2048 x 2048 picture.
 
 ### Checks
 

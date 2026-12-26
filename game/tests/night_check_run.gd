@@ -8,7 +8,7 @@ var found := {}                                       ## what -> [[place, how mu
 func go(tree: SceneTree) -> void:
 	var set_: String = OS.get_cmdline_user_args()[0]
 	var stage := "one" if set_ in ["night_a", "night_b"] else "two"
-	var mine: Array = {"night_a": ["dock", "alley", "street"], "night_b": ["house", "roof", "plaza"], "night_c": ["chute", "hall"], "night_d": ["archive", "post"]}[set_]
+	var mine: Array = {"night_a": ["dock", "alley", "street"], "night_b": ["house", "roof", "plaza"], "night_c": ["chute", "hall"], "night_d": ["post"]}[set_]
 	var place := NightPlace.new()
 	tree.root.add_child(place)
 	place.open(stage)

@@ -82,6 +82,13 @@ func own(params := {}) -> Array[ShaderMaterial]:
 	return out
 
 
+## A material from elsewhere that wants the same light as all the others.
+static func adopt(m: ShaderMaterial) -> void:
+	for k: String in _told:
+		m.set_shader_parameter(k, _told[k])
+	_mats.append(m)
+
+
 ## For every material there is, and every one there will be.
 static func tell(param: String, value: Variant) -> void:
 	_told[param] = value

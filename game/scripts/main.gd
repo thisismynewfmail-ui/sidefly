@@ -2,7 +2,7 @@ extends Node
 ## The evening, from the title to the Moon: throw, fly, land, look at the map, every third time to the workshop, and again.
 ## Owns every screen and decides whose turn it is.
 
-enum Now {TITLE, INTRO, STREET, LANDED, MAP, SHOP, BROWSE, ENDING}
+enum Now {TITLE, INTRO, STREET, LANDED, MAP, SHOP, BROWSE, ENDING, NIGHT}
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 
@@ -26,6 +26,8 @@ var rules: Rules
 var book: Book
 var bench: Workshop
 var fortune: FortuneScreen
+var night: Night                         ## the night shift: only there while somebody works it
+var night_hud: NightHud
 
 var started := false                     ## the first street is built
 var _info := {}                          ## the last finished throw
@@ -237,7 +239,7 @@ func _process(dt: float) -> void:
 	play.speed = 0.0 if busy and now in [Now.STREET, Now.LANDED] else move_toward(play.speed, 1.0, dt * 2.5)
 	title.covered = busy
 	hud.modest = now == Now.LANDED
-	toasts.hush = curtain.busy or help.on or now == Now.ENDING
+	toasts.hush = curtain.busy or help.on or now == Now.ENDING or now == Now.NIGHT
 	toasts.low = play.attic if now == Now.STREET else 0.0
 	match now:
 		Now.TITLE:
@@ -310,7 +312,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			title.letters.blow(1.2)
 	if curtain.busy or help.on or menus.on != "" or logbook.on:
 		return
-	if e.is_action_pressed("pause") and not e.is_echo() and now == Now.STREET:
+	if e.is_action_pressed("pause") and not e.is_echo() and now == Now.NIGHT and night:
+		night.stop()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("pause") and not e.is_echo() and now == Now.STREET:
 		_pause()
 		get_viewport().set_input_as_handled()
 	elif now == Now.LANDED:
@@ -341,6 +346,7 @@ func _on_title_wants(what: String) -> void:
 		"settings": menus.open("settings", "title")
 		"map": _browse(Now.TITLE)
 		"quit": _quit()
+		"night": _on_moon()
 
 
 ## The box is closed and taped up for the night. A browser cannot be left from inside: there it stays closed, and quiet, until somebody
@@ -380,6 +386,80 @@ func _to_title() -> void:
 		await _lay_out()
 		now = Now.TITLE
 		title.open(true))
+
+
+# --- the night shift: whoever wakes the Moon gets a job -------------------------------------------------------------------------------------
+
+func _on_moon() -> void:
+	if curtain.busy or now != Now.TITLE or night:
+		return
+	now = Now.NIGHT
+	title.call_moon()
+	await get_tree().create_timer(TitleScreen.CALL * 0.92).timeout
+	await curtain.swap(func() -> void:
+		title.close()
+		await _open_night("one"))
+
+
+## Behind the shut box: the street is put away, the other one comes out. Begins as soon as the box opens.
+func _open_night(stage: String) -> void:
+	var id := "night" if stage == "one" else "night2"
+	while not Parcels.here(id):
+		curtain.way(Parcels.share(id), "by night post")
+		await get_tree().process_frame
+	play.visible = false
+	play.process_mode = Node.PROCESS_MODE_DISABLED
+	if night == null:
+		curtain.way(0.0, "by night post")
+		night = Night.new()
+		add_child(night)
+		night_hud = NightHud.new()
+		night_hud.night = night
+		night_hud.fingers.night = night
+		night.hud = night_hud
+		var front := title.get_parent()
+		front.add_child(night_hud)
+		night.halted.connect(func() -> void: menus.open("pause", "night"))
+		night.over.connect(_on_night_over)
+		night_hud.results.done.connect(_end_night)
+	await night.open(stage, func(f: float) -> void: curtain.way(f, "by night post"))
+	curtain.way(-1.0)
+	Audio.play_song("night")
+	night.begin()
+
+
+func _on_night_over(how: String) -> void:
+	match how:
+		"next":
+			Parcels.here("night2")
+			await curtain.swap(func() -> void: await _open_night("two"))
+		"done":
+			if Game.d.night_best <= 0.0 or night.count.time < Game.d.night_best:
+				Game.d.night_best = night.count.time
+				Game.touch()
+			night_hud.results.open(night.sum_up(), night.grade())
+
+
+func _end_night() -> void:
+	if now != Now.NIGHT or curtain.busy:
+		return
+	var done: bool = night.done
+	await curtain.swap(func() -> void:
+		night.close()
+		night_hud.queue_free()
+		night.queue_free()
+		night = null
+		night_hud = null
+		await get_tree().process_frame
+		NightSet.drop_all()
+		play.process_mode = Node.PROCESS_MODE_INHERIT
+		Audio.stop_loops()
+		await _lay_out()
+		now = Now.TITLE
+		title.open(true))
+	if done:
+		Game.award("dead")
+	Game.save()
 
 
 # --- the street ---------------------------------------------------------------------------------------------------------------------------
@@ -643,7 +723,8 @@ func _pause() -> void:
 
 
 func _resume() -> void:
-	pass
+	if now == Now.NIGHT and night:
+		night.go_on()
 
 
 func _on_choice(what: String) -> void:
@@ -651,7 +732,9 @@ func _on_choice(what: String) -> void:
 		"map": _browse(Now.STREET)
 		"logbook": logbook.open("stamps")
 		"how": logbook.open("help")
-		"title": _to_title()
+		"title":
+			if now == Now.NIGHT: _end_night()
+			else: _to_title()
 		"reset":
 			Game.new_journey()
 			toasts.clear()

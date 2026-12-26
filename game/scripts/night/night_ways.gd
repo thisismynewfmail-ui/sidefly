@@ -1,0 +1,153 @@
+class_name NightWays
+extends RefCounted
+## Who may walk where. A net over every spot one can stand on, worked out from the plan when a stage opens, and the shortest way
+## through it. Those who hunt you ask it now and then; most of the time they simply see you.
+
+const STEP := 1.25
+
+var star := AStar3D.new()                       ## while it is being woven
+var lands: Array[AStar3D] = []                   ## one net for every piece of ground that hangs together
+var _space: PhysicsDirectSpaceState3D
+var _cells := {}
+
+
+func _init(place: NightPlace) -> void:
+	_space = place.get_world_3d().direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = 0.62
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = NightPlace.WORLD
+	var n := 0
+	for id: String in place.areas:
+		if id == "chute":
+			continue
+		var a: AABB = place.areas[id]
+		var x := snappedf(a.position.x, STEP)
+		while x < a.end.x:
+			var z := snappedf(a.position.z, STEP)
+			while z < a.end.z:
+				var top := a.end.y + 0.5
+				while top > a.position.y - 0.4:
+					var h := _space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, a.position.y - 0.8, z), NightPlace.WORLD))
+					if h.is_empty():
+						break
+					var p: Vector3 = h.position
+					top = p.y - 0.4
+					if h.normal.y < 0.7:
+						continue
+					q.transform.origin = p + Vector3(0, 0.95, 0)
+					if not _space.intersect_shape(q, 1).is_empty():
+						continue
+					var key := Vector3i(roundi(x / STEP), roundi(p.y * 2.0), roundi(z / STEP))
+					if _cells.has(key):
+						continue
+					q.transform.origin = p + Vector3(0, 1.3, 0)
+					ball.radius = 1.15
+					var tight := not _space.intersect_shape(q, 1).is_empty()
+					ball.radius = 0.62
+					star.add_point(n, p, 2.4 if tight else 1.0)
+					_cells[key] = n
+					n += 1
+				z += STEP
+			x += STEP
+	for key: Vector3i in _cells:
+		var i: int = _cells[key]
+		var p := star.get_point_position(i)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+			for up in range(-2, 3):
+				var k := key + Vector3i(d.x, up, d.y)
+				if _cells.has(k):
+					var j: int = _cells[k]
+					var o := star.get_point_position(j)
+					if absf(o.y - p.y) < 0.95 and _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), o + Vector3(0, 1.0, 0), NightPlace.WORLD)).is_empty():
+						star.connect_points(i, j)
+
+
+	_part_up()
+
+
+## Table tops and other islands are left out: nobody gets there on foot, and whoever wants to would run to and fro before them.
+func _part_up() -> void:
+	var seen := {}
+	for i in star.get_point_ids():
+		if seen.has(i):
+			continue
+		var isle: Array[int] = [i]
+		seen[i] = true
+		var k := 0
+		while k < isle.size():
+			for j in star.get_point_connections(isle[k]):
+				if not seen.has(j):
+					seen[j] = true
+					isle.append(j)
+			k += 1
+		if isle.size() < 40:
+			continue
+		var s := AStar3D.new()
+		s.reserve_space(isle.size())
+		for q in isle:
+			s.add_point(q, star.get_point_position(q), star.get_point_weight_scale(q))
+		for q in isle:
+			for j in star.get_point_connections(q):
+				if j > q:
+					s.connect_points(q, j)
+		lands.append(s)
+	star.clear()
+	_cells.clear()
+
+
+func size() -> int:
+	var n := 0
+	for s in lands:
+		n += s.get_point_count()
+	return n
+
+
+## The net on which one stands here.
+func _land(at: Vector3) -> AStar3D:
+	var best: AStar3D = null
+	var least := INF
+	for s in lands:
+		var d := s.get_point_position(s.get_closest_point(at)).distance_squared_to(at)
+		if d < least:
+			least = d
+			best = s
+	return best
+
+
+## Corners on the way from here to there, without the start. Where one cannot walk to, it ends as near as one can get.
+func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var s := _land(from)
+	if s == null:
+		return PackedVector3Array([to])
+	var p := s.get_point_path(s.get_closest_point(from), s.get_closest_point(to))
+	if p.size() > 1:
+		p.remove_at(0)
+	return p
+
+
+## Somewhere to stand near this spot, so far away from it.
+func spot_near(at: Vector3, near: float, far: float, see_from := Vector3.INF) -> Vector3:
+	var best := at
+	var s := _land(at)
+	if s == null:
+		return at
+	for i in 14:
+		var a := randf() * TAU
+		var p := s.get_point_position(s.get_closest_point(at + Vector3(sin(a), 0, cos(a)) * randf_range(near, far)))
+		if absf(p.y - at.y) > 2.0:
+			continue
+		best = p
+		if see_from == Vector3.INF or open_line(p + Vector3(0, 1.8, 0), see_from):
+			return p
+	return best
+
+
+func open_line(a: Vector3, b: Vector3, mask := NightPlace.WORLD | NightPlace.MOVING) -> bool:
+	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask)).is_empty()
+
+
+func floor_at(p: Vector3, up := 1.5, down := 12.0) -> Vector3:
+	var h := _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, up, 0), p - Vector3(0, down, 0), NightPlace.WORLD | NightPlace.MOVING))
+	return h.position if not h.is_empty() else p

@@ -26,9 +26,11 @@ var stage := ""
 var sky: ShaderMaterial
 var moon: Moon
 var towers: Node3D
+var env: Environment                             ## for the camera that looks at all this
 var look := {}                                   ## what it is right now, on its way to what it should be
 var alarm := 0.0                                 ## how loud the alarm lights are
 var dim := 1.0                                   ## the lamp, 0 .. 1
+var close := 0.0                                 ## 1: the Moon is right in front of you
 var _want := {}
 var _dome: MeshInstance3D
 
@@ -55,7 +57,7 @@ func setup(stage_: String) -> void:
 	moon.doze = 0.0
 	moon.shine = 1.5
 	moon.glow = 0.4
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
@@ -68,9 +70,6 @@ func setup(stage_: String) -> void:
 	env.glow_hdr_scale = 1.6
 	for i in 7:
 		env.set_glow_level(i, [0.0, 0.8, 1.0, 0.9, 0.7, 0.4, 0.0][i])
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
 	towers = NightTowers.new()
 	add_child(towers)
 	towers.build(stage)
@@ -119,7 +118,9 @@ func tick(dt: float, cam: Camera3D) -> void:
 	var far := 330.0                                     # in front of the farthest towers, like in the opening picture
 	var p := cam.global_position + d * far
 	var b := Basis.looking_at(d, Vector3.UP)
-	moon.global_transform = Transform3D(b.scaled(Vector3.ONE * far * 0.105 / Moon.R), p)
+	var c := close * close * (3.0 - 2.0 * close)
+	moon.global_transform = Transform3D(b.scaled(Vector3.ONE * far * lerpf(0.105, 0.50, c) / Moon.R), p)
+	moon.shine = lerpf(1.5, 2.1, c)
 	var see := b.inverse() * -cam.global_basis.z
 	moon.gaze = Vector2(clampf(-see.x * 0.7, -1, 1), clampf(-0.9 - see.y * 0.4, -1, 1)) if stage == "one" else Vector2(0, -0.2)
 	moon.tick(dt)

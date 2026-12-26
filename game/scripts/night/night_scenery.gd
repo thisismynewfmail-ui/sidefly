@@ -47,6 +47,7 @@ var eye := Vector3.ZERO                         ## the postman's face
 var beat := Vector4.ZERO
 var steam: Callable                             ## (at, to, size, colour): a puff
 var gust := Vector3.ZERO
+var more: Array[Callable] = []                  ## what the story adds to this place's picture: gates, doors, lorries
 var _t := 0.0
 
 
@@ -136,6 +137,8 @@ func tick(dt: float) -> void:
 			troupe.put(q.id, q.now, q.seed_, q.tint, 0.0, 0.0, dark)
 			if q.how == "bird" and q.wing != "":
 				_wings(q)
+	for c in more:
+		c.call(dt)
 	if troupe:
 		troupe.flush()
 

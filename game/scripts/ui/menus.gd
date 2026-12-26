@@ -6,7 +6,7 @@ signal closed                              ## back to what was going on
 signal choice(what: String)                ## map, logbook, title, reset, throw
 
 var on := ""
-var host := ""                             ## where it was opened: "title" or "play"
+var host := ""                             ## where it was opened: "title", "play" or "night"
 var flying := false                        ## in mid-air there is no way out but down
 var pause_: Hang
 var set_: Hang
@@ -17,6 +17,7 @@ var _flips: Array[Flip] = []
 var _pause_btns: Array[Btn] = []
 var _t := 0.0
 var _back := ""
+var _aim: Slide                            ## how fast the mouse turns the postman; on the street its place is taken by a switch for the letter
 
 
 func _init() -> void:
@@ -55,6 +56,16 @@ func _init() -> void:
 		f.size = Vector2(700, 80)
 		set_.add_child(f)
 		_flips.append(f)
+		if q[2] == "invert":
+			_aim = Slide.new()
+			_aim.label = "Mouse speed"
+			_aim.icon = "shake"
+			_aim.key = "aim"
+			_aim.position = f.position
+			_aim.size = f.size
+			_aim.from = 372.0
+			_aim.visible = false
+			set_.add_child(_aim)
 		y += 86.0
 	var done := Btn.make("Done", Vector2(240, 84), Pal.RED, "check", 42)
 	done.position = Vector2(520, 700)
@@ -92,8 +103,13 @@ func open(what := "pause", from := "play") -> void:
 	host = from
 	visible = true
 	var y := 118.0
+	var night := host == "night"
+	_aim.visible = night
+	for f in _flips:
+		if f.key == "invert": f.visible = not night
+	_pause_btns[0].text = "Carry on" if night else "Fly on"
 	for b in _pause_btns:
-		b.visible = not (flying and String(b.get_meta("what")) in ["map", "title"])
+		b.visible = String(b.get_meta("what")) in ["close", "settings", "title"] if night else not (flying and String(b.get_meta("what")) in ["map", "title"])
 		if b.visible:
 			b.position.y = y
 			y += 100.0
@@ -188,6 +204,7 @@ class Title extends Control:
 ## A glass tube you can fill by hand.
 class Slide extends Control:
 	var label := ""
+	var from := 300.0
 	var icon := ""
 	var key := ""
 	var _held := false
@@ -217,7 +234,7 @@ class Slide extends Control:
 			accept_event()
 
 	func _put(x: float) -> void:
-		_put_v((x - 300.0) / (size.x - 340.0))
+		_put_v((x - from) / (size.x - from - 40.0))
 
 	func _put_v(v: float) -> void:
 		v = clampf(snappedf(v, 0.05), 0.0, 1.0)
@@ -236,7 +253,7 @@ class Slide extends Control:
 		Ui.pic(self, "g_" + icon, Vector2(30, y), 52, ink)
 		Ui.say(self, Ui.BOLD, label, Vector2(76, y), 40, ink)
 		var v := float(Game.setting(key))
-		var a := Vector2(300, y)
+		var a := Vector2(from, y)
 		var b := Vector2(size.x - 40, y)
 		draw_line(a + Vector2(-10, 3), b + Vector2(10, 3), Color(0, 0, 0, 0.35), 30, true)
 		draw_line(a + Vector2(-8, 0), b + Vector2(8, 0), Color("1d2348"), 28, true)

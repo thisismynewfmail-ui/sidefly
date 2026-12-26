@@ -429,11 +429,16 @@ G = F1 + 4.6                                                                    
 for k, (a0, a1) in enumerate(((205, 325), (35, 155))):                                        # two arcs, a gap in the east and one over the door
     n = 5
     for i in range(n):
+        if (k, i) in ((0, 4), (1, 0)):                                                        # here the stairs come up
+            continue
         a = math.radians(a0 + (a1 - a0) * (i + 0.5) / n)
         wide = 2 * (MR - 2.6) * math.tan(math.radians((a1 - a0) / n / 2)) + 1.0
         Q.turned("post.gallery_%d%d" % (k, i), MX + math.cos(a) * (MR - 2.0), MY + math.sin(a) * (MR - 2.0), G - 0.5, wide, 4.0, 0.5, math.degrees(a) - 90, "wood")
-Q.ramp("post.stairs_a", 56.0, 63.6, 29.6, 32.4, F1, G, "-x", "wood")                           # they lead up to both arcs from the east
-Q.ramp("post.stairs_b", 56.0, 63.6, 47.2, 50.0, F1, G, "-x", "wood")
+for k, s in (("a", -1), ("b", 1)):                                                            # they sweep up along the wall from the east
+    a, yaw = math.radians(41.4 * s), -s * 48.6
+    x, y = MX + math.cos(a) * 15.9, MY + math.sin(a) * 15.9
+    Q.ramp("post.stairs_" + k, x - 3.8, x + 3.8, y - 1.7, y + 1.7, F1, G, "-x", "wood", yaw=yaw)
+    Q.turned("post.landing_" + k, x - math.cos(math.radians(yaw)) * 4.9, y - math.sin(math.radians(yaw)) * 4.9, G - 0.5, 2.2, 3.4, 0.5, yaw, "wood")
 Q.turned("post.crate_a", 38.4, 48.6, F1, 3.0, 2.6, 2.3, 30)
 Q.turned("post.crate_b", 38.8, 30.6, F1, 2.6, 2.6, 1.8, -20)
 Q.turned("post.crate_c", 55.6, 37.0, F1, 2.8, 2.4, 2.2, 12)

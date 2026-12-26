@@ -17,6 +17,7 @@ func go(tree: SceneTree) -> void:
 	var cam := Camera3D.new()
 	cam.near = 0.05
 	cam.far = 1600.0
+	cam.environment = air.env
 	tree.root.add_child(cam)
 	cam.current = true
 	for i in range(2, a.size()):
