@@ -98,7 +98,7 @@ func _dress() -> void:
 	arms.stamped.connect(_on_stamped)
 	arms.heard.connect(func(id: String, vol: float, pitch: float) -> void: sound.flat(id, vol, pitch))
 	arms.dropped.connect(func(piece: String, at: Transform3D, vel: Vector3) -> void:
-		var t := Transform3D(at.basis.orthonormalized().scaled(Vector3.ONE * arms.hand.scale * 0.9), at.origin + postman.look_dir() * 0.30)
+		var t := Transform3D(at.basis.orthonormalized().scaled_local(Vector3.ONE * 0.9), at.origin + postman.look_dir() * 0.30)
 		loose.throw(gear, piece, t, vel, Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)), {"life": 7.0, "sound": "n_st_drop" if piece == "st_empty" else "n_hit_card_b", "loud": 0.6, "trail": 1 if piece == "pp_spent" else 0}))
 	foes.down.connect(_on_foe_down)
 	loose.knocked.connect(func(id: String, at: Vector3, vol: float) -> void: sound.at(id, at, vol, randf_range(0.9, 1.1)))
@@ -210,7 +210,8 @@ func begin(at := 0) -> void:
 	running = true
 	stopped = false
 	keys.clear()
-	grab()
+	if not OS.has_feature("web") or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:      # a page may only ask for the pointer when somebody clicks
+		grab()
 	story.play(at)
 
 
@@ -326,10 +327,12 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		_clicked = true
-		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:          # the first click only takes hold
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			var first := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 			grab()
-			get_viewport().set_input_as_handled()
-			return
+			if first:                                                 # that one only takes hold
+				get_viewport().set_input_as_handled()
+				return
 	if not Ui.fingers:
 		keys.event(e)
 
@@ -379,6 +382,11 @@ func _pointer(dt: float) -> void:
 
 
 var _clicked := false
+
+## Nobody holds the pointer yet: the display says what to do about it.
+func waits_for_click() -> bool:
+	return running and not stopped and not done and not Ui.fingers and not keys.free and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and DisplayServer.get_name() != "headless"
+
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and running and not stopped and not Ui.fingers and DisplayServer.get_name() != "headless":
@@ -611,7 +619,7 @@ func _on_fired(gun: String, from: Vector3, dirs: Array) -> void:
 	_flash = 1.0
 	if gun == "stapler":
 		_flash_big = 1.0
-		fx.flash(out + postman.look_dir() * 0.5, 0.22, Color("ffe6b0"), 0.045)
+		fx.flash(out + postman.look_dir() * 0.25, 0.075, Color("ffdf9c"), 0.040)
 		if randf() < 0.5:
 			fx.put(NightFx.SCRAP, out + postman.look_dir() * 0.4, postman.cam.global_basis * Vector3(randf_range(1, 2.6), randf_range(1, 2), 0), 0.018, 0.8, Color("fbfaf5"), 0.0, 9.0, 1.0, randf_range(-12, 12))
 	else:
@@ -700,8 +708,8 @@ func _on_stamped(from: Vector3, dir: Vector3) -> void:
 		return
 	var h := trace(from, from + dir * 2.9, false)
 	if not h.is_empty() and h.has("position"):
-		if not h.has("mover") and not h.has("thing"):
-			marks.print_on(h.position, h.normal, Vector3.UP, "rts", 1.5)
+		if not h.has("thing"):
+			marks.print_on(h.position, h.normal, Vector3.UP, "rts", 1.5, h.get("mover"))
 		elif h.has("thing"):
 			(h.scenery as NightScenery).struck(h.thing, h.position, dir, 2.0)
 		_thump(h.position, dir)
@@ -849,7 +857,7 @@ func priced() -> void:
 
 
 func staple(t: Transform3D) -> void:
-	gear.put("staple", t.scaled_local(Vector3.ONE * arms.hand.scale), 0.4)
+	gear.put("staple", t, 0.4)
 
 
 func call_help(who: NightFoe) -> void:

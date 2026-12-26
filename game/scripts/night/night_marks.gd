@@ -62,20 +62,21 @@ func staple(at: Vector3, n: Vector3, dir: Vector3) -> void:
 	var b := Basis.looking_at(d, Vector3.UP.rotated(d, randf_range(-1.3, 1.3)) if absf(d.y) < 0.95 else Vector3.RIGHT)
 	var i := _s % STAPLES
 	_s += 1
-	staples.multimesh.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * 0.1), at - d * 0.035))
+	staples.multimesh.set_instance_transform(i, Transform3D(b, at - d * 0.030))
 	staples.multimesh.set_instance_color(i, Color.WHITE)
 	staples.multimesh.set_instance_custom_data(i, Color(randf(), 0, 0, 0))
 	staples.multimesh.visible_instance_count = mini(_s, STAPLES)
 
 
 ## A print on something that stays where it is.
-func print_on(at: Vector3, n: Vector3, up: Vector3, what := "rts", size := 1.0) -> void:
+func print_on(at: Vector3, n: Vector3, up: Vector3, what := "rts", size := 1.0, door: Node3D = null) -> void:
 	up = (up - n * up.dot(n)).normalized() if absf(up.normalized().dot(n)) < 0.97 else Vector3.RIGHT
 	var t := Transform3D(Basis.looking_at(-n, up) * Basis(Vector3.BACK, randf_range(-0.12, 0.12)), at + n * 0.02)
+	var q := [t if door == null else door.global_transform.affine_inverse() * t, what, size, door, door.global_position if door else Vector3.ZERO]
 	if _prints.size() < PRINTS:
-		_prints.append([t, what, size])
+		_prints.append(q)
 	else:
-		_prints[_p % PRINTS] = [t, what, size]
+		_prints[_p % PRINTS] = q
 	_p += 1
 
 
@@ -110,4 +111,7 @@ func shade(p: Vector3, wide: float, dark := 0.6, long := 0.0, yaw := 0.0) -> voi
 func flush() -> void:
 	shades.multimesh.visible_instance_count = _n
 	for q in _prints:
-		lay(q[0], q[1], q[2])
+		if q[3] == null:
+			lay(q[0], q[1], q[2])
+		elif is_instance_valid(q[3]) and (q[3] as Node3D).global_position.distance_to(q[4]) < 2.5:        # goes up with the gate until it is rolled up with it
+			lay((q[3] as Node3D).global_transform * (q[0] as Transform3D), q[1], q[2])

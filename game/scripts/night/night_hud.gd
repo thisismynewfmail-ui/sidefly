@@ -49,6 +49,7 @@ var _last_left := -1
 var _white := 0.0
 var _black := 0.0
 var black := 0.0
+var _wait_click := 0.0
 var white := 0.0
 var fingers: NightFingers
 var results: NightResults
@@ -233,6 +234,12 @@ func _draw() -> void:
 		if _plate > 0.0:
 			_draw_plate(a)
 	_draw_says(s)
+	if night.waits_for_click():
+		_wait_click += get_process_delta_time()
+		if _wait_click > 0.4:
+			Ui.strip(self, "click to look around", Vector2(s.x * 0.5, s.y * 0.60 + 4.0 * sin(Time.get_ticks_msec() * 0.004)), clampf((_wait_click - 0.4) * 3.0, 0.0, 1.0), 40)
+	else:
+		_wait_click = 0.0
 	if _title_t >= 0.0:
 		_draw_title(s)
 	if _black > 0.0:

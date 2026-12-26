@@ -649,7 +649,7 @@ func _neon_at() -> Transform3D:
 
 ## The stapler as it lies there: it turns a little in its light, so that nobody walks past it.
 func _show_stapler(at: Vector3) -> void:
-	var b := Transform3D(Basis(Vector3.UP, 0.7 + 0.35 * sin(Stage.now * 0.8)) * Basis(Vector3.BACK, 0.10), at + Vector3(0.25, 0.42 + 0.05 * sin(Stage.now * 2.0), 0.4)).scaled_local(Vector3.ONE * night.arms.hand.scale * 1.15)
+	var b := Transform3D(Basis(Vector3.UP, 0.7 + 0.35 * sin(Stage.now * 0.8)) * Basis(Vector3.BACK, 0.10), at + Vector3(0.10, 0.62 + 0.05 * sin(Stage.now * 2.0), 0.55)).scaled_local(Vector3.ONE * 1.15)
 	for id: String in ["st_base", "st_arm", "st_channel"]:
 		night.gear.put(id, b, 0.3)
 	night.lamp(at + Vector3(0, 1.6, 0), Color(1.0, 0.85, 0.55) * 1.2, 2.4)
@@ -657,7 +657,7 @@ func _show_stapler(at: Vector3) -> void:
 
 func _show_popper(at: Vector3) -> void:
 	var up := Ui.ease_out(clampf(_lid * 1.6 - 0.3, 0.0, 1.0))
-	var b := Transform3D(Basis(Vector3.UP, Stage.now * 1.6) * Basis(Vector3.BACK, 0.25), at + Vector3(0, 0.2 + 1.15 * up + 0.06 * sin(Stage.now * 2.2), 0)).scaled_local(Vector3.ONE * night.arms.hand.scale * 1.15)
+	var b := Transform3D(Basis(Vector3.UP, Stage.now * 1.6) * Basis(Vector3.BACK, 0.25), at + Vector3(0, 0.2 + 1.15 * up + 0.06 * sin(Stage.now * 2.2), 0)).scaled_local(Vector3.ONE * 1.15)
 	for id: String in ["pp_stock", "pp_barrels"]:
 		night.gear.put(id, b, 0.3)
 	var seats: Array = (night.arms.rig.get("popper", {}) as Dictionary).get("seats", [[-0.75, 0.6, 0.5], [0.75, 0.6, 0.5]])
