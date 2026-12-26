@@ -488,7 +488,7 @@ func _left_thing(what: String) -> Array:
 			return [_gun * _seat(int(what[5])) * Transform3D(_tip(5.0), Vector3(0, 0.02, 0.44)), _hold("shell_l")]
 		"shell0_in", "shell1_in":
 			return [_gun * _seat(int(what[5])), _hold("shell_l")]
-	return [_gun, _hold("grip_l")]
+	return [_gun * _barrels() if gun == "popper" else _gun, _hold("grip_l")]
 
 
 func _draw_all(dt: float) -> void:

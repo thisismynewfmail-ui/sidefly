@@ -18,6 +18,7 @@ const vec3 LAMP = vec3(-0.3943, 0.7279, 0.5611);     // towards the lamp; art/ba
 
 const int M_CARD = 0;
 const int M_EDGE = 1;
+const int M_WOOD = 3;
 const int M_TIN = 7;
 const int M_FOIL = 8;
 const int M_TAPE = 14;

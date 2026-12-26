@@ -276,8 +276,9 @@ void fragment() {
 				vec4 a2 = texture(mat_a, vec3(UV * s * 0.137 + 0.37, float(m)));
 				vec4 d2 = texture(mat_d, vec3(UV * s * 3.7, float(m)));
 				a.rgb *= mix(vec3(1.0), a2.rgb * 1.16, 0.22);
-				d.rg += (d2.rg - 0.5) * 0.55 * near;
-				a.rgb *= 1.0 - 0.10 * near * (1.0 - d2.a);
+				float closer = m == M_WOOD ? 0.12 * near : near;          // planks would show their joints a second time, as thin black lines
+				d.rg += (d2.rg - 0.5) * 0.55 * closer;
+				a.rgb *= 1.0 - 0.10 * closer * (1.0 - d2.a);
 			}
 			base = mix(base * linear(a.rgb), vec3(0.84, 0.79, 0.68), clamp((1.0 - a.a) / 0.9, 0.0, 1.0));
 		}

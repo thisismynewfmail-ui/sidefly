@@ -125,8 +125,10 @@ for every metre (`NightFoes.nearly`). Damage falls in whole numbers: stapler 10,
 blow. Weak spots: Jack's head 1.8, the rivet 2.4 (3.6 while it is stuck), the Inspector's eye 2.2 (3.4 while it is hot). The rhythm of the stapler does
 not depend on the frame rate.
 
-**Loading** can be cut short by the stamp. It counts from the moment the strip is in, not at the end of the movement (`LINES` in `night_arms.gd`: one time line
-per movement, with hands, weapon, sounds and the moment it is loaded).
+**Loading** can be cut short by the stamp. It counts from the moment the strip or the popper is in, not at the end of the movement (`LINES` in
+`night_arms.gd`: one time line per movement, with hands, weapon, sounds and the moment it is loaded). Every grip was worked out finger by finger
+against the model (`grip_r`, `grip_l`, `strip_l`, `shell_l`, `open_r`, `shut_l` in `night_arms.json`): what a hand carries is held the way it will be held when
+it goes in, and nothing floats.
 
 ## 7. How it is made
 
@@ -165,6 +167,9 @@ In the browser the night shift comes in two parcels of its own, after everything
 Places are baked as a whole. `key`: R the big lamp, G the sky, B whatever the game switches on (`ALARMS`: red beacons for the Inspector and the last
 fight). `neon`: tubes, bulbs, screens, windows (they light their surroundings by themselves) and `LIGHTS` (lamps without a tube). A grid of light
 probes carries the same light to everything that moves. Movable pieces are baked one by one without any direction, because they turn.
+
+What shines shows the room it is in: `tools/night.sh around one` looks all round from the spots in `NightAir.VIEWS` and writes one strip of six pictures for
+each; the nearest one is what tin, brass, glass, enamel and puddles mirror. Lamps that are off are dark glass. After a bake: `around`, then `see` (below).
 
 ### What moves by itself
 
