@@ -41,6 +41,16 @@ static func get_set(id_: String, place := false) -> NightSet:
 	return _sets[id_]
 
 
+## The rooms of the other stage are let go: they are a quarter of all pictures in memory.
+static func drop(ids: Array) -> void:
+	for id_: String in ids:
+		for name_: String in [id_, id_ + "_x"]:
+			if _sets.has(name_):
+				for m in (_sets[name_] as NightSet).mats:
+					_mats.erase(m)
+				_sets.erase(name_)
+
+
 ## Everything the night shift holds on to is let go.
 static func drop_all() -> void:
 	_sets.clear()

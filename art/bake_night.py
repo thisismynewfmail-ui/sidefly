@@ -656,7 +656,7 @@ if mode == "place":
         note("RAW %s: %d tris" % (name, tris(objs)))
         sys.exit()
     # what nobody sees goes, but it goes on throwing shadows
-    st = stands(pl, 3.0)
+    st = stands(pl, 2.0)
     eyes = np.concatenate([st + (0, 0, h) for h in (1.4, 2.62, 4.4)])
     dark = []
     dens = []

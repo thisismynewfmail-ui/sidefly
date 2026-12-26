@@ -147,6 +147,10 @@ func open(stage_: String, tell := Callable()) -> void:
 	sound.hush()
 	hud.fresh()
 	stage = stage_
+	await get_tree().process_frame                          # now the old rooms are really gone
+	for other: String in NightPlace.SETS:
+		if other != stage:
+			NightSet.drop(NightPlace.SETS[other])
 	place = NightPlace.new()
 	add_child(place)
 	place.open(stage)
