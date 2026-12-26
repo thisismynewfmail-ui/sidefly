@@ -11,6 +11,12 @@ for f in glob.glob(os.path.join(ROOT, "scripts", "**", "*.gd"), recursive=True):
         for m in re.finditer(r'Audio\.(?:sfx|loop|note)\((.*)', line):
             for s in re.findall(r'"([a-z_0-9]+)"', m.group(1).split(",")[0] if '"' in m.group(1).split(",")[0] else m.group(1)):
                 asked.setdefault(s, []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
+for f in glob.glob(os.path.join(ROOT, "scripts", "night", "*.gd")):                   # there every sound is called n_...
+    for i, line in enumerate(open(f), 1):
+        for s in re.findall(r'"(n_[a-z_0-9]+)"', line):
+            hits = [s] if s in have or not s.endswith("_") else [h for h in have if h.startswith(s)]        # "n_step_" + one of four
+            for h in hits:
+                asked.setdefault(h, []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
 missing = {k: v for k, v in asked.items() if k not in have}
 print("asked for", len(asked), " files", len(have))
 for k in sorted(missing):

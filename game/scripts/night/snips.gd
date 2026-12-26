@@ -119,9 +119,10 @@ func think(dt: float) -> void:
 			if u > 0.65:
 				want = 0.03
 				_theta_v = minf(_theta_v, -26.0)
+			if t > 0.06 and t - dt <= 0.06:
+				say("n_sn_snap", 1.0, randf_range(0.95, 1.06))
 			if t > 0.12 and not _hit:
 				_hit = true
-				say("n_sn_snap", 1.0, randf_range(0.95, 1.06))
 				var tip := _free * Vector3(0, -L * 0.75, 0)
 				night.fx.ring(tip, _free.basis.z, 1.0, Color("dfe8ff"), 0.16)
 				night.fx.sparks(tip, -_free.basis.y, 5, Color("e8f0ff"), 7.0)

@@ -1488,13 +1488,18 @@ def rustle():
 CEILING = db(-1.6)
 
 
+def middle(x):
+    """What one hears of a sound in the middle: all of it, unless it is wide."""
+    return x if x.ndim == 1 else (x[0] + x[1]) * 0.7071
+
+
 def render(name):
-    """One finished effect, mono, at the loudness it asks for."""
+    """One finished effect at the loudness it asks for. Mono, only an ambience may be wide."""
     fn, loud, loop = SOUNDS[name]
     x = np.asarray(fn(), float)
     if loop:
-        x = circ(x - x.mean(), ("hp", 45.0))
-        return x * min(db(loud - punch(x)), CEILING / np.abs(x).max())
+        x = circ(x - x.mean(axis=-1, keepdims=True), ("hp", 45.0))
+        return x * min(db(loud - punch(middle(x))), CEILING / np.abs(x).max())
     x = filt(x, ("hp", 30.0, 0.6))
     top = np.abs(x).max()
     first = max(int(np.argmax(np.abs(x) > top * 0.02)) - secs(0.0012), 0)               # start where it starts
@@ -1507,3 +1512,6 @@ def render(name):
         knee = CEILING * 0.72
         x = np.sign(x) * np.where(a > knee, knee + (CEILING - knee) * np.tanh((a - knee) / (CEILING - knee)), a)
     return np.concatenate([x, np.zeros(secs(0.008))])                       # the encoder smears the last block: into silence
+
+
+import night_effects                                                        # noqa: E402,F401   the night shift adds its own

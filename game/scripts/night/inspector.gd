@@ -7,10 +7,15 @@ extends NightFoe
 const LEGS := 4
 const RULES := 5
 
-var LIMB := 1.92                                  ## one rule, pivot to pivot
-var GAP := 0.09                                   ## neighbours lie beside each other
-var hips: Array[Vector3] = [Vector3(1.25, 0.15, 0.95), Vector3(-1.25, 0.15, 0.95), Vector3(1.25, 0.15, -0.95), Vector3(-1.25, 0.15, -0.95)]
-var stand := 5.0                                  ## how high it carries its body
+var rig := {}
+var K := 1.0                                      ## its size: the one in the tower is the little sister
+var LIMB := 1.52                                  ## one rule, pivot to pivot
+var GAP := 0.08                                   ## neighbours lie beside each other
+var FOOT := 0.32
+var hips: Array[Vector3] = [Vector3(1.84, 0.4, 1.0), Vector3(-1.84, 0.4, 1.0), Vector3(-1.84, 0.4, -1.0), Vector3(1.84, 0.4, -1.0)]
+var turns: Array[float] = [0.0, 0.0, PI, PI]      ## how the leg is screwed on
+var folds: Array[float] = [-1.0, 1.0, -1.0, 1.0]  ## which way its first rule points when it is folded
+var stand := 5.44                                 ## how high it carries its body
 var body := Transform3D.IDENTITY
 var _body_v := Vector3.ZERO
 var face := 0.0
@@ -36,6 +41,7 @@ var _wobble := Vector2.ZERO
 var _wobble_v := Vector2.ZERO
 var _kick := 0.0
 var _reel := 0.0
+var _tagged := 0
 var _beacon := 0.0
 var _paper := 0.0                                 ## how much of the receipt hangs out
 var _orbit := 1.0
@@ -44,6 +50,9 @@ var _stomp := -1
 var _drop := 0.0
 var small := false                                ## the one in the last fight is no boss any more
 var _fold := 0.0
+var _sealed := true
+var _stamp := 0.0                                 ## the stamp on its back: 1 up in the air
+var _lean := 0.28                                 ## how far the neck leans forward
 var home := Vector3.ZERO
 
 
@@ -55,10 +64,19 @@ func setup(owner_: Night, at: Vector3, more := {}) -> void:
 	hp = most
 	reach = 8.5
 	worth = 6.0
-	LIMB = night.number("inspector", "limb", 1.92)
-	GAP = night.number("inspector", "gap", 0.09)
+	rig = night.rig("inspector")
+	K = 0.76 if small else 1.0
+	LIMB = night.number("inspector", "rule.length", LIMB) * K
+	GAP = night.number("inspector", "rule.step", GAP) * K
+	FOOT = night.number("inspector", "foot.length", FOOT) * K
+	stand = night.number("inspector", "stand", stand) * K
+	var list_: Array = rig.get("hips", [])
 	for i in LEGS:
-		hips[i] = night.joint("inspector", "hip%d" % i, hips[i])
+		if i < list_.size():
+			hips[i] = HandKit.v(list_[i].at, float(night.cast.kit.data.get("scale", 0.4)))
+			turns[i] = deg_to_rad(float(list_[i].turn))
+			folds[i] = float(list_[i].fold)
+		hips[i] *= K
 	home = night.ways.floor_at(at)
 	face = float(more.get("yaw", 0.0)) + PI
 	body = Transform3D(Basis(Vector3.UP, face), home + Vector3(0, 26.0, 0))
@@ -71,9 +89,20 @@ func setup(owner_: Night, at: Vector3, more := {}) -> void:
 	say("n_in_unfold" if false else "n_sn_leap", 0.6, 0.6)
 
 
+## A place on it, in its own measure.
+func _j(what: String, otherwise: Vector3) -> Vector3:
+	return night.joint("inspector", what, otherwise) * K
+
+
+## Where a foot is while the leg lies folded along its side: then the first rule and the last point the same way.
+func _fold_foot(i: int) -> Vector3:
+	var base := body * Transform3D(Basis(Vector3.UP, turns[i]), hips[i])
+	return base * _j("hip.pivot", Vector3(0, 0, 0.17)) + base.basis.x.normalized() * folds[i] * LIMB - Vector3(0, FOOT, 0)
+
+
 func _rest_foot(i: int) -> Vector3:
 	var h := hips[i]
-	var out := Vector3(signf(h.x) * 4.1, 0, signf(h.z) * 3.5)
+	var out := Vector3(signf(h.x) * 3.9, 0, signf(h.z) * 3.2) * K
 	var p := Vector3(body.origin.x, home.y, body.origin.z) + Basis(Vector3.UP, face) * out
 	return night.ways.floor_at(p + Vector3(0, 2.0, 0), 1.0, 7.0)
 
@@ -92,38 +121,46 @@ func think(dt: float) -> void:
 		"drop":                                              # a parcel falls out of the sky
 			velocity.y -= 26.0 * dt
 			body.origin += velocity * dt
-			if body.origin.y < home.y + 0.62:
-				body.origin.y = home.y + 0.62
+			lids = 1.0
+			if body.origin.y < home.y + 0.14 * K:
+				body.origin.y = home.y + 0.14 * K
 				velocity = Vector3.ZERO
-				say("n_sign", 0.6, 1.5)
+				say("n_sign", 0.0)
+				say("n_sn_fall", 0.9, 0.62)
+				say("n_hit_card_a", 1.0, 0.4)
 				night.near_shake(home, 1.0, 40.0)
 				night.fx.dust(home + Vector3(0, 0.3, 0), Vector3.UP * 0.5, 26, 2.0, Color("d6bb94"), 7.0)
 				night.scenery_shock(home, 22.0, 2.5)
 				go("parcel")
-		"parcel":
-			_wobble_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * dt * 30.0 * smoothstep(0.5, 1.2, t)
-			if t > 1.25:
-				say("n_in_unfold", 1.0)
-				night.fx.scraps(body.origin + Vector3(0, 0.8, 0), Vector3.UP, 16, [Color("b8232a"), Color("e8392e")], 0.16, 8.0)
-				night.loose.throw(night.cast, "in_seal", Transform3D(Basis.IDENTITY, body.origin + Vector3(0, 0.9, 0)), Vector3(2, 9, 3), Vector3(4, 2, 6), {"life": 8.0, "sound": "n_hit_wood"})
-				for i in LEGS:
-					_step_from[i] = home + Basis(Vector3.UP, face) * Vector3(signf(hips[i].x) * 1.0, 0.2, signf(hips[i].z) * 0.5)
-					feet[i] = _step_from[i]
-				go("unfold")
-		"unfold":                                            # clack, clack, clack: leg after leg
 			for i in LEGS:
-				var u := clampf((t - 0.22 * i) / 0.55, 0.0, 1.0)
+				feet[i] = _fold_foot(i)
+		"parcel":
+			_wobble_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * dt * 34.0 * smoothstep(0.5, 1.2, t)
+			for i in LEGS:
+				feet[i] = _fold_foot(i)
+			if t > 1.25:
+				_sealed = false
+				say("n_in_unfold", 1.0)
+				var seal := body * _j("fold.seal", Vector3(0, 0.4, 1.57))
+				night.fx.scraps(seal, body.basis.z, 22, [Color("b8232a"), Color("e8392e")], 0.14, 10.0)
+				night.sound.at("n_hit_wood", seal, 0.9, 0.7)
+				for side: float in [1.0, -1.0]:
+					night.loose.throw(night.cast, "in_seal_a" if side > 0.0 else "in_seal_b", Transform3D(body.basis.orthonormalized().scaled_local(Vector3.ONE * K), seal), body.basis * Vector3(3.5 * side, 6.0, 5.0), Vector3(4 * side, 2, 6 * side), {"life": 9.0, "sound": "n_hit_wood"})
+				go("unfold")
+		"unfold":                                            # clack, clack, clack: leg after leg, then up it goes
+			unfold = smoothstep(0.62, 1.80, t)
+			body.origin.y = home.y + lerpf(0.14 * K, stand, _back(unfold) if unfold < 1.0 else 1.0)
+			for i in LEGS:
+				var u := clampf((t - 0.20 * i) / 0.62, 0.0, 1.0)
 				var goal := _rest_foot(i)
-				feet[i] = _step_from[i].lerp(goal, _back(u)) + Vector3(0, 2.4 * sin(u * PI), 0)
-				if u >= 1.0 and _step[i] < -1.5 + 0.6:
-					_step[i] = -0.5
+				feet[i] = _fold_foot(i).lerp(goal, _back(u)) + Vector3(0, 1.6 * K * sin(u * PI), 0)
+				if u >= 1.0 and _step[i] > -1.5:
+					_step[i] = -2.0
 					say("n_in_step", 0.9)
 					night.near_shake(goal, 0.4, 22.0)
 					night.fx.dust(goal, Vector3.UP * 0.3, 5, 0.8)
-			unfold = smoothstep(0.55, 1.75, t)
-			body.origin.y = home.y + lerpf(0.62, stand, _back(unfold) if unfold < 1.0 else 1.0)
 			lids = 1.0
-			if t > 2.05:
+			if t > 1.95:
 				for i in LEGS:
 					_step[i] = -1.0
 				unfold = 1.0
@@ -329,25 +366,32 @@ func _carry(dt: float) -> void:
 
 
 func eye_at() -> Vector3:
-	return _head() * night.joint("inspector", "eye", Vector3(0, 0.55, 1.35))
+	return _head() * _j("eye.at", Vector3(0, 0.52, 0.69))
 
 
 func soft() -> Vector3:
 	return eye_at()
 
 
+## Neck and head: folded, the neck lies down flat and the head stays level on it.
+func _neck() -> Transform3D:
+	var up := unfold
+	return body * Transform3D(Basis(Vector3.UP, head_yaw * 0.55 * up) * Basis(Vector3.RIGHT, lerpf(-PI * 0.5, _lean, up)), _j("neck.at", Vector3(0, 0.32, 0.62)))
+
+
 func _head() -> Transform3D:
-	return body * Transform3D(Basis(Vector3.UP, head_yaw) * Basis(Vector3.RIGHT, head_pitch - 0.10 * _kick), night.joint("inspector", "neck", Vector3(0, 1.75, 0.75)))
+	var up := unfold
+	return _neck() * Transform3D(Basis(Vector3.UP, head_yaw * 0.45 * up) * Basis(Vector3.RIGHT, lerpf(PI * 0.5, head_pitch - _lean - 0.10 * _kick, up)), Vector3(0, night.number("inspector", "neck.length", 0.8) * K, 0))
 
 
 func _tag() -> void:
-	var g := body * night.joint("inspector", "gun", Vector3(0, 0.35, 1.45))
+	var g := body * (_j("gun.at", Vector3(1.3, 0.41, 1.0)) + _j("gun.muzzle", Vector3(0, 0, 0.78)))
 	var to := (your_face() - Vector3(0, 0.6, 0) + Vector3(night.postman.velocity.x, 0, night.postman.velocity.z) * 0.22 - g).normalized()
 	to = (to + NightFx.new_dir() * 0.045).normalized()
 	night.shots.throw("in_tag", g + to * 0.8, to * 25.0, {"r": 0.30, "harm": 8.0, "life": 3.0, "follow": 0.8, "along": true, "trail": Color("ff6a5a")})
 	night.fx.flash(g + to * 0.7, 0.9, Color("ff8a70"), 0.06)
 	_kick = 1.0
-	_reel += 1.0
+	_tagged += 1
 	_wobble_v += Vector2(-1.4, randf_range(-0.8, 0.8))
 	say_at("n_in_tag", g, 1.0)
 
@@ -360,26 +404,44 @@ func _place(dt: float) -> void:
 	else:
 		lean = Basis(Vector3.RIGHT, _wobble.x * 0.06) * Basis(Vector3.BACK, _wobble.y * 0.06)
 	body.basis = Basis(Vector3.UP, face) * lean
-	middle = body.origin + Vector3(0, 0.6, 0)
-	part("in_body", body)
+	middle = body.origin + Vector3(0, 0.9 * K, 0)
+	var u := unfold
+	_lean = lerpf(_lean, {"aim": 0.62, "scan": 0.62, "hot": 0.95, "shoot": 0.40}.get(state, 0.28), 1.0 - exp(-dt * 5.0))
+	_put("in_body", body)
+	_put("in_neck", _neck())
 	var h := _head()
-	if unfold < 1.0:                                       # the head lies flat on top
-		h = h.interpolate_with(body * Transform3D(Basis(Vector3.RIGHT, 1.45), night.joint("inspector", "neck", Vector3(0, 1.75, 0.75)) * Vector3(1, 0.45, 1)), 1.0 - unfold)
-	part("in_head", h)
+	_put("in_head", h)
 	var out := 1.0 - clampf(heat + 0.35, 0.0, 1.0) if not dead else 1.0
-	part("in_eye", h * Transform3D(Basis.IDENTITY, night.joint("inspector", "eye", Vector3(0, 0.55, 1.35))), Color.WHITE, 0.0, out)
-	part("in_lid_top", h * Transform3D(Basis(Vector3.RIGHT, 1.05 * lids), night.joint("inspector", "lid_top", Vector3(0, 0.95, 1.30))))
-	part("in_lid_low", h * Transform3D(Basis(Vector3.RIGHT, -0.95 * lids), night.joint("inspector", "lid_low", Vector3(0, 0.15, 1.30))))
-	part("in_beacon", body * Transform3D(Basis(Vector3.UP, _beacon), night.joint("inspector", "beacon", Vector3(-0.7, 2.1, -0.4))), Color.WHITE, 0.0, 0.0 if not dead else 1.0)
-	part("in_reel", body * Transform3D(Basis(Vector3.RIGHT, _reel * 0.8), night.joint("inspector", "reel", Vector3(0.95, 0.9, 0.9))))
-	part("in_gun", body * Transform3D(Basis(Vector3.RIGHT, 0.2 + head_pitch * 0.5), night.joint("inspector", "gun", Vector3(0, 0.35, 1.25)) + Vector3(0, 0, -0.22 * _kick)))
+	var eye := _j("eye.at", Vector3(0, 0.52, 0.69))
+	_put("in_eye", h * Transform3D(Basis.IDENTITY, eye), out)
+	var wide := deg_to_rad(float((rig.get("lids", {}) as Dictionary).get("open", 58.0))) * (1.0 - lids)
+	_put("in_lid_top", h * Transform3D(Basis(Vector3.RIGHT, -wide), eye))
+	_put("in_lid_low", h * Transform3D(Basis(Vector3.RIGHT, wide), eye))
+	_put("in_beacon", h * Transform3D(Basis(Vector3.UP, _beacon), _j("fold.beacon", Vector3(0.45, 0.58, 0.22)).lerp(_j("beacon.at", Vector3(0.45, 0.90, 0.22)), u)), 0.0 if not dead and u > 0.5 else 1.0)
+	_put("in_cord", h * Transform3D(Basis(Vector3.BACK, -deg_to_rad(82.0) * (1.0 - u)) * Basis(Vector3.RIGHT, 0.10 * sin(age * 3.0)), _j("cord.at", Vector3(0, 0.52, -0.2))))
+	_reel = lerpf(_reel, float(_tagged), 1.0 - exp(-dt * 14.0))
+	_put("in_reel", body * Transform3D(Basis(Vector3.RIGHT, _reel * 0.9), _j("reel.at", Vector3(1.98, 0.57, -0.06))))
+	_put("in_gun", body * Transform3D(Basis(Vector3.RIGHT, (0.20 + head_pitch * 0.6) * u), _j("fold.gun", Vector3(1.3, 0.41, 0.16)).lerp(_j("gun.at", Vector3(1.3, 0.41, 1.0)), u) + Vector3(0, 0, -0.22 * _kick * K)))
+	# a stamp on its back: up it goes when it looks, down it comes when it has found something
+	var up := 1.0 if state in ["aim", "scan"] else 0.0
+	_stamp = move_toward(_stamp, up, dt * (4.0 if up > 0.0 else 14.0))
+	_put("in_stamp", body * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(float((rig.get("stamp", {}) as Dictionary).get("open", 75.0))) * _stamp * u), _j("stamp.at", Vector3(-1.28, 1.10, -0.58))))
+	var dial: Dictionary = rig.get("needle", {})
+	var mood := clampf(1.0 - hp / most + 0.04 * sin(age * 7.0) + (0.25 if state in ["shoot", "stomp"] else 0.0), 0.0, 1.0) if u > 0.5 else 0.0      # hm. tsk. oh no
+	_put("in_needle", body * Transform3D(Basis(Vector3.BACK, -deg_to_rad(lerpf(dial.get("from", -120.0), dial.get("to", 120.0), mood))), _j("needle.at", Vector3(-1.3, 0.53, 1.0))))
+	if _sealed:
+		_put("in_tape", body)
+		_put("in_seal", body * Transform3D(Basis.IDENTITY, _j("fold.seal", Vector3(0, 0.4, 1.57))))
 	# the receipt gets longer with everything it finds
-	_paper = lerpf(_paper, 1.5 + 2.5 * (1.0 - hp / most) + (6.0 if dead else 0.0), 1.0 - exp(-dt * 1.2))
-	var at := body * Transform3D(Basis(Vector3.UP, PI), night.joint("inspector", "printer", Vector3(0, 0.9, -1.30)))
+	_paper = lerpf(_paper, (1.5 + 2.5 * (1.0 - hp / most) + (7.0 if dead else 0.0)) * u + (6.0 if dead else 0.0) * (1.0 - u), 1.0 - exp(-dt * 1.6))
+	var at := body * Transform3D(Basis(Vector3.UP, PI), _j("receipt.at", Vector3(0, 0.42, -1.09)))
+	var long := night.number("inspector", "receipt.length", 0.54) * K
 	for i in ceili(_paper):
-		at = at * Transform3D(Basis(Vector3.RIGHT, 0.16 * sin(age * 1.9 + i * 0.7) + 0.05 * i * 0.2), Vector3.ZERO)
-		part("in_receipt", at)
-		at = at * Transform3D(Basis.IDENTITY, Vector3(0, -night.number("inspector", "receipt", 0.6), 0))
+		if i > 0:
+			at = at * Transform3D(Basis(Vector3.RIGHT, 0.16 * sin(age * 1.9 + i * 0.7) + 0.14 * (1.0 if i % 2 else -1.0)), Vector3(0, -long, 0))
+		if at.origin.y < home.y + 0.1:
+			break
+		_put("in_receipt", at)
 	for i in LEGS:
 		_leg(i)
 	if beam > 0.02:
@@ -390,33 +452,39 @@ func _place(dt: float) -> void:
 		night.lamp(eye_at() + h.basis.z.normalized() * 0.5, Color(1.0, 0.10, 0.06) * (0.6 + 1.8 * heat), 3.4)
 
 
-## Five rules between hip and foot, folded like a carpenter's: always the same angle, now this way, now that.
+func _put(id: String, at: Transform3D, dark := 0.0) -> void:
+	part(id, at if K == 1.0 else at.scaled_local(Vector3.ONE * K), Color.WHITE, 0.0, dark)
+
+
+## Five rules between hip and foot, folded like a carpenter's: five at +b, -b, +b, -b, +b to a line of their own, which ends beside the
+## line from hip to foot. Drawn up to the length of one rule it is the folded leg.
 func _leg(i: int) -> void:
-	var hip := body * hips[i]
-	var foot := feet[i] + Vector3(0, 0.14, 0)
-	if unfold <= 0.0:
-		foot = hip + body.basis * Vector3(0, -0.10 - 0.04 * i, signf(-hips[i].z) * 0.6)
-	var to := foot - hip
-	var far := clampf(to.length(), 0.10, RULES * LIMB * 0.995)
-	var dir := to.normalized() if to.length() > 0.05 else Vector3.DOWN
-	var half := acos(clampf(far / (RULES * LIMB), 0.0, 1.0))
-	# it folds in the plane that looks outwards
-	var out := body.basis * Vector3(signf(hips[i].x), 0.0, 0.35 * signf(hips[i].z))
-	var n := dir.cross(out).normalized()
-	if n.length_squared() < 0.5:
-		n = Vector3.RIGHT
-	var p := hip
-	part("in_hip", Transform3D(Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT), hip))
+	var base := body * Transform3D(Basis(Vector3.UP, turns[i]), hips[i])
+	var foot := feet[i]
+	var h := (foot - base.origin) * Vector3(1, 0, 1)
+	h = h.normalized() if h.length() > 0.01 else base.basis.x.normalized() * folds[i]
+	var n := Vector3.UP.cross(h).normalized()
+	if n.dot(-base.basis.z) < 0.0:
+		n = -n
+	var flat := Basis(n.cross(Vector3.UP), Vector3.UP, -n)
+	var hip := Transform3D(flat, base.origin)
+	_put("in_hip", hip)
+	var from := hip * _j("hip.pivot", Vector3(0, 0, 0.17))
+	var ankle := foot + Vector3(0, FOOT, 0)
+	ankle -= n * (ankle - from).dot(n)                       # it stays in the plane of the leg
+	var to := ankle - from
+	var q := clampf(to.length() / LIMB, 1.0, RULES)
+	var half := acos(clampf(sqrt((q * q - 1.0) / 24.0), 0.0, 1.0))
+	var off := atan(tan(minf(half, 1.5706)) / 5.0)
+	var u := to.normalized() if to.length() > 0.01 else Vector3.DOWN
+	var side := 1.0 if u.cross(h).dot(n) > 0.0 else -1.0
+	var p := from
 	for k in RULES:
-		var a := half if k % 2 == 0 else -half
-		var d := dir.rotated(n, a)
-		var y := -d
-		var z := n * (1.0 if i % 2 == 0 else -1.0)
-		var x := y.cross(z).normalized()
-		var side := n * GAP * (k - 2.0) * 1.0
-		part("in_rule_a" if k % 2 == 0 else "in_rule_b", Transform3D(Basis(x, y, x.cross(y)), p + side))
+		var d := u.rotated(n, side * ((half if k % 2 == 0 else -half) - off))
+		_put("in_rule_a" if k % 2 == 0 else "in_rule_b", Transform3D(Basis(n.cross(-d), -d, -n), p - n * GAP * k))
 		p += d * LIMB
-	part("in_foot", Transform3D(Basis(Vector3.UP, face), p + n * GAP * 2.0))
+	var lies := clampf(1.0 - (foot.distance_to(_fold_foot(i))) / (0.8 * K), 0.0, 1.0) if unfold < 1.0 or dead else 0.0
+	_put("in_foot", Transform3D(flat * Basis(Vector3.BACK, PI * 0.5 * folds[i] * (1.0 if turns[i] == 0.0 else 1.0) * lies), p - n * GAP * 4.0))
 
 
 func weak(h: Dictionary, how: String) -> float:
@@ -433,7 +501,7 @@ func weak(h: Dictionary, how: String) -> float:
 			return 0.4
 		"in_head":
 			return 0.9 + 0.4 * open_
-		"in_rule_a", "in_rule_b", "in_foot", "in_hip":
+		"in_rule_a", "in_rule_b", "in_foot", "in_hip", "in_neck", "in_cord":
 			return 0.25
 	return 0.6
 
@@ -471,18 +539,17 @@ func _fold_up(dt: float) -> void:
 	_body_v = Vector3.ZERO
 	var floor_ := home.y
 	for i in LEGS:
-		var u := clampf((t - 0.25 - 0.34 * i) / 0.42, 0.0, 1.0)
+		var u := clampf((t - 0.18 - 0.26 * i) / 0.55, 0.0, 1.0)
 		if u > 0.0:
-			var hip := body * hips[i]
-			feet[i] = feet[i].lerp(hip + Vector3(0, -0.35 - 0.05 * i, 0) + body.basis * Vector3(0, 0, signf(-hips[i].z) * 0.5), 1.0 - exp(-dt * 13.0))
+			feet[i] = feet[i].lerp(_fold_foot(i), 1.0 - exp(-dt * lerpf(4.0, 22.0, u)))
 			if u >= 1.0 and _step[i] != -9.0:
 				_step[i] = -9.0
-				night.sound.at("n_in_step", hip, 0.7, 1.3)
-	var share := clampf((t - 0.45) / 1.35, 0.0, 1.0)
-	_wobble_v += Vector2(sin(t * 9.0), cos(t * 7.0)) * dt * 7.0 * (1.0 - share)
-	_drop += 15.0 * dt * share
-	body.origin.y = maxf(body.origin.y - _drop * dt, floor_ + 0.55)
-	if body.origin.y <= floor_ + 0.551 and _fold == 0.0:
+				night.sound.at("n_in_step", body * hips[i], 0.7, 1.3)
+	unfold = 1.0 - smoothstep(0.7, 1.5, t)
+	_wobble_v += Vector2(sin(t * 9.0), cos(t * 7.0)) * dt * 7.0 * (1.0 - clampf(t / 1.5, 0.0, 1.0))
+	_drop += 20.0 * dt * clampf((t - 0.25) / 1.25, 0.0, 1.0)               # it lands when one hears the eye fall: after a second and a half
+	body.origin.y = maxf(body.origin.y - _drop * dt, floor_ + 0.14 * K)
+	if body.origin.y <= floor_ + 0.141 * K and _fold == 0.0:
 		_fold = 0.01
 		_thud(Vector3(body.origin.x, floor_, body.origin.z), 1.0)
 		night.scenery_shock(body.origin, 24.0, 2.0)
@@ -492,4 +559,4 @@ func _fold_up(dt: float) -> void:
 	if _fold > 0.0:
 		_fold += dt
 	if _fold > 0.0 and _fold < 2.6 and fmod(_fold, 0.09) < dt:
-		night.fx.put(NightFx.SCRAP, body * night.joint("inspector", "printer", Vector3(0, 0.9, -1.30)), body.basis * Vector3(randf_range(-1, 1), 3.0, -4.0), 0.10, 5.0, Color("fbfaf5"), 0.0, 7.0, 2.0, randf_range(-8, 8), floor_)
+		night.fx.put(NightFx.SCRAP, body * _j("receipt.at", Vector3(0, 0.42, -1.09)), body.basis * Vector3(randf_range(-1, 1), 3.0, -4.0), 0.10, 5.0, Color("fbfaf5"), 0.0, 7.0, 2.0, randf_range(-8, 8), floor_)

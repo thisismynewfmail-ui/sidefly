@@ -130,7 +130,7 @@ func _roll(dt: float, far: float) -> void:
 		if before.y < -3.0:                              # it is a ball: it bounces
 			velocity.y = -before.y * 0.42
 			_squash_v -= minf(-before.y, 14.0) * 0.55
-			say("n_cr_roll" if false else "n_hit_cloth", 0.25, 1.4)
+			say("n_hit_cloth", 0.25, 1.4)
 		_hop -= dt
 		if _hop < 0.0:
 			_hop = randf_range(0.7, 1.9)
@@ -146,6 +146,8 @@ func _roll(dt: float, far: float) -> void:
 			_squash_v -= 3.0
 			_way_t = 0.0
 	var v := Vector3(velocity.x, 0, velocity.z)
+	if far < 24.0 and is_on_floor():
+		night.sound.hum("ball%d" % get_instance_id(), "n_cr_roll", global_position, 0.45 * clampf(v.length() / 9.0, 0.0, 1.0), 0.8 + v.length() * 0.03)
 	if v.length() > 0.05:
 		spin = (Quaternion(Vector3.UP.cross(v).normalized(), v.length() * dt / R) * spin).normalized()
 	if far < 9.5 and bold <= 0.0 and absf(you().y - global_position.y) < 3.0 and is_on_floor() and night.foes.may_leap(self) and sees_you(Vector3(0, 1.0, 0)):
@@ -169,6 +171,7 @@ func _scuttle(dt: float, d: Vector3, far: float) -> void:
 	velocity = Vector3(flat.x, velocity.y - 24.0 * dt, flat.z)
 	move_and_slide()
 	feet += flat.length() * dt * 3.6
+	night.sound.hum("feet%d" % get_instance_id(), "n_cr_run", global_position, 0.7, 0.9 + 0.2 * seed_)
 	_loop += dt
 	if (far < 6.6 and t > 0.15 or t > 1.5) and is_on_floor():
 		if far < 11.0 and sees_you(Vector3(0, 1.2, 0)):

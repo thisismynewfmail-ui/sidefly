@@ -14,6 +14,7 @@ import numpy as np
 import booth as B
 import instruments as I
 from dsp import TAU, chorus, slow
+from night_song import night
 from score import Song, chord, line, shift
 
 # --- the tune ------------------------------------------------------------------------------------------------------------
@@ -734,4 +735,4 @@ def fortune():
     return s
 
 
-ALL = {f.__name__: f for f in (title, boxtown, mixtape, market, harbour, clockworks, skyhook, fortune)}
+ALL = {f.__name__: f for f in (title, boxtown, mixtape, market, harbour, clockworks, skyhook, fortune, night)}

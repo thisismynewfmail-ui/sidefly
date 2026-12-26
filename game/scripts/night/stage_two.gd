@@ -294,7 +294,7 @@ func _moon(r: int) -> void:
 	h.say("There. Now hold on to your hat.")
 	_tube_on = true
 	night.sound.flat("n_tube", 1.0)
-	await wait(1.4, r)
+	await wait(3.5, r)                                       # it takes a breath, then it sings
 	_storm_mat.set_shader_parameter("since", Stage.now)
 	night.scenery_shock(night.place.at("post.hatch") * Vector3(1, 0, 1) + Vector3(0, 10, 0), 60.0, 2.5)
 	for f in night.foes.lying:                              # those on the floor come along
@@ -679,7 +679,7 @@ func _draw_post(_dt: float) -> void:
 		var a := lerpf(q.tip[0], q.tip[1], c) + (2.0 + 5.0 * c * (1.0 - c)) * sin(Stage.now * 13.0 + float(q.n))
 		t.put("needle", (q.t as Transform3D) * Transform3D(Basis(Vector3.BACK, -deg_to_rad(a)), Vector3.ZERO), 0.2)
 	for q: Dictionary in _put.get("iris_blade", []):
-		t.put("iris_blade", (q.t as Transform3D) * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(float(q.get("tilt", 105.0))) * Ui.ease_io(hatch)), Vector3.ZERO), 0.1 * int(q.n))
+		t.put("iris_blade", (q.t as Transform3D) * Transform3D(Basis(Vector3.BACK, deg_to_rad(float(q.get("tilt", 105.0))) * Ui.ease_io(hatch)), Vector3.ZERO), 0.1 * int(q.n))      # the tips rise: a flower that opens
 	for q: Dictionary in _put.get("beacon", []):
 		var on: bool = night.air.alarm > 0.05
 		t.put("beacon", (q.t as Transform3D) * Transform3D(Basis(Vector3.UP, Stage.now * (5.0 if on else 0.0) + int(q.n)), Vector3.ZERO), 0.1 * int(q.n), Color.WHITE, 0.0, 0.0, 0.0 if on else 1.0)

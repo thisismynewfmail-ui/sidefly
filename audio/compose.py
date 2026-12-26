@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """All the sound of PAR AVION, synthesised from nothing.
 
-python3 audio/compose.py                      everything: eight songs in three layers, all effects, tempo.json
+python3 audio/compose.py                      everything: nine songs in three layers, all effects, tempo.json
 python3 audio/compose.py boxtown mixtape      only these songs
 python3 audio/compose.py sfx [id ...]         only effects
 python3 audio/compose.py --keep boxtown       also keep wav files of layers and mixes in audio/out (not in git)
@@ -19,8 +19,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import effects                                                                                             # noqa: E402
+import night_effects                                                                                       # noqa: E402
 import songs                                                                                               # noqa: E402
-from dsp import SR, lufs, peak                                                                            # noqa: E402
+from dsp import SR, downsample, lufs, peak                                                                # noqa: E402
 from score import LAYERS, clashes                                                                         # noqa: E402
 
 OUT = os.path.join(HERE, "out")
@@ -39,11 +40,11 @@ def unwav(path):
     return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).T
 
 
-def ogg(path, x, q, *more):
+def ogg(path, x, q, *more, rate=SR):
     x = np.atleast_2d(x)
     new = os.path.join(OUT, "new_" + os.path.basename(path))
     os.makedirs(OUT, exist_ok=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(len(x)), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(rate), "-ac", str(len(x)), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
                     "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(q), *more, new], input=x.T.astype(np.float32).tobytes(), check=True)
     os.replace(new, path)                           # in one step: the game may be running and must never meet half a file
     return os.path.getsize(path)
@@ -79,7 +80,7 @@ def publish(name, layers=None):
     os.makedirs(os.path.join(ASSETS, "music"), exist_ok=True)
     for l in LAYERS:
         x = layers[l] if layers else unwav(os.path.join(OUT, "%s_%s.wav" % (name, l)))
-        b = ogg(os.path.join(ASSETS, "music", "%s_%s.ogg" % (name, l)), x, QUALITY.get((name, l), QUALITY[l]), "-cutoff", "15000")
+        b = ogg(os.path.join(ASSETS, "music", "%s_%s.ogg" % (name, l)), x, QUALITY.get((name, l), QUALITY[l]), "-cutoff", str(TOP.get((name, l), 15000)))
         print("   %s_%-6s %4d kB  %3.0f kbit/s" % (name, l, b // 1000, b * 8e-3 * SR / x.shape[1]))
 
 
@@ -88,6 +89,17 @@ def publish(name, layers=None):
 # plays the sky of Skyhook without drums, and the harbour is full of bare glass. At 2 the encoder starts to keep far more of
 # the stereo difference, which costs 8 %. With room for 12 MB, 1.99 everywhere would be the next step: compose.py --encode.
 QUALITY = {"base": 1.99, "drive": 0.8, "sky": 0.9, ("skyhook", "sky"): 1.6, ("harbour", "sky"): 1.3}
+# The night shift has the longest song of all and 1.6 MB for it. Below 0 there is nothing, but bits that are not spent on the
+# last octave (37 dB down) do more good underneath it: measured, this is quieter noise than half the sample rate at the same size.
+QUALITY.update({("night", l): 0.0 for l in LAYERS})
+TOP = {("night", "base"): 9000, ("night", "drive"): 8000, ("night", "sky"): 8000}
+
+
+def fewer(x, part, loop):
+    """The same sound with a fraction of the samples. Only a loop may ring round the corner, a single sound gets room to do it in."""
+    if part == 1 or loop:
+        return x if part == 1 else downsample(x, part)
+    return downsample(np.concatenate([x, np.zeros(part * 1000 - len(x) % part)]), part)[:len(x) // part]
 
 
 def sfx(names, keep=False):
@@ -99,9 +111,10 @@ def sfx(names, keep=False):
         if keep:
             os.makedirs(OUT, exist_ok=True)
             wav(os.path.join(OUT, "sfx_" + n + ".wav"), x)
-        b = ogg(os.path.join(ASSETS, "sfx", n + ".ogg"), x, 4.0)
+        part, q = night_effects.PACK.get(n, (1, 1.0 if n.startswith("n_") else 4.0))
+        b = ogg(os.path.join(ASSETS, "sfx", n + ".ogg"), fewer(x, part, effects.SOUNDS[n][2]), q, rate=SR // part)
         total += b
-        print("   %-9s %5.2f s  %5.1f LUFS in 50 ms  peak %5.1f  %5.1f kB   (%.1f s)" % (n, len(x) / SR, effects.punch(x), peak(x), b / 1000, clock.time() - t))
+        print("   %-9s %5.2f s  %5.1f LUFS in 50 ms  peak %5.1f  %5.1f kB   (%.1f s)" % (n, x.shape[-1] / SR, effects.punch(effects.middle(x)), peak(x), b / 1000, clock.time() - t))
     print("   %d effects, %d kB" % (len(names), total // 1000))
 
 

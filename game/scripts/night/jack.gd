@@ -351,7 +351,7 @@ func fall(_how: String, _at: Vector3, dir: Vector3) -> void:
 ## The spring runs wild and takes him along; what is left is a box, unfolded.
 func _burst(dt: float) -> void:
 	velocity = Vector3.ZERO
-	_walls_v += (15.0 * (0.12 + _walls)) * dt if _walls < 1.0 else 0.0
+	_walls_v += (7.5 * (0.12 + _walls)) * dt if _walls < 1.0 else 0.0      # flat after a good second, when one hears it fall
 	_walls += _walls_v * dt
 	if _walls > 1.0:
 		_walls = 1.0 - (_walls - 1.0) * 0.3

@@ -1,4 +1,4 @@
-"""Write import settings for the sound: the songs and the three endless noises loop, everything else plays once.
+"""Write import settings for the sound: the songs and the endless noises loop, everything else plays once.
 
 Run it after audio/compose.py. Godot writes an .import file of its own as soon as it sees a new sound, with looping off, so
 files that exist are corrected too: only their [params] change, the uid and the paths stay as Godot chose them.
@@ -9,7 +9,7 @@ import os
 import re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "audio")
-LOOPS = ("wind", "fire", "surf")
+LOOPS = ("wind", "fire", "surf", "n_cr_roll", "n_cr_run", "n_in_scan", "n_in_alarm", "n_slide", "n_belt", "n_letters", "n_dock", "n_hall", "n_city", "n_low")
 HEAD = '''[remap]
 
 importer="oggvorbisstr"

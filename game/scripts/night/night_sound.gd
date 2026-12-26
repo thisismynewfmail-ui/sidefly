@@ -3,6 +3,8 @@ extends Node3D
 ## Sounds that have a place. One can hear where somebody is; the two blades of a pair of scissors on a roof behind you, for example.
 
 const ROOM := 24
+const WIDE := ["n_dock", "n_hall", "n_city", "n_low"]                 ## all around you, from nowhere in particular
+const ON_THE_BEAT := ["n_hall", "n_belt", "n_in_alarm"]              ## as long as so many beats of the song: they run in time with it
 
 var _pool: Array[AudioStreamPlayer3D] = []
 var _next := 0
@@ -65,14 +67,17 @@ func hum(key: String, id: String, pos: Vector3, vol: float, pitch := 1.0) -> voi
 		var s: AudioStream = Audio._stream(Audio.SFX % id)
 		if s == null:
 			return
-		var p := _player()
+		var p: Node = _player() if not id in WIDE else AudioStreamPlayer.new()
+		if id in WIDE:
+			add_child(p)
 		p.stream = s
 		p.volume_db = -60.0
-		p.play(randf() * maxf(s.get_length() - 0.1, 0.0))
+		p.play(fposmod(Audio.song_time(), s.get_length()) if id in ON_THE_BEAT else randf() * maxf(s.get_length() - 0.1, 0.0))
 		_loops[key] = [p, 0.0, true, 0.0]
 	var l: Array = _loops[key]
-	(l[0] as AudioStreamPlayer3D).global_position = pos
-	(l[0] as AudioStreamPlayer3D).pitch_scale = clampf(pitch, 0.3, 3.0)
+	if l[0] is AudioStreamPlayer3D:
+		(l[0] as AudioStreamPlayer3D).global_position = pos
+	l[0].pitch_scale = clampf(pitch, 0.3, 3.0) if not id in ON_THE_BEAT else 1.0
 	l[1] = vol
 	l[2] = true
 
@@ -80,7 +85,7 @@ func hum(key: String, id: String, pos: Vector3, vol: float, pitch := 1.0) -> voi
 func tick(dt: float) -> void:
 	for key: String in _loops.keys():
 		var l: Array = _loops[key]
-		var p: AudioStreamPlayer3D = l[0]
+		var p: Node = l[0]
 		if not l[2]:
 			l[1] = 0.0
 		l[2] = false
@@ -96,7 +101,7 @@ func tick(dt: float) -> void:
 
 func hush() -> void:
 	for key: String in _loops:
-		(_loops[key][0] as AudioStreamPlayer3D).queue_free()
+		(_loops[key][0] as Node).queue_free()
 	_loops.clear()
 	for p in _pool:
 		p.stop()

@@ -19,14 +19,28 @@ from dsp import SR, filt, lufs, peak, punch                                     
 
 ASSETS = os.path.join(HERE, "..", "game", "assets", "audio")
 LAYERS = ("base", "drive", "sky")
-SLOW = ("whale", "horn", "purr", "snore", "moon", "patter", "grumble", "heave")            # these are allowed to breathe in
-LIMIT = 12.0e6
+SLOW = ("whale", "horn", "purr", "snore", "moon", "patter", "grumble", "heave", "n_lorry")            # these are allowed to breathe in
+LIMIT = 14.3e6                                                                             # 12 MB, and 2.3 for the night shift
 wrong = []
 
 
 def load(path, channels):
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", str(channels), "-ar", str(SR), "-"], capture_output=True, check=True)
     return np.frombuffer(r.stdout, np.float32).reshape(-1, channels).T.astype(float)
+
+
+def endless(path):
+    """A loop in the middle of the room, as the game plays it: decoded at its own rate and joined to itself, and only then brought to
+    44100 (ffmpeg would start from silence and end in it, and hear a seam that is not there)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    rate, channels = (int(v) for v in r.stdout.strip().split(","))
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-"], capture_output=True, check=True)
+    x = np.frombuffer(r.stdout, np.float32).reshape(-1, channels).astype(float).sum(axis=1) * (1.0 if channels == 1 else 0.7071)
+    n = round(len(x) * SR / rate)
+    X = np.zeros(n // 2 + 1, complex)
+    Y = np.fft.rfft(x)[:len(X)]
+    X[:len(Y)] = Y
+    return np.fft.irfft(X, n) * n / len(x)
 
 
 def seam(x, bars=1):
@@ -87,7 +101,7 @@ def effects():
         if not os.path.exists(path):
             print(n, complain(n + ": missing"))
             continue
-        x = load(path, 1)[0]
+        x = endless(path) if loop else load(path, 1)[0]
         note = ""
         a = np.abs(x)
         onset = np.argmax(a > a.max() * 0.1) / SR * 1000

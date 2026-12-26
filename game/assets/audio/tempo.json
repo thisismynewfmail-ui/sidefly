@@ -6,5 +6,6 @@
 	"harbour": [72, 12],
 	"clockworks": [128, 24],
 	"skyhook": [90, 16],
-	"fortune": [132, 24, 3]
+	"fortune": [132, 24, 3],
+	"night": [112, 40]
 }

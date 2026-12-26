@@ -16,6 +16,7 @@ class Lorry:
 	var bob := 0.0
 	var bob_v := 0.0
 	var honked := false
+	var said := false
 	var cargo := 0
 
 
@@ -378,9 +379,11 @@ func _sign(r: int) -> void:
 	_rope = false
 	_perch = false
 	await wait(0.35, r)
-	night.sound.at("n_sign", Vector3(16.0, 12.0, -91.7), 1.0)
 	_sign_go = true
 	_sign_v = 0.10
+	night.sound.at("n_door", Vector3(29.0, 8.0, -91.7), 0.8, 0.45)
+	await wait(0.86, r)                                          # it falls for 2.9 seconds, and in the sound the slam comes after two
+	night.sound.at("n_sign", Vector3(16.0, 12.0, -91.7), 1.0)
 	await until(func() -> bool: return sign_a >= PI * 0.5, r, 8.0)
 	quiet = false
 	await wait(0.6, r)
@@ -555,7 +558,6 @@ func _send(way: int, cargo := 0) -> void:
 	l.cargo = cargo
 	lorries.append(l)
 	_lorry_t = randf_range(3.2, 6.5)
-	night.sound.at("n_lorry", Vector3(l.x, 2, l.z), 0.9, randf_range(0.92, 1.08))
 
 
 func _tick_lorries(dt: float) -> void:
@@ -570,6 +572,9 @@ func _tick_lorries(dt: float) -> void:
 		l.bob_v += (-l.bob * 120.0 - l.bob_v * 6.0 + sin(l.roll * 1.7) * 3.0) * dt
 		l.bob += l.bob_v * dt
 		var p := night.postman.global_position
+		if not l.said and (p.x - l.x) * l.way < 1.1 * l.v:                # it passes you a good second after one begins to hear it
+			l.said = true
+			night.sound.at("n_lorry", Vector3(clampf(p.x, 0.0, 30.0), 2, l.z), 0.9, randf_range(0.94, 1.06))
 		if not l.honked and absf(p.z - l.z) < 4.0 and (p.x - l.x) * l.way > 0.0 and absf(p.x - l.x) < 26.0:
 			l.honked = true
 			night.sound.at("n_honk", Vector3(l.x, 2, l.z), 1.0, randf_range(0.9, 1.1))

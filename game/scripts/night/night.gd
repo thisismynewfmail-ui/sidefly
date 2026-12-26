@@ -724,6 +724,7 @@ func _on_stamped(from: Vector3, dir: Vector3) -> void:
 
 func _thump(at: Vector3, dir: Vector3) -> void:
 	sound.flat("n_stamp", 1.0, randf_range(0.96, 1.04))
+	sound.flat("n_ink", 0.45, randf_range(0.95, 1.1))
 	postman.shake(0.42)
 	postman.push_view(-0.18, 0.0)
 	fx.ring(at - dir * 0.05, -dir, 1.4, Color("ff5a48"), 0.26)
