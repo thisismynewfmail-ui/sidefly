@@ -51,7 +51,8 @@ def song(job):
     a = np.resize(a[:n], (n, 2)) if len(a) >= n else np.concatenate([a, a[: n - len(a)]])
     a = np.concatenate([a[-lead:], a, a[:tail]])
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-c:a", "libopus", "-b:a", "64k" if layer == "base" else "48k", "-vbr", "on",
-                    "-application", "audio", f"{out}/music/{name}_{layer}.webm"], input=a.astype(np.float32).tobytes(), check=True)
+                    "-application", "audio", "-fflags", "+bitexact", "-flags:a", "+bitexact",             # the same music gives the same file
+                    f"{out}/music/{name}_{layer}.webm"], input=a.astype(np.float32).tobytes(), check=True)
 
 
 with ThreadPoolExecutor(4) as ex:
