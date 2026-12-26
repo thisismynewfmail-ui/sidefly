@@ -102,8 +102,9 @@ func scraps(at: Vector3, dir: Vector3, n: int, cols: Array, size := 0.09, power 
 
 
 func dust(at: Vector3, dir: Vector3, n := 5, size := 0.5, col := Color("d6bb94"), power := 2.0) -> void:
+	var f := ground(at)
 	for i in many(n):
-		put(PUFF, at + ball() * size * 0.2, (dir + ball() * 0.7) * r(power * 0.3, power), r(0.5, 1.1) * size, r(0.45, 1.0), col, 0.0, -0.8, 2.8, r(-1, 1))
+		put(PUFF, at + ball() * size * 0.2, (dir + ball() * 0.7) * r(power * 0.3, power), r(0.5, 1.1) * size, r(0.45, 1.0), col, 0.0, -0.8, 2.8, r(-1, 1), f)
 
 
 func sparks(at: Vector3, dir: Vector3, n := 8, col := Color("ffd68a"), power := 11.0) -> void:

@@ -19,6 +19,7 @@ const int CURL = 7;
 varying flat vec4 v_c;
 varying flat float v_shape;
 varying flat float v_seed;
+varying flat float v_floor;                              // puffs thin out towards it instead of being cut off
 varying vec2 v_p;
 varying float v_u;
 varying flat vec3 v_lit;
@@ -42,6 +43,7 @@ void vertex() {
 	v_seed = k.y;
 	float stretch = floor(k.x / 32.0);
 	v_shape = k.x - 32.0 * stretch;
+	v_floor = k.z;
 	int shape = int(v_shape + 0.5);
 	vec2 q = VERTEX.xy * 2.0;
 	v_p = q;
@@ -153,7 +155,7 @@ void fragment() {
 		}
 		n = max(n, 1.0 - r / 0.6);
 		a = smoothstep(0.0, 0.45, n) * (1.0 - smoothstep(0.25, 1.0, v_u)) * 0.55;
-		a *= smoothstep(0.3, 1.6, length(CAMERA_POSITION_WORLD - v_w));
+		a *= smoothstep(0.3, 1.6, length(CAMERA_POSITION_WORLD - v_w)) * smoothstep(-0.02, 0.5, v_w.y - v_floor);
 	} else if (shape == STREAK) {
 		float x = (p.x + 1.0) * 0.5;
 		a = smoothstep(1.0, 0.0, abs(p.y) / max(x, 0.03)) * x * (1.0 - v_u * 0.6);
