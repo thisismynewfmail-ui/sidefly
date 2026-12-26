@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from denoise import denoise                               # noqa: E402
 OUT = os.path.join(HERE, "..", "game", "assets", "props")
+NIGHT = os.path.join(HERE, "..", "game", "assets", "night")
 
 
 def nearest(px, mask):
@@ -40,7 +41,7 @@ for name in sys.argv[1:]:
         px = np.load(os.path.join(HERE, "out", "%s_%s.npy" % (name, tag))).astype(np.float32)
         out, _ = nearest(clean(px, mask, split), mask)
         v = np.sqrt(np.clip(out / top, 0, 1))
-        path = os.path.join(OUT, "%s_%s.webp" % (name, tag))
+        path = os.path.join(NIGHT if name.startswith("night_") else OUT, "%s_%s.webp" % (name, tag))
         Image.fromarray((v * 255 + 0.5).astype(np.uint8)).save(path, quality=q, method=5)
         lit = px[mask > 0.5]
         print(name, tag, "coverage %.0f%%" % (100 * mask.mean()), "p50", np.percentile(lit, 50, axis=0).round(2), "p95", np.percentile(lit, 95, axis=0).round(2), "max", lit.max(0).round(2), os.path.getsize(path) // 1024, "KB")

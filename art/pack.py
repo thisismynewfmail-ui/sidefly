@@ -77,6 +77,8 @@ def pack(rects, pad):
 def atlas(meshes, uvs, uses, density, pad, thin=0.0):
     """Lay every island of every mesh into one unit square. uvs are arrays (loops, 2), edited in place.
 
+    density: how much room a metre gets, one number per mesh or an array with one per face.
+
     thin: smallest width of an island in the finished atlas; slivers are stretched to it so they catch some light."""
     items = []
     rects = []
@@ -94,7 +96,10 @@ def atlas(meshes, uvs, uses, density, pad, thin=0.0):
                 a3 += p.area
                 idx.append(r)
             idx = np.concatenate(idx)
-            k = (a3 / max(a2, 1e-12)) ** 0.5 * density[m]
+            dm = density[m]
+            if isinstance(dm, np.ndarray):
+                dm = float(sum(dm[i] * me.polygons[i].area for i in polys) / max(a3, 1e-12))
+            k = (a3 / max(a2, 1e-12)) ** 0.5 * dm
             q = uv[idx] * k
             q = _tight(q)
             lo = q.min(0)

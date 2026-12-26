@@ -77,6 +77,15 @@ for p in sorted(glob.glob(os.path.join(ROOT, "props", "*_key.webp")) + glob.glob
 for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.path.join(ROOT, "cards", "*.webp"))):
     rel = os.path.relpath(p, ROOT)
     put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
+# the night shift: the same kinds of things in a folder of their own, and the light probes, which are read as numbers
+for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.glb"))):
+    put(p, (SCENE % os.path.basename(p)).replace("assets/props/", "assets/night/"), ("meshes/generate_lods=false",))
+for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.webp"))):
+    light = p.endswith(("_key.webp", "_neon.webp"))
+    put(p, (LIGHT if light else TEX) % os.path.relpath(p, ROOT), SMALL + (("lossy_quality=0.8\n",) if light else ()))
+IMAGE = '[remap]\n\nimporter="image"\ntype="Image"\n\n[deps]\n\nsource_file="res://assets/%s"\n\n[params]\n\n'
+for p in sorted(glob.glob(os.path.join(ROOT, "night", "*_grid_*.png"))):
+    put(p, IMAGE % os.path.relpath(p, ROOT), ('importer="image"',))
 put(os.path.join(ROOT, "ui", "splash.png"), '[remap]\n\nimporter="keep"\n', ('importer="keep"',))         # shown before there is an importer
 # pictures that are drawn at many sizes: smaller copies keep them calm
 for p in sorted(glob.glob(os.path.join(ROOT, "ui", "*.webp")) + glob.glob(os.path.join(ROOT, "map", "*.webp"))):

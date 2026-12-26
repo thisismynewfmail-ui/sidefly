@@ -130,6 +130,14 @@ vec3 hazed(vec3 c, vec3 w) {
 	return mix(c, f, a);
 }
 
+// The same haze for somebody who stands in the middle of it.
+vec3 hazed_around(vec3 c, vec3 w, vec3 eye) {
+	float d = length(w - eye);
+	float a = (1.0 - exp(-max(d - g_fog_k.x, 0.0) * g_fog_k.y)) * g_fog.a;
+	float low = exp(-max(w.y, 0.0) / g_fog2.a);
+	return mix(c, mix(g_fog.rgb, g_fog2.rgb, low), min(a * (1.0 + 0.35 * low), 0.985));
+}
+
 float haze_left(vec3 w) {
 	float d = g_cam.w - w.z;
 	return 1.0 - (1.0 - exp(-max(d - g_fog_k.x, 0.0) * g_fog_k.y)) * g_fog.a;
