@@ -17,64 +17,74 @@ const FOV := 55.0                                ## the hands are seen with this
 const NEARER := 0.2
 
 const GUNS := {
-	"stapler": {"room": 40, "gap": 0.090, "auto": true, "hip": Vector3(0.250, -0.400, -0.66), "tilt": Vector3(1.5, 2.0, -2.0), "sights": 0.60,
+	"stapler": {"room": 40, "gap": 0.090, "auto": true, "hip": Vector3(0.215, -0.345, -0.72), "tilt": Vector3(1.5, 2.5, 4.0), "sights": 0.66,
 		"wide": Vector2(0.85, 2.6), "aimed": Vector2(0.10, 0.45), "bloom": 0.17, "calm": 5.0},
-	"popper": {"room": 2, "gap": 0.26, "auto": false, "hip": Vector3(0.260, -0.390, -0.62), "tilt": Vector3(2.0, 3.0, -4.0), "sights": 0.62,
+	"popper": {"room": 2, "gap": 0.26, "auto": false, "hip": Vector3(0.225, -0.390, -0.74), "tilt": Vector3(1.5, 3.0, 3.0), "sights": 0.60,
 		"wide": Vector2(4.6, 4.6), "aimed": Vector2(3.4, 3.4), "bloom": 0.0, "calm": 5.0},
 }
 
-## Time lines. A row is [seconds, value]; between two rows the value glides, "!" as a third entry lets it snap.
-##   gun:  [aside, up, back, about x, about y, about z]    metres and degrees, on top of how it is held
-##   open: how far the arm or the barrels are open, 0 .. 1
-##   left: where the left hand is: a place on the weapon, or "away" (below the picture)
-##   curl: how its fingers are bent;   load: what it carries;   slide: how far the new one is in, 0 .. 1
-##   say:  sounds;   at "full" the weapon is loaded, at "free" one may shoot again
+## Time lines. A row is [seconds, value]; between two rows the value glides.
+##   gun:   [aside, up, back, about x, about y, about z]    metres and degrees, on top of how it is held
+##   open:  how far the arm or the barrels are open, 0 .. 1;    latch: how far the catch is pressed
+##   right, left: where a hand is: a grip on the weapon, on what it carries, or "away" (below the picture)
+##   load:  what the left hand carries
+##   in:    now it sits: [seconds, how many shots that is]
+##   drop:  what falls out;   say: sounds, each a little early, because that is where the click sits in it
+##   "free": one may shoot again
 const LINES := {
 	"stapler_load": {
-		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.16, [-0.05, 0.06, 0.02, 14, -6, 24]], [0.30, [-0.06, 0.08, 0.03, 20, -9, 30]], [0.86, [-0.06, 0.075, 0.03, 17, -9, 28]], [0.95, [-0.055, 0.060, 0.02, 13, -7, 25]],
-			[1.06, [-0.03, 0.035, 0.0, 6, -3, 10]], [1.13, [-0.01, -0.02, 0.03, -4, 0, 1]], [1.30, [0, 0, 0, 0, 0, 0]]],
-		"open": [[0.0, 0.0], [0.17, 0.0], [0.27, 1.10], [0.33, 0.94], [0.40, 1.0], [0.98, 1.0], [1.10, 0.0]],
-		"left": [[0.0, "grip"], [0.05, "grip"], [0.15, "latch"], [0.20, "latch"], [0.40, "away"], [0.52, "away"], [0.74, "strip"], [0.88, "strip_in"], [0.96, "top"], [1.10, "top_shut"], [1.27, "grip"]],
-		"curl": [[0.0, "grip"], [0.13, "push"], [0.22, "push"], [0.42, "rest"], [0.54, "pinch"], [0.88, "pinch"], [0.95, "flat"], [1.10, "flat"], [1.26, "grip"]],
-		"load": [[0.50, "strip"], [0.88, ""]],
-		"slide": [[0.74, 0.0], [0.88, 1.0]],
-		"say": [[0.15, "n_st_latch"], [0.19, "n_st_open"], [0.30, "n_st_out"], [0.69, "n_st_in"], [1.085, "n_st_shut"]],      # each a little early: that is where the click sits in it
-		"drop": [[0.30, "st_empty"]], "full": 0.90, "free": 1.22, "end": 1.32},
+		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.07, [0.0, -0.012, 0.02, -3, 0, -3]], [0.22, [0.08, 0.13, -0.02, 13, 40, 10]], [0.34, [0.07, 0.115, -0.02, 10, 44, 8]], [0.72, [0.075, 0.125, -0.02, 11, 45, 9]], [0.79, [0.075, 0.105, -0.02, 9, 45, 8]],
+			[0.90, [0.06, 0.11, -0.01, 9, 40, 8]], [1.02, [0.03, 0.03, 0.01, -5, 18, 3]], [1.09, [0.02, 0.025, 0.01, -3, 11, 1]], [1.28, [0, 0, 0, 0, 0, 0]]],
+		"open": [[0.0, 0.0], [0.13, 0.0], [0.23, 1.10], [0.29, 0.94], [0.36, 1.0], [0.82, 1.0], [0.94, 0.50], [1.03, 0.0]],
+		"latch": [[0.07, 0.0], [0.12, 1.0], [0.20, 1.0], [0.28, 0.0]],
+		"right": [[0.0, "grip"], [0.02, "grip"], [0.11, "open"], [0.17, "open"], [0.30, "grip"]],
+		"left": [[0.0, "grip"], [0.03, "grip"], [0.24, "away"], [0.34, "away"], [0.60, "strip"], [0.77, "strip_in"], [0.80, "strip_in"], [0.94, "shut"], [1.07, "shut"], [1.24, "grip"]],
+		"load": [[0.26, "strip"], [0.79, ""]], "in": [[0.77, 40]],
+		"say": [[0.095, "n_st_latch"], [0.15, "n_st_open"], [0.25, "n_st_out"], [0.585, "n_st_in"], [1.028, "n_st_shut"]],
+		"drop": [[0.22, "rest"]], "free": 1.17, "end": 1.29},
 	"stapler_quick": {
-		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.14, [-0.04, 0.05, 0.02, 12, -5, 20]], [0.26, [-0.05, 0.065, 0.03, 16, -8, 26]], [0.68, [-0.05, 0.06, 0.03, 14, -8, 24]], [0.86, [-0.02, 0.02, 0.0, 4, -2, 7]],
-			[0.92, [-0.01, -0.02, 0.03, -4, 0, 1]], [1.08, [0, 0, 0, 0, 0, 0]]],
-		"open": [[0.0, 0.0], [0.13, 0.0], [0.22, 1.08], [0.28, 0.95], [0.34, 1.0], [0.78, 1.0], [0.89, 0.0]],
-		"left": [[0.0, "grip"], [0.03, "grip"], [0.12, "latch"], [0.16, "latch"], [0.31, "away"], [0.38, "away"], [0.56, "strip"], [0.68, "strip_in"], [0.76, "top"], [0.89, "top_shut"], [1.05, "grip"]],
-		"curl": [[0.0, "grip"], [0.10, "push"], [0.18, "push"], [0.33, "rest"], [0.42, "pinch"], [0.68, "pinch"], [0.75, "flat"], [0.89, "flat"], [1.04, "grip"]],
-		"load": [[0.36, "strip"], [0.68, ""]],
-		"slide": [[0.56, 0.0], [0.68, 1.0]],
-		"say": [[0.12, "n_st_latch"], [0.14, "n_st_open"], [0.49, "n_st_in"], [0.875, "n_st_shut"]],
-		"full": 0.70, "free": 1.00, "end": 1.10},
-	"popper_load": {
-		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.10, [-0.03, 0.02, 0.05, 8, -4, -6]], [0.24, [-0.07, 0.03, 0.05, 20, -14, -20]], [0.74, [-0.07, 0.035, 0.05, 21, -14, -21]], [0.80, [-0.07, 0.02, 0.03, 17, -13, -19]],
-			[0.90, [-0.04, -0.01, 0.02, 4, -6, -8]], [0.98, [0.0, 0.05, 0.04, 13, 0, 0]], [1.18, [0, 0, 0, 0, 0, 0]]],
-		"open": [[0.0, 0.0], [0.06, 0.0], [0.17, 1.10], [0.24, 0.95], [0.30, 1.0], [0.85, 1.0], [0.95, 0.0]],
-		"left": [[0.0, "grip"], [0.08, "grip"], [0.26, "away"], [0.38, "away"], [0.62, "breech"], [0.76, "breech_in"], [0.86, "breech_out"], [1.10, "grip"]],
-		"curl": [[0.0, "grip"], [0.20, "rest"], [0.36, "pinch"], [0.74, "pinch"], [0.84, "flat"], [1.08, "grip"]],
-		"load": [[0.34, "poppers"], [0.76, ""]],
-		"slide": [[0.62, 0.0], [0.76, 1.0]],
-		"say": [[0.08, "n_pp_open"], [0.17, "n_pp_out"], [0.57, "n_pp_in"], [0.94, "n_pp_shut"]],
-		"drop": [[0.17, "pp_spent"], [0.19, "pp_spent"]], "full": 0.78, "free": 1.02, "end": 1.20},
+		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.05, [0.0, -0.01, 0.02, -3, 0, -3]], [0.18, [0.07, 0.12, -0.02, 12, 36, 9]], [0.28, [0.065, 0.11, -0.02, 10, 40, 8]], [0.55, [0.07, 0.115, -0.02, 10, 41, 8]], [0.61, [0.07, 0.097, -0.02, 8, 41, 7]],
+			[0.70, [0.05, 0.10, -0.01, 8, 36, 7]], [0.82, [0.03, 0.03, 0.01, -5, 16, 3]], [0.88, [0.02, 0.025, 0.01, -3, 9, 1]], [1.05, [0, 0, 0, 0, 0, 0]]],
+		"open": [[0.0, 0.0], [0.10, 0.0], [0.19, 1.08], [0.25, 0.95], [0.31, 1.0], [0.63, 1.0], [0.75, 0.48], [0.83, 0.0]],
+		"latch": [[0.05, 0.0], [0.09, 1.0], [0.16, 1.0], [0.24, 0.0]],
+		"right": [[0.0, "grip"], [0.01, "grip"], [0.085, "open"], [0.14, "open"], [0.25, "grip"]],
+		"left": [[0.0, "grip"], [0.02, "grip"], [0.17, "away"], [0.22, "away"], [0.44, "strip"], [0.59, "strip_in"], [0.61, "strip_in"], [0.75, "shut"], [0.86, "shut"], [1.01, "grip"]],
+		"load": [[0.19, "strip"], [0.61, ""]], "in": [[0.59, 40]],
+		"say": [[0.065, "n_st_latch"], [0.11, "n_st_open"], [0.405, "n_st_in"], [0.818, "n_st_shut"]],
+		"drop": [[0.18, "rest"]], "free": 0.94, "end": 1.06},
+	"popper_load": {                                 # both, one after the other
+		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.06, [0.0, 0.01, 0.03, 5, 0, 0]], [0.18, [-0.07, 0.11, 0.0, 22, 10, 14]], [0.42, [-0.075, 0.115, 0.0, 23, 11, 15]], [0.50, [-0.075, 0.105, -0.02, 20, 11, 14]], [0.80, [-0.075, 0.115, 0.0, 23, 11, 15]],
+			[0.88, [-0.075, 0.10, -0.02, 19, 10, 14]], [0.95, [-0.06, 0.06, 0.0, 6, 6, 9]], [1.02, [-0.03, 0.09, 0.03, 18, 2, 2]], [1.20, [0, 0, 0, 0, 0, 0]]],
+		"open": [[0.0, 0.0], [0.07, 0.0], [0.17, 1.10], [0.23, 0.94], [0.29, 1.0], [0.92, 1.0], [1.01, 0.0]],
+		"latch": [[0.02, 0.0], [0.06, 1.0], [0.16, 1.0], [0.22, 0.0]],
+		"right": [[0.0, "grip"], [0.055, "open"], [0.12, "open"], [0.24, "grip"]],
+		"left": [[0.0, "grip"], [0.02, "grip"], [0.17, "away"], [0.22, "away"], [0.40, "shell1"], [0.49, "shell1_in"], [0.52, "shell1_in"], [0.62, "low"], [0.64, "low"], [0.78, "shell0"], [0.87, "shell0_in"], [0.90, "shell0_in"], [1.10, "grip"]],
+		"load": [[0.19, "pp_popper_b"], [0.51, ""], [0.62, "pp_popper_a"], [0.89, ""]], "in": [[0.49, 1], [0.87, 2]],
+		"say": [[0.01, "n_pp_open"], [0.12, "n_pp_out"], [0.455, "n_pp_in"], [0.835, "n_pp_in"], [1.0, "n_pp_shut"]],
+		"drop": [[0.15, 0], [0.17, 1]], "free": 1.10, "end": 1.21},
+	"popper_one": {
+		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.06, [0.0, 0.01, 0.03, 5, 0, 0]], [0.18, [-0.07, 0.11, 0.0, 22, 10, 14]], [0.42, [-0.075, 0.115, 0.0, 23, 11, 15]], [0.50, [-0.075, 0.10, -0.02, 19, 10, 14]], [0.57, [-0.06, 0.06, 0.0, 6, 6, 9]], [0.64, [-0.03, 0.09, 0.03, 18, 2, 2]], [0.82, [0, 0, 0, 0, 0, 0]]],
+		"open": [[0.0, 0.0], [0.07, 0.0], [0.17, 1.10], [0.23, 0.94], [0.29, 1.0], [0.54, 1.0], [0.63, 0.0]],
+		"latch": [[0.02, 0.0], [0.06, 1.0], [0.16, 1.0], [0.22, 0.0]],
+		"right": [[0.0, "grip"], [0.055, "open"], [0.12, "open"], [0.24, "grip"]],
+		"left": [[0.0, "grip"], [0.02, "grip"], [0.17, "away"], [0.22, "away"], [0.40, "shell0"], [0.49, "shell0_in"], [0.52, "shell0_in"], [0.72, "grip"]],
+		"load": [[0.19, "pp_popper_a"], [0.51, ""]], "in": [[0.49, 2]],
+		"say": [[0.01, "n_pp_open"], [0.12, "n_pp_out"], [0.455, "n_pp_in"], [0.62, "n_pp_shut"]],
+		"drop": [[0.15, 0]], "free": 0.72, "end": 0.83},
 	"take": {                                        # something new: one has a good look at it
-		"gun": [[0.0, [0.02, -0.55, 0.10, -30, 24, 18]], [0.34, [-0.16, 0.10, 0.02, 10, 52, -10]], [0.72, [-0.18, 0.12, 0.02, 14, 64, -14]], [1.05, [-0.12, 0.10, 0.0, 30, 10, 34]], [1.40, [-0.10, 0.09, 0.0, 26, -4, 40]], [1.72, [0, 0.01, 0.03, 4, 0, 0]], [1.90, [0, 0, 0, 0, 0, 0]]],
-		"open": [[0.0, 0.0], [0.98, 0.0], [1.10, 0.55], [1.24, 0.42], [1.36, 0.5], [1.46, 0.0]],
-		"left": [[0.0, "away"], [0.30, "away"], [0.50, "top"], [0.95, "top"], [1.34, "top"], [1.46, "top_shut"], [1.75, "grip"]],
-		"curl": [[0.0, "rest"], [0.5, "flat"], [1.46, "flat"], [1.72, "grip"]],
-		"say": [[1.02, "n_st_open"], [1.45, "n_st_shut"]], "free": 1.70, "end": 1.90},
+		"gun": [[0.0, [0.02, -0.55, 0.10, -30, 24, 18]], [0.34, [0.10, 0.17, 0.0, 6, 50, 6]], [0.80, [0.12, 0.18, 0.0, 9, 62, 2]], [1.12, [-0.05, 0.15, -0.02, 20, 10, 24]], [1.42, [-0.07, 0.15, -0.02, 22, -12, 34]], [1.72, [0, 0.01, 0.03, 4, 0, 0]], [1.90, [0, 0, 0, 0, 0, 0]]],
+		"open": [[0.0, 0.0], [1.02, 0.0], [1.12, 0.40], [1.22, 0.30], [1.34, 0.34], [1.44, 0.0]],
+		"left": [[0.0, "away"], [0.36, "away"], [0.62, "grip"]],
+		"say": [[0.98, "n_st_open"], [1.43, "n_st_shut"]], "free": 1.70, "end": 1.90},
 	"draw": {
 		"gun": [[0.0, [0.05, -0.42, 0.08, -34, 10, 16]], [0.17, [0.0, 0.02, 0.0, 5, -1, -2]], [0.30, [0, 0, 0, 0, 0, 0]]],
-		"left": [[0.0, "away"], [0.08, "away"], [0.25, "grip"]], "curl": [[0.0, "rest"], [0.25, "grip"]], "free": 0.20, "end": 0.32},
+		"left": [[0.0, "away"], [0.08, "away"], [0.25, "grip"]], "free": 0.20, "end": 0.32},
 	"away": {
 		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.14, [0.05, -0.44, 0.10, -34, 12, 14]]],
-		"left": [[0.0, "grip"], [0.12, "away"]], "curl": [[0.0, "grip"], [0.10, "rest"]], "free": 9.0, "end": 0.14},
+		"left": [[0.0, "grip"], [0.12, "away"]], "free": 9.0, "end": 0.14},
 	"admire": {
-		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.35, [-0.14, 0.08, 0.0, 8, 58, -12]], [1.15, [-0.15, 0.09, 0.0, 12, 66, -8]], [1.55, [-0.10, 0.09, 0.0, 20, -30, 46]], [2.25, [-0.10, 0.09, 0.0, 22, -36, 50]], [2.65, [0, 0, 0, 0, 0, 0]]],
-		"left": [[0.0, "grip"], [0.30, "top"], [1.3, "top"], [1.7, "away"], [2.3, "away"], [2.6, "grip"]], "curl": [[0.0, "grip"], [0.3, "flat"], [1.6, "rest"], [2.6, "grip"]], "free": 0.0, "end": 2.65},
+		"gun": [[0.0, [0, 0, 0, 0, 0, 0]], [0.38, [0.11, 0.17, 0.0, 6, 54, 4]], [1.20, [0.13, 0.18, 0.0, 9, 66, 0]], [1.62, [-0.06, 0.15, -0.02, 20, -22, 38]], [2.30, [-0.07, 0.16, -0.02, 23, -30, 42]], [2.70, [0, 0, 0, 0, 0, 0]]],
+		"left": [[0.0, "grip"], [1.30, "grip"], [1.62, "away"], [2.30, "away"], [2.62, "grip"]], "free": 0.0, "end": 2.70},
 }
 const BLOW := 0.115                              ## the stamp strikes after so many seconds
 const BLOW_END := 0.44
@@ -102,6 +112,7 @@ var _next := ""
 var _cool := 0.0
 var _said := 0
 var _shed := 0
+var _in := 0                                     ## how much of the loading is done
 var _full := false
 var _struck := false
 var _chomp := 0.0                                ## the arm of the stapler comes down
@@ -114,10 +125,9 @@ var _wall := 0.0
 var _breath := 0.0
 var _charm := Vector2.ZERO
 var _charm_v := Vector2.ZERO
-var _barrel := 0                                 ## which popper went off last
+var _barrel := 0                                 ## which popper went off last: first the left one, then the right one
 var _ring := [0.0, 0.0]
 var _was_vel := Vector3.ZERO
-var _spare := {}
 
 
 func _init() -> void:
@@ -150,13 +160,16 @@ func busy() -> bool:
 
 
 func loading() -> bool:
-	return line.ends_with("_load") or line.ends_with("_quick")
+	return line != "" and (LINES[line] as Dictionary).has("in")
 
 
 func load_up() -> void:
 	if gun == "" or loading() or line == "away" or line == "take" or int(left[gun]) >= int(GUNS[gun].room):
 		return
-	_start("popper_load" if gun == "popper" else ("stapler_load" if int(left[gun]) == 0 else "stapler_quick"))
+	if gun == "popper":
+		_start("popper_one" if int(left[gun]) == 1 else "popper_load")
+	else:
+		_start("stapler_load" if int(left[gun]) == 0 else "stapler_quick")
 
 
 func _start(id: String) -> void:
@@ -164,6 +177,7 @@ func _start(id: String) -> void:
 	line_t = 0.0
 	_said = 0
 	_shed = 0
+	_in = 0
 	_full = false
 
 
@@ -241,7 +255,7 @@ func _shoot(d: Dictionary) -> void:
 		postman.push_view(0.115 * lerpf(1.0, 0.75, aim), randf_range(-0.05, 0.05))
 		heard.emit("n_staple_" + "abc"[randi() % 3], 0.9, randf_range(0.95, 1.05) + 0.10 * (1.0 if int(left[gun]) < 6 else 0.0))
 	else:
-		_barrel = 1 - _barrel
+		_barrel = 0 if int(left[gun]) == 1 else 1
 		_ring[_barrel] = 1.0
 		for i in 16:                                     # evenly thrown, not by luck: a ring in a ring
 			var a := i * 2.399963 + randf() * 0.5
@@ -296,23 +310,26 @@ func _play(dt: float) -> void:
 	line_t += dt
 	var say: Array = l.get("say", [])
 	while _said < say.size() and line_t >= float(say[_said][0]):
-		if not (line == "take" and gun == "popper"):
-			heard.emit(say[_said][1], 0.8, 1.0)
-		else:
-			heard.emit(["n_pp_open", "n_pp_shut"][mini(_said, 1)], 0.8, 1.0)
-		if String(say[_said][1]) in ["n_st_shut", "n_pp_shut"]:
+		var id: String = say[_said][1]
+		if line == "take" and gun == "popper":
+			id = ["n_pp_open", "n_pp_shut"][mini(_said, 1)]
+		heard.emit(id, 0.8, 1.07 if id == "n_pp_in" and _said == 3 else 1.0)
+		if id in ["n_st_shut", "n_pp_shut"]:
 			_kick_v += Vector3(-1.2, -70.0, 25.0)
 			postman.push_view(-0.10, 0.03)
+		elif id in ["n_st_open", "n_pp_open"]:
+			_kick_v += Vector3(0.5, 26.0, -30.0)
 		_said += 1
 	var shed: Array = l.get("drop", [])
 	while _shed < shed.size() and line_t >= float(shed[_shed][0]):
-		var b := postman.cam.global_basis
-		var seat := _on_gun("seat%d" % _shed) if gun == "popper" else _on_gun("strip")
-		dropped.emit(shed[_shed][1], _to_world(seat), b * Vector3(1.6 + 0.8 * _shed, 2.4 + 0.5 * _shed, 1.7) + postman.velocity * 0.8)
+		_let_fall(shed[_shed][1])
 		_shed += 1
-	if l.has("full") and not _full and line_t >= float(l.full):
-		_full = true
-		left[gun] = int(GUNS[gun].room)
+	var into: Array = l.get("in", [])
+	while _in < into.size() and line_t >= float(into[_in][0]):
+		left[gun] = int(into[_in][1])
+		_in += 1
+		_full = _in == into.size()
+		_kick_v += Vector3(-0.5, -34.0, -12.0)               # one feels it go in
 	if line_t >= float(l.end):
 		var was := line
 		line = ""
@@ -320,6 +337,28 @@ func _play(dt: float) -> void:
 			gun = _next
 			_next = ""
 			_start("draw")
+
+
+## A place on the weapon where it would really be: things that fall are things in the world, not in front of the eye.
+func _to_world(t: Transform3D) -> Transform3D:
+	var c := postman.cam.global_transform
+	var k := tan(deg_to_rad(postman.cam.fov) * 0.5) / tan(deg_to_rad(FOV) * 0.5)
+	var at := c * Transform3D(Basis.from_scale(Vector3(k, k, 1.0)), Vector3.ZERO) * _gun * t
+	return Transform3D(at.basis.orthonormalized(), at.origin)
+
+
+## The old one falls out: an empty backing, or what was left of the strip; a popper that has been pulled.
+func _let_fall(what: Variant) -> void:
+	var b := postman.cam.global_basis
+	if what is int:
+		var i: int = what
+		dropped.emit("pp_spent" if i == 0 else "pp_spent_b", _to_world(_seat(i)), b * Vector3(-0.9 + 2.4 * i, 3.1 + 0.4 * i, 2.1) + postman.velocity * 0.8)
+		return
+	var n := int(left.stapler)
+	if n == 0:
+		dropped.emit("st_empty", _to_world(_rail(0)), b * Vector3(-1.7, 2.6, -0.6) + postman.velocity * 0.8)
+	for i in mini(ceili(n / 5.0), 5):
+		dropped.emit("st_strip", _to_world(_rail(i)), b * Vector3(randf_range(-2.2, -0.9), randf_range(1.8, 2.8), randf_range(-0.9, 0.2)) + postman.velocity * 0.8)
 
 
 # --- time lines -----------------------------------------------------------------------------------------------------------------------------
@@ -378,6 +417,10 @@ func _s() -> float:
 	return hand.scale
 
 
+static func _tip(degrees: float) -> Basis:
+	return Basis(Vector3.RIGHT, deg_to_rad(degrees))
+
+
 ## How the weapon would have to stand so that one looks along its sights.
 func _sights(far: float) -> Transform3D:
 	var a: Array = _rig("aim", [[0, 2.0, 2.4], [0, 11.0, 2.4]])
@@ -387,72 +430,65 @@ func _sights(far: float) -> Transform3D:
 	return Transform3D(b, Vector3(0, 0, -far) - b * rear)
 
 
-## A place on the weapon as a transform in the weapon's space.
-func _on_gun(what: String) -> Transform3D:
-	var s := _s()
-	match what:
-		"seat0", "seat1":
-			var q: Array = _rig("seats", [[-0.75, 0.6, 0.5], [0.75, 0.6, 0.5]])
-			return _barrels() * Transform3D(Basis.IDENTITY, HandKit.v(q[0 if what == "seat0" else 1], s))
-		"strip":
-			return _channel() * Transform3D(Basis.IDENTITY, HandKit.v(_rig("strip_at", [0, 10.0, 0.9]), s))
-	return Transform3D.IDENTITY
-
-
 func _arm() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(68.0 * _open - 6.5 * _chomp)), Vector3.ZERO)
+	return Transform3D(_tip(float(_rig("arm_open", 70.0)) * _open + float(_rig("arm_fire", -6.0)) * _chomp), Vector3.ZERO)
 
 
+## The rail springs up a little when the lid lets go of it.
 func _channel() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(14.0 * _open - 2.0 * _chomp)), Vector3.ZERO)
+	return Transform3D(_tip(7.0 * _open - 2.0 * _chomp), Vector3.ZERO)
+
+
+## Where a strip of five lies in the rail; the first one is next to be shot.
+func _rail(i: int) -> Transform3D:
+	return _channel() * Transform3D(Basis.IDENTITY, HandKit.v(_rig("strip_at", [0, 10.36, 0.555]), _s()) + Vector3(0, 0, i * float(_rig("strip_len", 0.7)) * _s()))
 
 
 func _barrels() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-48.0 * _open)), Vector3.ZERO)
+	return Transform3D(_tip(float(_rig("open", -50.0)) * _open), Vector3.ZERO)
 
 
-func _grip(which: String) -> Array:
-	var g: Dictionary = _rig("grip_" + which, {"wrist": [0.2, -0.6, -2.4], "turn": [48, 0, -4]} if which == "r" else {"wrist": [-0.6, 5.2, -1.6], "turn": [30, 40, 20]})
-	return [Transform3D(HandKit.turned(g.get("turn", [0, 0, 0])), HandKit.v(g.get("wrist", [0, 0, 0]), _s())), g.get("curl", HandKit.POSES.fist if which == "r" else HandKit.POSES.rest)]
+func _seat(i: int) -> Transform3D:
+	var q: Array = _rig("seats", [[-0.92, 0.52, 0.95], [0.92, 0.52, 0.95]])
+	return _barrels() * Transform3D(Basis.IDENTITY, HandKit.v(q[i], _s()))
 
 
-## Where the left hand goes, in front of the eye.
-func _left_at(what: String) -> Transform3D:
-	var s := _s()
-	var palm_in := Basis.from_euler(Vector3(0.5, -0.9, 0.9))
+# --- hands ----------------------------------------------------------------------------------------------------------------------------------------
+
+## One of the workshop's grips: [where the wrist is, relative to what is held; how the fingers are bent].
+func _hold(what: String, of := "") -> Array:
+	var g: Dictionary = (rig.get(of if of != "" else gun, {}) as Dictionary).get(what, {})
+	if g.is_empty():
+		match what:
+			"open_r":                                    # up the peg, and the thumb on the catch
+				var h := _hold("grip_r")
+				var c: Dictionary = (h[1] as Dictionary).duplicate()
+				c["thumb"] = [14, -8, 4]
+				return [Transform3D(Basis.IDENTITY, Vector3(0.0, 0.062, 0.030)) * (h[0] as Transform3D) * Transform3D(Basis.from_euler(Vector3(0, 0, 0.10)), Vector3.ZERO), c]
+			"shut_l":                                    # flat on the lid
+				return [Transform3D(Basis.from_euler(Vector3(-0.10, -0.95, 0.30)), Vector3(-0.115, 0.165, -0.62)), HandKit.POSES.flat]
+		return [Transform3D.IDENTITY, HandKit.POSES.rest]
+	return [Transform3D(HandKit.turned(g.get("turn", [0, 0, 0])), HandKit.v(g.get("wrist", [0, 0, 0]), _s())), g.get("curl", HandKit.POSES.rest)]
+
+
+## What the left hand is at: the thing itself, in front of the eye, and how it is held.
+func _left_thing(what: String) -> Array:
 	match what:
 		"away":
-			return Transform3D(Basis.from_euler(Vector3(0.7, -0.5, 0.5)), Vector3(-0.34, -0.86, -0.42))
-		"grip":
-			return _gun * (_grip("l")[0] as Transform3D)
-		"latch":
-			return _gun * Transform3D(Basis.from_euler(Vector3(0.25, -0.75, 0.95)), HandKit.v(_rig("latch_at", [0, -0.6, 1.6]), s) + Vector3(-0.10, 0.10, 0.17))
-		"strip", "strip_in":
-			var at := _on_gun("strip")
-			var back := 0.52 if what == "strip" else 0.14
-			var up := 0.10 if what == "strip" else 0.02
-			return _gun * at * Transform3D(Basis.from_euler(Vector3(-0.15, -0.55, 1.05)), Vector3(-0.21, 0.13 + up, back + 0.16))
-		"top":
-			return _gun * _arm() * Transform3D(Basis.from_euler(Vector3(-0.10, -0.55, 0.25)), Vector3(-0.13, 0.30, -0.30))
-		"top_shut":
-			return _gun * _arm() * Transform3D(Basis.from_euler(Vector3(-0.22, -0.50, 0.20)), Vector3(-0.12, 0.25, -0.32))
-		"breech", "breech_in", "breech_out":
-			var mid := _on_gun("seat0").interpolate_with(_on_gun("seat1"), 0.5)
-			var away: float = {"breech": 0.52, "breech_in": 0.26, "breech_out": 0.42}[what]
-			return _gun * mid * Transform3D(Basis.from_euler(Vector3(0.10, -0.12, 0.35)), Vector3(-0.06, 0.12, away + 0.12))
-	return Transform3D(palm_in, Vector3(-0.3, -0.8, -0.4))
-
-
-func _curl(what: String) -> Dictionary:
-	if what == "grip":
-		return _grip("l")[1]
-	return HandKit.POSES.get(what, HandKit.POSES.rest)
-
-
-func _to_world(t: Transform3D) -> Transform3D:
-	var c := postman.cam.global_transform
-	var k := tan(deg_to_rad(postman.cam.fov) * 0.5) / tan(deg_to_rad(FOV) * 0.5)
-	return c * Transform3D(Basis.from_scale(Vector3(k, k, 1.0) * NEARER), Vector3.ZERO) * _gun * t
+			return [Transform3D(Basis.from_euler(Vector3(0.7, -0.5, 0.5)), Vector3(-0.36, -0.95, -0.52)), [Transform3D.IDENTITY, HandKit.POSES.rest]]
+		"low":                                              # just out of sight, the next one is in the belt
+			return [Transform3D(Basis.from_euler(Vector3(0.6, -0.5, 0.6)), Vector3(-0.22, -0.72, -0.62)), [Transform3D.IDENTITY, HandKit.POSES.rest]]
+		"strip":
+			return [_gun * _rail(0) * Transform3D(_tip(-9.0), Vector3(-0.02, 0.17, 0.05)), _hold("strip_l")]
+		"strip_in":
+			return [_gun * _rail(0), _hold("strip_l")]
+		"shut":
+			return [_gun * _arm(), _hold("shut_l")]
+		"shell0", "shell1":
+			return [_gun * _seat(int(what[5])) * Transform3D(_tip(5.0), Vector3(0, 0.02, 0.44)), _hold("shell_l")]
+		"shell0_in", "shell1_in":
+			return [_gun * _seat(int(what[5])), _hold("shell_l")]
+	return [_gun, _hold("grip_l")]
 
 
 func _draw_all(dt: float) -> void:
@@ -474,7 +510,7 @@ func _draw_all(dt: float) -> void:
 		held.origin += Vector3(-0.035 * sin(e * PI), -0.02 * sin(e * PI), 0.0)
 		# running: across the body
 		var r := _ease(_run)
-		held = held.interpolate_with(Transform3D(Basis.from_euler(Vector3(-0.20, 0.95, 0.20)), Vector3(0.20, -0.42, -0.50)), r)
+		held = held.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.16, 0.86, 0.34)), Vector3(0.31, -0.425, -0.66)), r)
 		_open = 0.0
 		var off := Transform3D.IDENTITY
 		if line != "":
@@ -489,6 +525,8 @@ func _draw_all(dt: float) -> void:
 		body += Vector3(_sway.x * 1.0, -_sway.y * 0.9, 0) * lerpf(1.0, 0.35, aim)
 		body.y += clampf(postman._dip * 0.10, -0.10, 0.10) + clampf(-postman.velocity.y * 0.0045, -0.05, 0.05) * (0.0 if postman.is_on_floor() else 1.0)
 		var tip := Vector3(_sway.y * 1.6 + sin(_breath * 1.3) * 0.004 * still - 0.02 * absf(cos(a)) * go, _sway.x * 1.9 + sin(a) * 0.014 * go, _sway.x * -1.7 + postman._lean * 1.6 + sin(a) * 0.022 * go)
+		body += Vector3(sin(a) * 0.030, -absf(cos(a)) * 0.026, 0.0) * r * steady
+		tip += Vector3(0.05 * cos(a * 2.0), 0.07 * sin(a), 0.05 * sin(a)) * r * steady
 		body += Vector3(0.02, -0.06, 0.24) * _wall
 		tip += Vector3(0.62, 0.30, 0.10) * _wall
 		body += Vector3(-0.02, 0.015, 0.0) * postman.low * (1.0 - aim)
@@ -500,22 +538,34 @@ func _draw_all(dt: float) -> void:
 		var kick := Transform3D(Basis.from_euler(Vector3(deg_to_rad(_kick.y), deg_to_rad(_kick.z * 0.4), deg_to_rad(_kick.z))), Vector3(0, _kick.y * 0.0012, _kick.x))
 		_gun = Transform3D(Basis.from_euler(tip), body) * held
 		# it turns about the fist, not about its hinge
-		var fist := (_grip("r")[0] as Transform3D).origin
-		_gun = _gun * Transform3D(Basis.IDENTITY, fist) * off * kick * Transform3D(Basis.IDENTITY, -fist)
+		var fist := (_hold("grip_r")[0] as Transform3D).origin
+		_gun = _gun * Transform3D(Basis.IDENTITY, fist) * kick * Transform3D(Basis.IDENTITY, -fist)
+		_gun = Transform3D(Basis.IDENTITY, off.origin) * _gun * Transform3D(Basis.IDENTITY, fist) * Transform3D(off.basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -fist)
 		_draw_gun(root * _gun, dt)
-		_draw_hands(root, dt)
-		var mz: Variant = _rig("muzzle", [0, 11.6, 0.6])
+		_draw_hands(root)
+		var mz: Variant = _rig("muzzle", [0, 11.35, -0.02])
 		if gun == "popper":
-			mz = (_rig("muzzles", [[-0.75, 7.0, 0.6], [0.75, 7.0, 0.6]]) as Array)[_barrel]
+			mz = (_rig("muzzles", [[-0.92, 5.4, 0.95], [0.92, 5.4, 0.95]]) as Array)[_barrel]
 		muzzle = root * _gun * (_barrels() if gun == "popper" else Transform3D.IDENTITY) * Transform3D(Basis.IDENTITY, HandKit.v(mz, _s()))
 	elif blow >= 0.0 and shown > 0.0:
 		_gun = Transform3D(Basis.IDENTITY, Vector3(0.3, -0.9, -0.4))
-		_draw_hands(root, dt)
+		_draw_hands(root)
 	troupe.flush()
 
 
 func _put(id: String, t: Transform3D) -> void:
 	troupe.put(id, t, 0.37)
+
+
+## Has the old one already fallen out, and is the new one not in yet?
+func _bare(i := 0) -> bool:
+	if not loading():
+		return false
+	var l: Dictionary = LINES[line]
+	for q: Array in l.drop:
+		if (q[1] is String or int(q[1]) == i) and line_t >= float(q[0]):
+			return _in == 0 if gun == "stapler" or line == "popper_one" else int(left.popper) < 2 - i
+	return false
 
 
 func _draw_gun(g: Transform3D, dt: float) -> void:
@@ -524,47 +574,43 @@ func _draw_gun(g: Transform3D, dt: float) -> void:
 		_put("st_base", g)
 		_put("st_arm", g * _arm())
 		_put("st_channel", g * _channel())
-		var n := int(left.stapler)
-		var slide := 1.0
-		if loading():
-			var l: Dictionary = LINES[line]
-			if not _full:
-				slide = _at(l.slide, line_t)
-				n = 40 if line_t >= float(l.slide[0][0]) else (0 if line_t > 0.28 else n)
-		var long := float(_rig("strip_len", 1.0)) * s
-		var first := _channel() * Transform3D(Basis.IDENTITY, HandKit.v(_rig("strip_at", [0, 10.4, 0.9]), s))
+		var press := 0.0
+		if line != "" and LINES[line].has("latch"):
+			press = _at(LINES[line].latch, line_t)
+		_put("st_latch", g * _arm() * Transform3D(Basis.IDENTITY, HandKit.v(_rig("latch_at", [0, -0.98, 0.3]), s) + Vector3(0, 0, -press * float(_rig("latch_go", 0.13)) * s)))
+		var n := 0 if _bare() else int(left.stapler)
+		var long := float(_rig("strip_len", 0.7)) * s
 		for i in ceili(n / 5.0):
 			var share := clampf((n - i * 5) / 5.0, 0.2, 1.0)            # the last one gets shorter with every shot
-			_put("st_strip", g * first * Transform3D(Basis.from_scale(Vector3(1, 1, share)), Vector3(0, 0, i * long + (1.0 - slide) * 0.55)))
-		var back := long * n / 5.0
-		if loading() and not _full:
-			back = lerpf(0.9, 0.85, slide)
-		var pusher := first * Transform3D(Basis.IDENTITY, Vector3(0, 0, back))
-		_put("st_pusher", g * pusher)
-		var end := (_channel() * HandKit.v(_rig("spring_to", [0, 0.8, 0.9]), s))
-		var gap := maxf((end - pusher.origin).length(), 0.02)
-		_put("st_spring", g * pusher * Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(1, 1, gap / s)), Vector3.ZERO))
-		_put("st_trigger", g * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(16.0 * _chomp)), HandKit.v(_rig("trigger_at", [0, 1.6, -0.6]), s)))
-		var press := 0.0
-		if loading():
-			press = clampf(1.0 - absf(line_t - 0.17) / 0.06, 0.0, 1.0)
-		_put("st_latch", g * Transform3D(Basis.IDENTITY, HandKit.v(_rig("latch_at", [0, -0.6, 1.2]), s) + Vector3(0, 0, -press * absf(float(_rig("latch_go", 0.25))) * s)))
-		_dangle("st_charm", g, HandKit.v(_rig("charm_at", [-0.8, 0.6, 0.2]), s), dt)
+			_put("st_strip", g * _rail(i) * Transform3D(Basis.from_scale(Vector3(1, 1, share)), Vector3.ZERO))
+		# behind them the pusher; it is drawn back while the lid is open
+		var room := float(_rig("strips", 8)) * long
+		var back := lerpf(long * n / 5.0, room + 0.012, clampf(_open * 1.6, 0.0, 1.0))
+		var rail := HandKit.v(_rig("strip_at", [0, 10.36, 0.555]), s)
+		_put("st_pusher", g * _channel() * Transform3D(Basis.IDENTITY, rail + Vector3(0, 0, back)))
+		var foot := HandKit.v(_rig("spring_at", [0, 0.82, 0.59]), s)
+		var coil := foot.z - (rail.z + back + float(_rig("pusher_long", 0.5)) * s)
+		_put("st_spring", g * _channel() * Transform3D(Basis.from_scale(Vector3(1, 1, maxf(coil, 0.01) / s)), foot))
+		_put("st_trigger", g * Transform3D(_tip(float(_rig("trigger_go", -13.0)) * _chomp), HandKit.v(_rig("trigger_at", [0, 2.72, -1.4]), s)))
+		_dangle("st_charm", g, HandKit.v(_rig("charm_at", [-1.05, 9.38, -1.98]), s), dt)
 	else:
 		_put("pp_stock", g)
 		var b := g * _barrels()
 		_put("pp_barrels", b)
 		var n := int(left.popper)
-		var seats: Array = _rig("seats", [[-0.75, 0.6, 0.5], [0.75, 0.6, 0.5]])
-		var rings: Array = _rig("rings", [[-0.35, -0.9, -0.6], [0.35, -0.9, -0.6]])
-		var out := loading() and line_t > 0.17 and not _full
+		var rings: Array = _rig("rings", [[-0.92, -0.08, 0.95], [0.92, -0.08, 0.95]])
+		var turns: Array = _rig("ring_turn", [[34, 0, 16], [34, 0, -16]])
 		for i in 2:
-			var fresh_: bool = i != _barrel and n > 0 or n == 2 or _full
-			if not out:
-				_put(("pp_popper_a" if i == 0 else "pp_popper_b") if fresh_ else "pp_spent", b * Transform3D(Basis.IDENTITY, HandKit.v(seats[i], s)))
-			_put("pp_ring", g * Transform3D(Basis.IDENTITY, HandKit.v(rings[i], s) + Vector3(0, 0, 0.045 * _ring[i])))
-		_put("pp_latch", g * Transform3D(Basis(Vector3.UP, 0.5 * clampf(_open * 3.0, 0.0, 1.0)), HandKit.v(_rig("latch_at", [0, 0.1, 1.2]), s)))
-		_dangle("pp_tassel", g, HandKit.v(_rig("tassel_at", [-0.9, -0.6, -0.4]), s), dt)
+			if not _bare(i):
+				var fresh_ := i >= 2 - n
+				_put(("pp_popper_a" if i == 0 else "pp_popper_b") if fresh_ else ("pp_spent" if i == 0 else "pp_spent_b"), g * _seat(i))
+				if fresh_ or _ring[i] > 0.0:
+					_put("pp_ring", b * Transform3D(HandKit.turned(turns[i]), HandKit.v(rings[i], s) + HandKit.v(_rig("ring_go", [0, -0.45, 0]), s) * float(_ring[i])))
+		var press := 0.0
+		if line != "" and LINES[line].has("latch"):
+			press = _at(LINES[line].latch, line_t)
+		_put("pp_latch", g * Transform3D(_tip(float(_rig("latch_go", 24.0)) * press), HandKit.v(_rig("latch_at", [0, 0.02, 0.74]), s)))
+		_dangle("pp_tassel", b, HandKit.v(_rig("tassel_at", [-1.915, 3.84, 0.875]), s), dt)
 
 
 ## A thing on a string: gravity pulls it, every movement of the hands throws it about.
@@ -586,18 +632,26 @@ func _dangle(id: String, g: Transform3D, at: Vector3, dt: float) -> void:
 	_put(id, Transform3D((down * facing).scaled(Vector3.ONE * size), p))
 
 
-func _draw_hands(root: Transform3D, _dt: float) -> void:
-	var elbow_r := Vector3(0.46, -0.95, 0.10)
-	var elbow_l := Vector3(-0.52, -0.92, 0.02)
+func _draw_hands(root: Transform3D) -> void:
+	var e := _ease(aim)
+	var elbow_r := Vector3(0.66, -0.83, 0.05).lerp(Vector3(0.40, -0.66, 0.42), e)
+	var elbow_l := Vector3(-0.42, -0.92, -0.45).lerp(Vector3(-0.50, -0.74, -0.30), e)
 	if gun != "":
-		var g := _grip("r")
-		var at: Transform3D = _gun * (g[0] as Transform3D)
-		var curl: Dictionary = g[1]
-		if _chomp > 0.0 or _ring[0] + _ring[1] > 0.0:            # the finger on the trigger
-			var pull := maxf(_chomp, maxf(_ring[0], _ring[1]))
+		var h := _hold("grip_r")
+		var at := _gun * (h[0] as Transform3D)
+		var curl: Dictionary = h[1]
+		if line != "" and LINES[line].has("right"):                  # up to the catch, and back
+			var w := _between(LINES[line].right, line_t)
+			var k := lerpf(1.0 if w[0] == "open" else 0.0, 1.0 if w[1] == "open" else 0.0, w[2])
+			if k > 0.0:
+				var o := _hold("open_r")
+				at = at.interpolate_with(_gun * (o[0] as Transform3D), k)
+				curl = HandKit.mix(curl, o[1], k)
+		var pull := maxf(_chomp, maxf(_ring[0], _ring[1]))
+		if pull > 0.0:                                               # the finger on the trigger
 			curl = curl.duplicate()
 			var i: Array = curl.get("index", [30, 40, 20])
-			curl["index"] = [float(i[0]) + 5.0 * pull, float(i[1]) + 16.0 * pull, float(i[2]) + 9.0 * pull]
+			curl["index"] = [float(i[0]) + 7.0 * pull, float(i[1]) + 12.0 * pull, float(i[2]) + 7.0 * pull]
 		for q: Array in hand.pieces(1.0, at, curl, elbow_r):
 			_put(q[0], root * (q[1] as Transform3D))
 	# the left hand: on the weapon, busy, or with the stamp
@@ -607,46 +661,45 @@ func _draw_hands(root: Transform3D, _dt: float) -> void:
 	if line != "" and gun != "":
 		var l: Dictionary = LINES[line]
 		var w := _between(l.left, line_t)
-		t = _left_at(w[0]).interpolate_with(_left_at(w[1]), w[2])
-		if w[0] != w[1]:                                          # nobody moves a hand along a ruler
-			t.origin += Vector3(-0.035, 0.02, 0.035) * sin(float(w[2]) * PI)
-		var f := _between(l.curl, line_t)
-		c = HandKit.mix(_curl(f[0]), _curl(f[1]), f[2])
+		var u := float(w[2])
+		var a := _left_thing(w[0])
+		var b := _left_thing(w[1])
+		var ta := (a[0] as Transform3D) * (a[1][0] as Transform3D)
+		var tb := (b[0] as Transform3D) * (b[1][0] as Transform3D)
+		t = ta.interpolate_with(tb, u)
+		c = HandKit.mix(a[1][1], b[1][1], u)
+		if String(w[0]).left(5) != String(w[1]).left(5):            # nobody moves a hand along a ruler, nor with stiff fingers
+			t.origin += Vector3(-0.045, 0.015, 0.03) * sin(u * PI)
+			c = HandKit.mix(c, HandKit.POSES.open, 0.6 * sin(u * PI))
 		if l.has("load"):
 			load_ = _last(l.load, line_t)
+			if load_ != "":                                        # what it carries is held the way it will be held when it goes in
+				var how: Array = _hold("strip_l" if gun == "stapler" else "shell_l")
+				c = how[1]
+				var thing := t * (how[0] as Transform3D).affine_inverse()
+				if load_ == "strip":
+					for i in int(_rig("strips", 8)):
+						_put("st_strip", root * thing * Transform3D(Basis.IDENTITY, Vector3(0, 0, i * float(_rig("strip_len", 0.7)) * _s())))
+				else:
+					_put(load_, root * thing)
 	elif gun != "":
-		t = _left_at("grip").interpolate_with(Transform3D(Basis.from_euler(Vector3(0.7, -0.4, 0.5)), Vector3(-0.36, -0.60, -0.34)), _ease(_run) * 0.8)
-		c = HandKit.mix(_curl("grip"), HandKit.POSES.rest, _run)
+		var h := _hold("grip_l")
+		t = (_gun * (h[0] as Transform3D)).interpolate_with(Transform3D(Basis.from_euler(Vector3(0.7, -0.4, 0.5)), Vector3(-0.40 + 0.05 * sin(postman._bob * TAU), -0.62 - 0.05 * cos(postman._bob * TAU), -0.62)), _ease(_run) * 0.9)
+		c = HandKit.mix(h[1], HandKit.POSES.rest, _run)
 	else:
-		t = _left_at("away")
+		var h := _left_thing("away")
+		t = h[0]
 		c = HandKit.POSES.rest
 	if blow >= 0.0:
 		var swing_ := _stamp_at(blow)
 		var k := smoothstep(0.0, 0.045, blow) * (1.0 - smoothstep(BLOW_END - 0.13, BLOW_END, blow))
-		var st: Dictionary = rig.get("stamp", {})
-		var g: Dictionary = st.get("grip_l", {"wrist": [0, -1.6, -0.6], "turn": [0, 0, 0], "curl": HandKit.POSES.fist})
-		var wrist := swing_ * Transform3D(HandKit.turned(g.get("turn", [0, 0, 0])), HandKit.v(g.get("wrist", [0, 0, 0]), _s()))
-		t = t.interpolate_with(wrist, k)
-		c = HandKit.mix(c, g.get("curl", HandKit.POSES.fist), k)
+		var h := _hold("grip_l", "stamp")
+		t = t.interpolate_with(swing_ * (h[0] as Transform3D), k)
+		c = HandKit.mix(c, h[1], minf(k * 1.4, 1.0))
 		if k > 0.4:
 			_put("rb_stamp", root * swing_)
-		load_ = ""
 	for q: Array in hand.pieces(-1.0, t, c, elbow_l):
 		_put(q[0], root * (q[1] as Transform3D))
-	if load_ == "strip":
-		var lo := float(_rig("strip_len", 1.0)) * _s()
-		var s0 := t * Transform3D(Basis.from_euler(Vector3(0.15, 0.55, -1.05)).orthonormalized(), Vector3(0.05, -0.10, -0.42))
-		if line_t >= float(LINES[line].slide[0][0]):
-			return                                                  # it is in the rail already, _draw_gun shows it
-		for i in 8:
-			_put("st_strip", root * s0 * Transform3D(Basis.IDENTITY, Vector3(0, 0, i * lo)))
-	elif load_ == "poppers":
-		for i in 2:
-			var seat := _gun * _on_gun("seat%d" % i)
-			var to := seat * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.30 * (1.0 - float(_at(LINES[line].slide, line_t)))))
-			var in_hand := t * Transform3D(Basis.from_euler(Vector3(-0.10, 0.12, -0.35)), Vector3(0.02 + 0.13 * i, -0.09, -0.16))
-			var k := smoothstep(float(LINES[line].slide[0][0]) - 0.12, float(LINES[line].slide[0][0]), line_t)
-			_put("pp_popper_a" if i == 0 else "pp_popper_b", root * in_hand.interpolate_with(to, k))
 
 
 ## The way of the stamp: from below left, over, and straight on to the middle of the picture.

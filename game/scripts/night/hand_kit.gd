@@ -8,8 +8,9 @@ const SIZE := {"index": 1.0, "middle": 1.08, "ring": 1.0, "little": 0.82}
 
 ## How far every joint is bent, degrees: three for a finger; the thumb: aside, first, second.
 const POSES := {
-	"flat": {"index": [4, 6, 4], "middle": [4, 6, 4], "ring": [5, 7, 5], "little": [6, 8, 6], "thumb": [30, 8, 6]},
-	"rest": {"index": [18, 26, 16], "middle": [22, 30, 18], "ring": [26, 34, 20], "little": [30, 36, 22], "thumb": [22, 18, 16]},
+	"flat": {"index": [4, 6, 4], "middle": [4, 6, 4], "ring": [5, 7, 5], "little": [6, 8, 6], "thumb": [30, 8, 6], "fan": 1.0},
+	"open": {"index": [6, 16, 10], "middle": [9, 18, 12], "ring": [11, 20, 13], "little": [12, 22, 14], "thumb": [6, 6, 8], "fan": 1.0},
+	"rest": {"index": [18, 26, 16], "middle": [22, 30, 18], "ring": [26, 34, 20], "little": [30, 36, 22], "thumb": [22, 18, 16], "fan": 1.0},
 	"fist": {"index": [72, 88, 52], "middle": [76, 90, 54], "ring": [78, 90, 54], "little": [80, 88, 52], "thumb": [8, 44, 46]},
 	"pinch": {"index": [48, 46, 24], "middle": [54, 52, 28], "ring": [40, 46, 26], "little": [36, 40, 24], "thumb": [16, 36, 22]},
 	"push": {"index": [30, 40, 22], "middle": [34, 44, 24], "ring": [40, 50, 28], "little": [44, 52, 30], "thumb": [34, 10, 8]},
@@ -53,8 +54,10 @@ static func mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 		return a
 	if k >= 1.0:
 		return b
-	var out := {}
+	var out := {"fan": lerpf(float(a.get("fan", 0.0)), float(b.get("fan", 0.0)), k)}
 	for f: String in a:
+		if f == "fan":
+			continue
 		var p: Array = a[f]
 		var q: Array = b.get(f, p)
 		out[f] = [lerpf(p[0], q[0], k), lerpf(p[1], q[1], k), lerpf(p[2], q[2], k)]
@@ -75,7 +78,7 @@ func pieces(side: float, at: Transform3D, curl: Dictionary, elbow: Vector3) -> A
 		var k: float = size[f]
 		var root: Vector3 = knuckles[f]
 		root.x *= side
-		var fan := (0.05 * (FINGERS.find(f) - 1.4)) * side * clampf(1.0 - float(c[0]) / 60.0, 0.0, 1.0)
+		var fan := (0.05 * (FINGERS.find(f) - 1.4)) * side * float(curl.get("fan", 0.0))      # an empty hand spreads its fingers a little
 		var t := at * Transform3D(Basis(Vector3.UP, -fan) * Basis(Vector3.RIGHT, -deg_to_rad(c[0])), root)
 		out.append(["f1" + s, t.scaled_local(Vector3.ONE * k)])
 		t = t * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(c[1])), Vector3(0, 0, -limb.f1 * k))

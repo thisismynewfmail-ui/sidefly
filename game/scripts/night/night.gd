@@ -98,8 +98,12 @@ func _dress() -> void:
 	arms.stamped.connect(_on_stamped)
 	arms.heard.connect(func(id: String, vol: float, pitch: float) -> void: sound.flat(id, vol, pitch))
 	arms.dropped.connect(func(piece: String, at: Transform3D, vel: Vector3) -> void:
-		var t := Transform3D(at.basis.orthonormalized().scaled_local(Vector3.ONE * 0.9), at.origin + postman.look_dir() * 0.30)
-		loose.throw(gear, piece, t, vel, Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)), {"life": 7.0, "sound": "n_st_drop" if piece == "st_empty" else "n_hit_card_b", "loud": 0.6, "trail": 1 if piece == "pp_spent" else 0}))
+		var t := at
+		var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(postman.face(), t.origin, NightPlace.WORLD | NightPlace.MOVING))
+		if not wall.is_empty():                                  # somebody loads with their nose against a wall
+			t.origin = postman.face().lerp(wall.position, 0.7)
+		var how := {"st_empty": ["n_st_drop", 0.6], "st_strip": ["n_hit_tin_a", 0.16]}.get(piece, ["n_hit_card_b", 0.6]) as Array
+		loose.throw(gear, piece, t, vel, Vector3(randf_range(-7, 7), randf_range(-5, 5), randf_range(-7, 7)), {"life": 7.0, "sound": how[0], "loud": how[1], "trail": 1 if piece.begins_with("pp_spent") else 0}))
 	foes.down.connect(_on_foe_down)
 	loose.knocked.connect(func(id: String, at: Vector3, vol: float) -> void: sound.at(id, at, vol, randf_range(0.9, 1.1)))
 	_beam = MeshInstance3D.new()

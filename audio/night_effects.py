@@ -255,12 +255,12 @@ def n_pp_out():
 
 @sound(-13.5)
 def n_pp_in():
-    """Thock. Thock."""
+    """Thock. One popper; the second one is played a little higher."""
     def thock(f, key):
         rub = whoosh(0.034, [(0, 1100), (0.034, 1900)], [(0, 0.3), (0.028, 1.0), (0.034, 0.3)], 0.7, "thock", key, win=512)
         return mix((0, 0.32, rub), (0.026, 1.25, _cone(f, 1.0, "in", key, d=0.2)), (0.026, 0.55, thud(f * 0.52, 0.100, 0.55, 0.012)),
                    (0.026, 0.95, dab(0.016, ("thock", key), ("bp", 780.0, 0.5), ("lp", 4000.0))))
-    return mix((0, 0.3, I.tap(0.5, 1, f=700.0)), (0, 0.94, thock(196.0, 1)), (0.170, 1.0, thock(220.0, 2)))
+    return mix((0, 0.3, I.tap(0.5, 1, f=700.0)), (0, 1.0, thock(200.0, 1)))
 
 
 @sound(-12.5)
