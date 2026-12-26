@@ -197,7 +197,8 @@ void fragment() {
 			vec3 hot = mix(b, vec3(1.0), 0.62 * smoothstep(0.35, 1.0, f));
 			vec3 off = vec3(0.0);
 			if (on < 0.99) {                               // a lamp that is off is dark glass: a hint of its colour, a shining rim
-				off = b * (0.035 + 0.10 * f * f) * (0.35 + g_sky.rgb + g_key.rgb * 0.3) + mirrored(reflect(-v, n), 0.10) * (0.10 + 0.80 * pow(1.0 - f, 3.0));
+				vec3 r = reflect(-v, n);
+				off = b * (0.035 + 0.10 * f * f) * (0.35 + g_sky.rgb + g_key.rgb * 0.3) + MIRROR(r, 0.10) * (0.10 + 0.80 * pow(1.0 - f, 3.0));
 			}
 			c = mix(off, hot * (1.0 + 1.1 * f) * max(on, 1.0), min(on, 1.0));
 		} else if (m == M_EYE) {
@@ -222,7 +223,7 @@ void fragment() {
 			vec3 uy_ = normalize(ty);
 			c = room(uv, vec3(-dot(v, ux_), -dot(v, uy_), -dot(v, n)), base, seed, on) * mix(1.0, power, 0.5);
 			vec3 r = reflect(-v, n);
-			c += mirrored(r, 0.05) * (0.06 + 0.7 * pow(1.0 - max(dot(n, v), 0.0), 4.0)) * (1.0 - 0.5 * on);
+			c += MIRROR(r, 0.05) * (0.06 + 0.7 * pow(1.0 - max(dot(n, v), 0.0), 4.0)) * (1.0 - 0.5 * on);
 			vec2 f = fract(uv);
 			c += (g_key.rgb * 0.04 + g_sky.rgb * 0.05) * smoothstep(0.02, 0.0, abs(fract(f.x * 0.9 + f.y * 0.55) - 0.72) - 0.07);
 		} else if (m == M_SCREEN) {
@@ -334,7 +335,7 @@ void fragment() {
 		vec3 r = reflect(-v, nn);
 		float fr = mix(0.045, 0.62, metal) + (1.0 - mix(0.045, 0.62, metal)) * pow(1.0 - max(dot(nn, v), 0.0), 5.0) * (0.5 + 0.5 * metal);
 		float sharp = gloss * gloss;
-		vec3 env = mirrored(r, 1.0 - gloss) * mix(sharp, gloss, shiny * 0.7);
+		vec3 env = MIRROR(r, 1.0 - gloss) * mix(sharp, gloss, shiny * 0.7);
 		float sp = pow(max(dot(r, LAMP), 0.0), mix(5.0, 80.0, sharp)) * mix(0.10, 1.6, sharp) * seen;
 		c += (env * fr * (0.25 + 0.75 * open_) * mix(vec3(1.0), base * 1.6, metal) * 1.5 + g_key.rgb * sp * mix(0.35, 0.9, metal) * gloss) * d.a;
 		vec3 fl = g_spark.xyz - v_w;

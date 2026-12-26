@@ -84,11 +84,14 @@ float clear_of_haze(vec3 w, vec3 eye) {
 vec3 mirrored(vec3 r, float rough) {
 	vec3 c = surroundings(r);
 	if (shiny > 0.0) {
-		vec3 p = textureLod(around, r, rough * 5.0).rgb;
+		vec3 p = textureLod(around, r, rough * 5.0 + 0.5).rgb;
 		c = mix(c, p * p * (1.35 + 1.6 * p), shiny);
 	}
 	return c;
 }
+
+// On small round things a whole wall is squeezed into a few pixels: the blur follows the curve, or chrome would sparkle.
+#define MIRROR(R, ROUGH) mirrored(R, max(ROUGH, 0.2 * log2(max(length(dFdx(R)), length(dFdy(R))) * 90.0 + 0.01)))
 
 // Light that moves: muzzle flashes, beacons, whatever burns.
 vec3 moving_light(vec3 w, vec3 n) {
