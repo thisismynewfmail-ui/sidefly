@@ -3,7 +3,7 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ca8s3j62eqxe4"
+uid="uid://b7g60ywv1vwy1"
 path="res://.godot/imported/night_arms.glb-03adb402243791bce06de48977c74236.scn"
 
 [deps]
@@ -23,7 +23,7 @@ nodes/apply_root_scale=true
 nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
-nodes/use_node_type_suffixes=true
+nodes/use_node_type_suffixes=false
 meshes/ensure_tangents=false
 meshes/generate_lods=false
 meshes/create_shadow_meshes=false

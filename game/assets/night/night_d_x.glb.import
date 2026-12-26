@@ -3,7 +3,7 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dve88mtbw7fjm"
+uid="uid://byj104pnas1m4"
 path="res://.godot/imported/night_d_x.glb-5a94e8a8c891adc9254cb5ddd9df12b1.scn"
 
 [deps]
@@ -23,7 +23,7 @@ nodes/apply_root_scale=true
 nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
-nodes/use_node_type_suffixes=true
+nodes/use_node_type_suffixes=false
 meshes/ensure_tangents=false
 meshes/generate_lods=false
 meshes/create_shadow_meshes=false

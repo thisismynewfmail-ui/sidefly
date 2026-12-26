@@ -598,14 +598,14 @@ func _draw_gun(g: Transform3D, dt: float) -> void:
 		var b := g * _barrels()
 		_put("pp_barrels", b)
 		var n := int(left.popper)
-		var rings: Array = _rig("rings", [[-0.92, -0.08, 0.95], [0.92, -0.08, 0.95]])
-		var turns: Array = _rig("ring_turn", [[34, 0, 16], [34, 0, -16]])
+		var rings: Array = _rig("rings", [[0, -0.36, -1.06], [0, -0.81, -1.47]])
+		var hang := HandKit.turned(_rig("ring_turn", [132, 0, 0]))
 		for i in 2:
 			if not _bare(i):
 				var fresh_ := i >= 2 - n
 				_put(("pp_popper_a" if i == 0 else "pp_popper_b") if fresh_ else ("pp_spent" if i == 0 else "pp_spent_b"), g * _seat(i))
-				if fresh_ or _ring[i] > 0.0:
-					_put("pp_ring", b * Transform3D(HandKit.turned(turns[i]), HandKit.v(rings[i], s) + HandKit.v(_rig("ring_go", [0, -0.45, 0]), s) * float(_ring[i])))
+			# the rings one pulls: two triggers, one behind the other, below the stock
+			_put("pp_ring", g * Transform3D(hang, HandKit.v(rings[i], s) + HandKit.v(_rig("ring_go", [0, -0.02, -0.28]), s) * float(_ring[i])))
 		var press := 0.0
 		if line != "" and LINES[line].has("latch"):
 			press = _at(LINES[line].latch, line_t)

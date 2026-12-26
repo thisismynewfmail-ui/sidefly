@@ -81,7 +81,25 @@ for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.pa
 for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.glb"))):
     # a piece called lorry_wheel is a mesh like any other: without this Godot makes a vehicle's wheel of it, and the mesh is gone
     put(p, (SCENE % os.path.basename(p)).replace("assets/props/", "assets/night/") + "nodes/use_node_type_suffixes=false\n", ("meshes/generate_lods=false", "nodes/use_node_type_suffixes=false"))
-for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.webp"))):
+CUBE = '''[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+
+[deps]
+
+source_file="res://assets/%s"
+
+[params]
+
+compress/mode=1
+compress/lossy_quality=0.86
+mipmaps/generate=true
+slices/arrangement=3
+'''
+for p in sorted(glob.glob(os.path.join(ROOT, "night", "around_*.webp"))):          # six pictures in a row: what mirrors show
+    put(p, CUBE % os.path.relpath(p, ROOT), ('importer="cubemap_texture"', "slices/arrangement=3"))
+for p in sorted(set(glob.glob(os.path.join(ROOT, "night", "*.webp"))) - set(glob.glob(os.path.join(ROOT, "night", "around_*.webp")))):
     light = p.endswith(("_key.webp", "_neon.webp"))
     put(p, (LIGHT if light else TEX) % os.path.relpath(p, ROOT), SMALL + (("lossy_quality=0.8\n",) if light else ()))
 IMAGE = '[remap]\n\nimporter="image"\ntype="Image"\n\n[deps]\n\nsource_file="res://assets/%s"\n\n[params]\n\n'

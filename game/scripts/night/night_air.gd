@@ -22,6 +22,14 @@ const LOOKS := {
 }
 const LIKE := {"dock": "street", "alley": "street", "roof": "plaza", "chute": "hall"}
 
+## What tin, glass and puddles mirror: the place, seen all round from a few spots (plan: x east, y north, z up). The pictures are
+## assets/night/around_<stage>_<name>.webp, taken by tools/night_around.py.
+const VIEWS := {
+	"one": {"dock": Vector3(-28, -2, 3.4), "alley": Vector3(-8, 9, 3.4), "steps": Vector3(-5.5, 26.5, 4.6), "south": Vector3(15, 26, 3.6), "middle": Vector3(15, 50, 3.6), "north": Vector3(15, 72, 3.6),
+		"house": Vector3(-4.5, 67, 3.2), "party": Vector3(-9, 80, 8.8), "balcony": Vector3(-4, 92, 9.0), "terrace": Vector3(42, 88, 9.0), "plaza": Vector3(27, 118, 3.6)},
+	"two": {"chute": Vector3(-4, -17, 15.7), "hall": Vector3(0, 10, 3.6), "sorter": Vector3(0, 27, 3.6), "gallery": Vector3(0, 36.9, 9.6), "post": Vector3(40, 35, 10.6)},
+}
+
 var stage := ""
 var sky: ShaderMaterial
 var moon: Moon
@@ -33,6 +41,9 @@ var dim := 1.0                                   ## the lamp, 0 .. 1
 var close := 0.0                                 ## 1: the Moon is right in front of you
 var _want := {}
 var _dome: MeshInstance3D
+var _views: Array[Array] = []                    ## [where, picture]
+var _view := -1
+var _shine := 0.0
 
 
 func setup(stage_: String) -> void:
@@ -74,6 +85,34 @@ func setup(stage_: String) -> void:
 	add_child(towers)
 	towers.build(stage)
 	zone("dock" if stage == "one" else "hall", true)
+	for id: String in VIEWS[stage]:
+		var f := NightSet.DIR + "around_%s_%s.webp" % [stage, id]
+		if ResourceLoader.exists(f):
+			var p: Vector3 = VIEWS[stage][id]
+			_views.append([Vector3(p.x, p.z, -p.y), load(f)])
+
+
+## The nearest picture of the place. On the way from one to the next the mirrors go blind for a moment, so nothing jumps.
+func _mirror(dt: float, eye: Vector3) -> void:
+	if _views.is_empty():
+		return
+	var best := _view
+	var far: float = (_views[_view][0] as Vector3).distance_to(eye) - 3.0 if _view >= 0 else INF
+	for i in _views.size():
+		var d: float = (_views[i][0] as Vector3).distance_to(eye)
+		if d < far:
+			far = d
+			best = i
+	var was := _shine
+	if best != _view:
+		_shine = maxf(_shine - dt * 5.0, 0.0)
+		if _shine <= 0.0:
+			_view = best
+			NightSet.tell("around", _views[best][1])
+	else:
+		_shine = minf(_shine + dt * 3.0, 1.0)
+	if _shine != was:
+		NightSet.tell("shiny", _shine)
 
 
 ## The light of this place, from now on. cut: at once.
@@ -87,6 +126,7 @@ func zone(area: String, cut := false) -> void:
 
 
 func tick(dt: float, cam: Camera3D) -> void:
+	_mirror(dt, cam.global_position)
 	var k := 1.0 - exp(-dt * 1.6)
 	for q: String in _want:
 		if _want[q] is Color:
