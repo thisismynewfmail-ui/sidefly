@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path game -s web/parcels.gd -- <folder> <district> [district…]
 
 ## The night shift comes in two: what one needs from the start, and the second stage.
-const NIGHT := {"night": ["night_a", "night_b", "night_arms", "night_foes", "night_bits", "crumple", "one_", "plan_one"], "night2": ["night_c", "night_d", "two_", "plan_two"]}
+const NIGHT := {"night": ["night_a", "night_b", "night_arms", "night_foes", "night_bits", "crumple", "one_", "plan_one", "see_one"], "night2": ["night_c", "night_d", "two_", "plan_two", "see_two"]}
 
 
 ## What was imported goes in as the engine made it, tables as they are.

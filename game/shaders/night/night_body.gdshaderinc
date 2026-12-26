@@ -195,7 +195,11 @@ void fragment() {
 			vec3 b = base * burn.rgb;
 			float f = abs(dot(n, v));
 			vec3 hot = mix(b, vec3(1.0), 0.62 * smoothstep(0.35, 1.0, f));
-			c = mix(b * 0.16 + 0.02, hot * (1.0 + 1.1 * f) * max(on, 1.0), min(on, 1.0));
+			vec3 off = vec3(0.0);
+			if (on < 0.99) {                               // a lamp that is off is dark glass: a hint of its colour, a shining rim
+				off = b * (0.035 + 0.10 * f * f) * (0.35 + g_sky.rgb + g_key.rgb * 0.3) + mirrored(reflect(-v, n), 0.10) * (0.10 + 0.80 * pow(1.0 - f, 3.0));
+			}
+			c = mix(off, hot * (1.0 + 1.1 * f) * max(on, 1.0), min(on, 1.0));
 		} else if (m == M_EYE) {
 			vec3 r = cross(v_eu, v_ef);
 			vec3 to = look - v_ec;

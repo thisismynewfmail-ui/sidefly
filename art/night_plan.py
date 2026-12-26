@@ -439,6 +439,22 @@ for k, s in (("a", -1), ("b", 1)):                                              
     x, y = MX + math.cos(a) * 15.9, MY + math.sin(a) * 15.9
     Q.ramp("post.stairs_" + k, x - 3.8, x + 3.8, y - 1.7, y + 1.7, F1, G, "-x", "wood", yaw=yaw)
     Q.turned("post.landing_" + k, x - math.cos(math.radians(yaw)) * 4.9, y - math.sin(math.radians(yaw)) * 4.9, G - 0.5, 2.2, 3.4, 0.5, yaw, "wood")
+# --- railings and furniture of the galleries (asked for by art/night_d.py)
+for k, first in enumerate((0, 1)):                                                             # railings along the inner edge, one across the end next to the door
+    for i in range(first, first + 4):
+        a = math.radians((205, 35)[k] + 24 * (i + 0.5))
+        Q.turned("post.rail_%d%d" % (k, i), MX + math.cos(a) * 14.1, MY + math.sin(a) * 14.1, G, 6.14, 0.2, 1.2, math.degrees(a) - 90, "wood")
+    a, e = math.radians((217, 143)[k]), (3.67, -3.67)[k]
+    Q.turned("post.rail_%d_end" % k, MX + math.cos(a) * 16.05 + math.sin(a) * e, MY + math.sin(a) * 16.05 - math.cos(a) * e, G, 0.2, 3.9, 1.2, math.degrees(a) - 90, "wood")
+for k, s in (("a", -1), ("b", 1)):                                                             # and down the stairs, with a post where the two railings meet
+    a, yaw = math.radians(41.4 * s), -s * 48.6
+    x, y = MX + math.cos(a) * 14.3, MY + math.sin(a) * 14.3
+    Q.ramp("post.stairs_rail_" + k, x - 3.8, x + 3.8, y - 0.1, y + 0.1, F1 + 1.2, G + 1.2, "-x", "wood", 1.2, yaw=yaw)
+    x, y = MX + math.cos(a) * 14.04, MY + math.sin(a) * 14.04
+    Q.drum("post.newel_" + k, x - math.cos(math.radians(yaw)) * 4.05, y - math.sin(math.radians(yaw)) * 4.05, G, 0.3, 1.5, "wood")
+for id, a, r, w, d, h in (("armchair", 214, 16.5, 2.2, 1.9, 2.3), ("table", 223.5, 16.9, 1.3, 1.3, 1.2), ("desk", 137, 16.6, 3.2, 1.4, 1.4), ("globe", 150.5, 16.2, 1.7, 1.7, 2.4)):
+    b = math.radians(a)                                                                        # what stands about up there, its front to the tube
+    Q.turned("post." + id, MX + math.cos(b) * r, MY + math.sin(b) * r, G, w, d, h, a - 90, "wood")
 Q.turned("post.crate_a", 38.4, 48.6, F1, 3.0, 2.6, 2.3, 30)
 Q.turned("post.crate_b", 38.8, 30.6, F1, 2.6, 2.6, 1.8, -20)
 Q.turned("post.crate_c", 55.6, 37.0, F1, 2.8, 2.4, 2.2, 12)
