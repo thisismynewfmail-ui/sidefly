@@ -32,6 +32,7 @@ var _lamps_on := 0.0
 var _hole := {}                                        ## holes somebody comes out of: their lamp goes wild
 var _arms := []
 var _sorter := {}
+var _lived := {}                                      ## pigeonholes that somebody lives in
 var storm: MultiMeshInstance3D
 var _storm_mat: ShaderMaterial
 var charge := [0.0, 0.0, 0.0]                          ## the three gauges
@@ -84,6 +85,8 @@ func prepare() -> void:
 			_load[b].append(p)
 	randomize()
 	_sorter = NightSet.get_set("night_c_x").data.get("sorter", {})
+	for q: Array in NightSet.get_set("night_c_x").data.get("busy", []):
+		_lived[Vector2i(int(q[0]), int(q[1]))] = true
 	for i in 8:
 		_arms.append({"t": i * 0.43, "hole": Vector2i(randi() % COLS, randi() % ROWS), "x": randf_range(-6, 6)})
 	_make_storm()
@@ -321,8 +324,12 @@ func _hole_at(c: int, row: int) -> Vector3:
 ## Out of the pigeonholes: the lamp goes wild, and somebody rolls out.
 func _holes(n: int, row: int, gap: float, r: int) -> void:
 	for i in n:
-		var c := randi_range(3, COLS - 4)
 		var ro := row if row < 4 else 4
+		var c := randi_range(3, COLS - 4)
+		for k in 9:                                                    # not where somebody lives
+			if not _lived.has(Vector2i(c, ro)):
+				break
+			c = randi_range(3, COLS - 4)
 		_hole[Vector2i(c, ro)] = 1.6
 		var at := _hole_at(c, ro)
 		night.sound.at("n_hit_wood", at, 0.8, 0.8)
@@ -557,7 +564,10 @@ func _draw_sorter(t: NightTroupe, dt: float) -> void:
 		var was := float(a.t)
 		a.t = fposmod(was + dt / 3.3, 1.0)
 		if a.t < was:
-			a.hole = Vector2i(clampi(roundi(7.5 + randf_range(-5, 5)), 0, COLS - 1), randi_range(0, ROWS - 1))
+			for k in 9:
+				a.hole = Vector2i(clampi(roundi(7.5 + randf_range(-5, 5)), 0, COLS - 1), randi_range(0, ROWS - 1))
+				if not _lived.has(a.hole):
+					break
 			a.x = randf_range(-5.5, 5.5)
 		var s: Vector3
 		if i < sh.size():
