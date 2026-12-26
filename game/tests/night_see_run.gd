@@ -71,6 +71,18 @@ func go(tree_: SceneTree) -> void:
 					break
 			if not near:
 				stands.append([area, p])
+	# and where one is without standing: down the chute, across the fallen sign, down the slide
+	if stage == "two":
+		var way: Array = place.more["chute.path"].points
+		for i in way.size() - 1:
+			var a := NightPlace.turned(way[i])
+			var b := NightPlace.turned(way[i + 1])
+			var n := ceili(a.distance_to(b) / 3.0)
+			for k in n:
+				stands.append(["chute", a.lerp(b, float(k) / n) + Vector3(0, -1.0, 0)])
+	else:
+		for i in 12:
+			stands.append(["roof", Vector3(lerpf(-1.0, 32.0, i / 11.0), 6.2, -91.7)])
 	var vp := SubViewport.new()
 	vp.size = Vector2i(SIZE, SIZE)
 	vp.msaa_3d = Viewport.MSAA_DISABLED
