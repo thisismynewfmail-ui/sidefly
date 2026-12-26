@@ -1,7 +1,9 @@
 """Bake the night shift.
 
-    blender -b --factory-startup -P art/bake_night.py -- place night_a 2048 16 [alone] [noprobes]     one half of a stage, as a whole
-    blender -b --factory-startup -P art/bake_night.py -- cast night_foes 1024 16                      actors and movable things, one by one
+    blender -b --factory-startup -P art/bake_night.py -- place night_a 2048 16 [alone] [noprobes] [raw]   one half of a stage, as a whole
+    blender -b --factory-startup -P art/bake_night.py -- cast night_foes 1024 16 [x] [raw]                 actors and movable things, one by one
+
+alone: without the light and the shadows of the other half. raw: no light at all, only the shapes, in seconds.
 
 A place (module with CHUNKS, and LIGHTS, ALARMS if it likes) stands where it will stand in the game. Every wall gets the light, the shadows
 and the bounced neon of all the others, the neighbouring half of the stage included. What nobody can see from any spot one can stand on is
@@ -524,6 +526,26 @@ def finish_glow(ob, scale):
     dress_up(me, ax.reshape(-1, 3), scale)
 
 
+def bare(ob):
+    """No baked light: everything but lamps and eyes says so."""
+    me = ob.data
+    out = get_uv(me, "aux")
+    tot = np.zeros(len(me.polygons), dtype=np.int32)
+    me.polygons.foreach_get("loop_total", tot)
+    out[np.repeat(ints(me), tot) != 2] = (-0.5, -0.5)
+    me.uv_layers.new(name="light")
+    return out
+
+
+def extras():
+    """What the module says about its pieces (RIG), and what moves by itself (AMBIENT), for the game."""
+    q = dict(getattr(mod, "RIG", {}))
+    if hasattr(mod, "AMBIENT"):
+        q["ambient"] = mod.AMBIENT
+    if q:
+        json.dump(q, open(os.path.join(OUT, called + ".json"), "w"), separators=(",", ":"))
+
+
 def dress_up(me, nor, scale):
     c = colours(me)
     c[:, :3] = np.sqrt(np.clip(c[:, :3], 0, 1))
@@ -580,6 +602,20 @@ if mode == "place":
                 bpy.data.objects.remove(gl)
             near_by.append(ob)
         note("and the neighbours, %d tris" % tris(near_by))
+    if "raw" in flags:
+        for ob in list(objs):
+            k = kinds(ob.data)
+            tw = split(ob, k != PRINT, ob.name + "__print") if (k == PRINT).any() else None
+            for o in (ob, tw):
+                if o:
+                    finish(o, bare(o), 1.0)
+            if tw:
+                objs.append(tw)
+        for g in glows:
+            finish_glow(g, 1.0)
+        export(objs + glows, os.path.join(OUT, name + ".glb"))
+        note("RAW %s: %d tris" % (name, tris(objs)))
+        sys.exit()
     # what nobody sees goes, but it goes on throwing shadows
     st = stands(pl, 3.0)
     eyes = np.concatenate([st + (0, 0, h) for h in (1.4, 2.62, 4.4)])
@@ -678,6 +714,16 @@ else:
             gl.hide_render = True
             glows.append(gl)
     note("built %d pieces, %d tris" % (len(mod.PROPS), tris(objs)))
+    if "raw" in flags:
+        for ob in objs:
+            ob.location = (0, 0, 0)
+            finish(ob, bare(ob), scale)
+        for g in glows:
+            finish_glow(g, scale)
+        export(objs + glows, os.path.join(OUT, called + ".glb"))
+        extras()
+        note("RAW", called)
+        sys.exit()
     final = unwrap(objs, weights, 0.001)
     oven = Oven(mat)
     oven.sky(((0.0, (1, 0, 1.6)), (0.47, (1, 0, 0.35)), (0.53, (1, 0.35, 0)), (1.0, (1, 1.6, 0))))
@@ -694,6 +740,5 @@ else:
     for g in glows:
         finish_glow(g, scale)
     export(objs + glows, os.path.join(OUT, called + ".glb"))
-    if hasattr(mod, "RIG"):
-        json.dump(mod.RIG, open(os.path.join(OUT, called + ".json"), "w"), separators=(",", ":"))
+    extras()
     note("DONE %s: %d pieces, %d tris, %.1f MB" % (called, len(mod.PROPS), tris(objs + glows), os.path.getsize(os.path.join(OUT, called + ".glb")) / 1e6))

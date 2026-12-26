@@ -3,7 +3,7 @@ extends Node3D
 ## Everything above and around the places of the night shift: the sky, the city standing round it, the Moon that watches, and the
 ## colour of the light, which changes from place to place.
 
-const HOME := {"one": Vector3(8, 0, -80), "two": Vector3(20, 0, -20)}          ## the middle of a stage: towers look there
+const HOME := {"one": Vector3(8, 0, -70), "two": Vector3(20, 0, -20)}          ## the middle of a stage: towers look there
 const MOON := {"one": Vector3(-0.10, 0.44, -1.0), "two": Vector3(0.05, 1.0, -0.12)}
 
 ## Colours of a place: lamp, sky, alarm, haze high and low (and how high it reaches), where haze begins, how far it is until it is thick.
@@ -17,8 +17,6 @@ const LOOKS := {
 		"fog": Color("2c2c74"), "fog2": Color("8c3a86"), "fog_a": 0.92, "fog_h": 18.0, "start": 14.0, "range": 175.0, "neon": 1.15},
 	"hall": {"key": Color("ffe0b4"), "key_m": 1.35, "amb": Color("8ea0e6"), "amb_m": 0.46, "alarm": Color("ff2a1c"), "alarm_m": 0.0,
 		"fog": Color("2a3a6e"), "fog2": Color("7a4a7c"), "fog_a": 0.80, "fog_h": 9.0, "start": 12.0, "range": 130.0, "neon": 1.1},
-	"archive": {"key": Color("cfe0ff"), "key_m": 0.9, "amb": Color("5a6cc8"), "amb_m": 0.34, "alarm": Color("ff2a1c"), "alarm_m": 0.0,
-		"fog": Color("141a44"), "fog2": Color("33285e"), "fog_a": 0.94, "fog_h": 14.0, "start": 6.0, "range": 60.0, "neon": 1.0},
 	"post": {"key": Color("fff0cc"), "key_m": 1.5, "amb": Color("7f9cf0"), "amb_m": 0.50, "alarm": Color("ff2a1c"), "alarm_m": 0.0,
 		"fog": Color("26347a"), "fog2": Color("6a4a9a"), "fog_a": 0.80, "fog_h": 20.0, "start": 14.0, "range": 120.0, "neon": 1.15},
 }

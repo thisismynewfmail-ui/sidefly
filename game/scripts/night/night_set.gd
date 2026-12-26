@@ -55,7 +55,8 @@ func make(place: bool, key: Texture2D, neon: Texture2D) -> Array[ShaderMaterial]
 		if file != "glow":
 			m.set_shader_parameter("mat_a", load("res://assets/tex/mat_a.webp"))
 			m.set_shader_parameter("mat_d", load("res://assets/tex/mat_d.webp"))
-			m.set_shader_parameter("decals", load(sheet()))
+			var own_sheet := DIR + id.trim_suffix("_x") + "_prints.webp"
+			m.set_shader_parameter("decals", load(own_sheet if ResourceLoader.exists(own_sheet) else "res://assets/tex/decals.webp"))
 			m.set_shader_parameter("light_key", key)
 			m.set_shader_parameter("light_neon", neon)
 		_mats.append(m)
@@ -63,10 +64,6 @@ func make(place: bool, key: Texture2D, neon: Texture2D) -> Array[ShaderMaterial]
 	out[1].render_priority = 30
 	out[2].render_priority = 10
 	return out
-
-
-static func sheet() -> String:
-	return DIR + "decals.webp" if ResourceLoader.exists(DIR + "decals.webp") else "res://assets/tex/decals.webp"
 
 
 ## Materials of its own for something that has to look different: brighter tubes, other lids.

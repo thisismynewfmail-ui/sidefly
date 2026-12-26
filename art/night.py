@@ -14,10 +14,16 @@ import night_plan as plan
 from parts import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_own = os.path.join(HERE, "decals_night.json")
-if os.path.exists(_own):                                    # the night shift has its own sheet of printed scraps, finer and for closer looks
-    kit.DECALS.clear()
-    kit.DECALS.update(json.load(open(_own)))
+
+
+def use_prints(module):
+    """Print from this module's own sheet (tools/night_prints.py). Call it right after the imports."""
+    f = os.path.join(HERE, "decals_%s.json" % module)
+    if os.path.exists(f):
+        kit.DECALS.clear()
+        kit.DECALS.update(json.load(open(f)))
+
+
 HALO = 10.0                                                 # in the second light value: this is a round glow, not a stretch of tube
 
 
