@@ -351,4 +351,6 @@ func _to(where: Vector3) -> Vector3:
 	_way = night.ways.follow(here, _way)
 	if _way.is_empty(): return Vector3.ZERO
 	var d := (_way[0] - here) * Vector3(1, 0, 1)
+	if _way.size() == 1 and d.length() < 1.2 and not night.ways.linked(here, where):       # on a belt or a crate: one simply steps off
+		d = (where - here) * Vector3(1, 0, 1)
 	return d.normalized() if d.length() > 0.15 else Vector3.ZERO

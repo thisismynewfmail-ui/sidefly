@@ -46,7 +46,7 @@ func _init(place: NightPlace) -> void:
 					ball.radius = 1.15
 					var tight := not _space.intersect_shape(q, 1).is_empty()
 					ball.radius = 0.62
-					star.add_point(n, p, 2.4 if tight else 1.0)
+					star.add_point(n, p, maxf(2.4 if tight else 1.0, _brink(p, h.normal)))
 					_cells[key] = n
 					n += 1
 				z += STEP
@@ -70,6 +70,20 @@ func _init(place: NightPlace) -> void:
 
 
 	_part_up()
+
+
+## Close to where it goes down one walks only if there is no other way; and nobody climbs a ramp over its side.
+func _brink(p: Vector3, up: Vector3) -> float:
+	var out := 1.0
+	for d: Vector3 in [Vector3(0.6, 0, 0), Vector3(-0.6, 0, 0), Vector3(0, 0, 0.6), Vector3(0, 0, -0.6)]:
+		var should := p.y - (up.x * d.x + up.z * d.z) / up.y              # so high would the floor be there if it went on evenly
+		var h := _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + d + Vector3(0, 0.9, 0), p + d - Vector3(0, 1.4, 0), NightPlace.WORLD))
+		var fall: float = should - h.position.y if not h.is_empty() else 9.0
+		if up.y < 0.985 and absf(fall) > 0.2:
+			out = 9.0
+		elif fall > 0.55:
+			out = maxf(out, 3.0)
+	return out
 
 
 ## Table tops and other islands are left out: nobody gets there on foot, and whoever wants to would run to and fro before them.
