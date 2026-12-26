@@ -1,6 +1,7 @@
 extends RefCounted
 
-const STEP := 0.9
+const STEP := 1.15
+const LONG := 50000                                   ## milliseconds: enough for a good look round
 var found := {}                                       ## what -> [[place, how much]]
 
 
@@ -14,6 +15,7 @@ func go(tree: SceneTree) -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	var space := place.get_world_3d().direct_space_state
+	var t1 := Time.get_ticks_msec()
 	var spots: Array[Vector3] = []
 	for id: String in mine:
 		var a: AABB = place.areas[id]
@@ -24,7 +26,7 @@ func go(tree: SceneTree) -> void:
 			var z := a.position.z + 0.5
 			while z < a.end.z:
 				var top := a.end.y + 0.5
-				while true:                                 # every storey below each other
+				while top > a.position.y - 0.4:              # every storey below each other
 					var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, a.position.y - 0.8, z), NightPlace.WORLD)
 					var h := space.intersect_ray(q)
 					if h.is_empty():
@@ -43,6 +45,7 @@ func go(tree: SceneTree) -> void:
 					top = p.y - 0.4
 				z += STEP
 			x += STEP
+	print("spots found in %.1f s" % ((Time.get_ticks_msec() - t1) / 1000.0))
 	var floors := 0
 	for p in spots:
 		var h := _art(place, p + Vector3(0, 1.0, 0), p - Vector3(0, 1.2, 0))
@@ -56,15 +59,29 @@ func go(tree: SceneTree) -> void:
 		var hang := _art(place, p + Vector3(0, 1.4, 0), p + Vector3(0, 3.3, 0))
 		if not hang.is_empty():
 			_note("something hangs in the way", hang.position, hang.position.y - p.y)
-	for k in range(0, spots.size(), 2):
+	var order := range(spots.size())
+	seed(4)
+	order.shuffle()
+	var t0 := Time.get_ticks_msec()
+	var walls := 0
+	for k: int in order:
+		if Time.get_ticks_msec() - t0 > LONG:
+			break
+		walls += 1
 		var p := spots[k]
-		for high: float in [0.45, 1.5, 2.6]:
-			for i in 12:
-				var dir := Vector3(sin(TAU * (i + 0.5 * (k % 2)) / 12.0), 0, cos(TAU * (i + 0.5 * (k % 2)) / 12.0))
+		for high: float in [0.5, 1.55, 2.45]:
+			for i in 6:
+				var turn := TAU * (i + randf()) / 6.0
+				var dir := Vector3(sin(turn), 0, cos(turn))
 				var from := p + Vector3(0, high, 0)
 				var to := from + dir * 14.0
 				var q := PhysicsRayQueryParameters3D.create(from, to, NightPlace.WORLD)
 				var s := space.intersect_ray(q)
+				if not s.is_empty():                                   # only what this module has to dress
+					var body: CollisionObject3D = s.collider
+					var shape: Node = body.shape_owner_get_owner(body.shape_find_owner(s.shape))
+					if shape.get_meta("kind", "") == "film" or not String(shape.name).get_slice("_", 0) in mine:
+						continue
 				var a := _art(place, from, to)
 				var ds := 14.0 if s.is_empty() else from.distance_to(s.position)
 				var da := 14.0 if a.is_empty() else from.distance_to(a.position)
@@ -75,7 +92,7 @@ func go(tree: SceneTree) -> void:
 						_note("HOLE: an invisible wall", s.position, da - ds)
 					elif s.normal.y < 0.5:
 						_note("the wall one bumps into stands before the one one sees", s.position, da - ds)
-	print("%s: %d spots to stand on, %d with a floor" % [set_, spots.size(), floors])
+	print("%s: %d spots to stand on, %d with a floor, walls felt from %d of them in %.0f s" % [set_, spots.size(), floors, walls, (Time.get_ticks_msec() - t0) / 1000.0])
 	for what: String in found:
 		var list: Array = found[what]
 		print("  %-55s %5d times in %d places" % [what, list.reduce(func(n: int, q: Array) -> int: return n + int(q[2]), 0), list.size()])

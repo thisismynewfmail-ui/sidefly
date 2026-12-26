@@ -7,6 +7,7 @@ const DIR := "res://assets/night/"
 
 static var _sets := {}
 static var _mats: Array[ShaderMaterial] = []          ## every material in use: they all get the same light
+static var _told := {}                                 ## and what they have been told so far, for those who come later
 
 var id := ""
 var meshes := {}
@@ -44,6 +45,7 @@ static func get_set(id_: String, place := false) -> NightSet:
 static func drop_all() -> void:
 	_sets.clear()
 	_mats.clear()
+	_told.clear()
 
 
 func make(place: bool, key: Texture2D, neon: Texture2D) -> Array[ShaderMaterial]:
@@ -59,6 +61,8 @@ func make(place: bool, key: Texture2D, neon: Texture2D) -> Array[ShaderMaterial]
 			m.set_shader_parameter("decals", load(own_sheet if ResourceLoader.exists(own_sheet) else "res://assets/tex/decals.webp"))
 			m.set_shader_parameter("light_key", key)
 			m.set_shader_parameter("light_neon", neon)
+		for k: String in _told:
+			m.set_shader_parameter(k, _told[k])
 		_mats.append(m)
 		out.append(m)
 	out[1].render_priority = 30
@@ -78,7 +82,9 @@ func own(params := {}) -> Array[ShaderMaterial]:
 	return out
 
 
+## For every material there is, and every one there will be.
 static func tell(param: String, value: Variant) -> void:
+	_told[param] = value
 	for m in _mats:
 		m.set_shader_parameter(param, value)
 
