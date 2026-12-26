@@ -368,6 +368,10 @@ func run(t_: SceneTree, prefix: String, steps: Array) -> void:
 						await click(middle(find_btn(main, "Got it")))
 						for i in 20: await frame()
 				if not is_now.call(): print("NOT REACHED ", q[1], " ", main.describe())
+			"sunk":                                                  # so many seconds after the sea took the letter
+				var end := t + 60.0
+				while main.play.session.sunk < float(q[1]) and t < end:
+					await frame()
 			"touch": by_touch = bool(q[1])                           # from here on a finger does what the mouse did
 			"cards": cards = bool(q[1])                              # close help cards by itself while it waits
 			"shot":

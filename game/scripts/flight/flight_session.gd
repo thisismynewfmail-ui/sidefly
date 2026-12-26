@@ -24,6 +24,7 @@ const EDGE := 165.0                ## from here on you see how it is done
 const LID := 178.0                 ## right under the beam: no way through
 const LOFT_STEP := 110.0           ## from one hook on the beam to the next
 const LOFT: Array[StringName] = [&"lamp", &"stars", &"fan", &"can"]
+const AFLOAT := 0.20               ## a letter on the water lies with its middle this high above it
 const REACH := 0.50                ## seconds the Stagehand's arm is on its way
 const GRIP := 0.90                 ## and that long it has got you
 
@@ -95,6 +96,7 @@ var in_wave := false
 var riding: Dictionary = {}    ## the wagon under us, if any: {s, car, v, slope, top}
 var hand := -1.0               ## seconds since the Stagehand reached for us, -1 before
 var t_rain := 0.0              ## out of the watering can
+var sunk := -1.0               ## seconds since the sea took the letter, -1 as long as it has not
 var loft_time := 0.0           ## spent up there
 var broke := false             ## the lamp, of all things
 
@@ -132,6 +134,9 @@ var _hand_v := Vector2.ZERO
 var _hand_a := 0.0
 var _fans := 0
 var _rain_pay := 0.0
+var _rest_t := 0.0             ## when the letter came to rest on the water, and how far it was from lying still
+var _rest_y := 0.0
+var _rest_a := 0.0
 
 
 func _init(level: LevelGen, plane: PlaneStats) -> void:
@@ -197,11 +202,20 @@ func view_x() -> float:
 
 
 func view_y() -> float:
+	if phase == Phase.DONE and sunk >= 0.0:            # it goes on rocking while the sign counts
+		return gen.terrain.height(world_x(), clock) + AFLOAT + _rest_y * exp((_rest_t - clock) * 5.0)
 	return lerpf(py, m.y, blend)
 
 
 func view_theta() -> float:
+	if phase == Phase.DONE and sunk >= 0.0:
+		return _on_wave() + _rest_a * exp((_rest_t - clock) * 4.0)
 	return lerp_angle(pth, m.theta, blend)
+
+
+## How a letter lies on the water that is under it right now: with its nose a little up, tilted by the wave.
+func _on_wave() -> float:
+	return atan(gen.terrain.slope(world_x(), clock) * dir) + 0.06
 
 
 func active() -> bool:
@@ -272,6 +286,9 @@ func _tick() -> void:
 		if in_hand():
 			_in_hand(dt)
 			return
+	if sunk >= 0.0:
+		_float(dt)
+		return
 
 	_ex = 0.0
 	_ey = 0.0
@@ -375,18 +392,19 @@ func _tick() -> void:
 
 	# --- ground
 	_air += dt
-	if m.y - ground < 1.35:
+	if world.surface == "water" and not in_wave:
+		if t > 0.12 and m.clearance(ground, slope) < 0.0 and not _saved(x, y):
+			_splash(x, y, slope)
+			return
+	elif m.y - ground < 1.35:
 		m.vx -= vg * dir
 		m.vy -= vgy
-		var wet: bool = world.surface == "water" and riding.is_empty()
-		var skip := wet and m.vx > 9.0 and m.vy < 0.0 and m.vy > -0.42 * m.vx
-		var grip := 0.8 if wet else (maxf(0.55 / m.friction, 1.0) if not riding.is_empty() else 1.0)      # roofs are not waxed
-		var hit := m.collide(ground, slope, grip, 0.62 if skip else -1.0)
+		var hit := m.collide(ground, slope, maxf(0.55 / m.friction, 1.0) if not riding.is_empty() else 1.0)      # roofs are not waxed
 		m.vx += vg * dir
 		m.vy += vgy
 		if hit:
 			_air = 0.0
-			_touch(x, y, skip)
+			_touch(x, y)
 	if phase == Phase.GROUND and _air > 0.35 and m.height > 0.9:
 		phase = Phase.AIR
 		emit(&"liftoff", {"x": x, "y": y})
@@ -394,7 +412,7 @@ func _tick() -> void:
 	# --- standstill
 	if phase == Phase.GROUND:
 		_touch_t = _touch_t + dt if riding.is_empty() else 0.0
-		var slowly: bool = absf(m.vx - vg * dir) < 0.4 and (absf(m.vy) < 0.5 or world.surface == "water")
+		var slowly: bool = absf(m.vx - vg * dir) < 0.4 and absf(m.vy) < 0.5
 		_still = _still + dt if _air < 0.12 and slowly and riding.is_empty() else 0.0
 		if _still > 0.22 or _touch_t > 14.0:
 			_finish(&"rest", x)
@@ -640,39 +658,94 @@ func _platform(x: float, y: float) -> float:
 	return -999.0
 
 
-func _touch(x: float, y: float, skip: bool) -> void:
+func _touch(x: float, y: float) -> void:
 	if phase == Phase.AIR and t > 0.12:
 		if not riding.is_empty():
 			if not riding.s.get("rode", false):
 				riding.s["rode"] = true
 				emit(&"train", {"x": x, "y": y})
-		if bounces > 0 and m.speed() > 3.0:
-			bounces -= 1
-			m.vy = clampf(absf(m.vy) * 0.9 + 4.0, 7.0, 13.0)
-			m.vx = maxf(m.vx * 0.97, 6.0)
-			m.y += 0.25
-			m.theta = m.path_angle() * 0.6
-			m.omega = 0.0
-			m.sep = 0.0
-			emit(&"bounce", {"x": x, "y": y, "left": bounces})
-			return
-		if rescues > 0:
-			rescues -= 1
-			t_cranes = 2.8 * stats.wind_life
-			m.vy = 5.0
-			m.y += 0.2
-			m.theta = 0.2
-			m.omega = 0.0
-			emit(&"rescue", {"x": x, "y": y, "left": rescues})
-			return
-		if skip:
-			emit(&"skip", {"x": x, "y": y})
+		if _saved(x, y):
 			return
 		phase = Phase.GROUND
 		_touch_t = 0.0
 		emit(&"touchdown", {"x": x, "y": y, "speed": m.speed(), "hit": m.hit_speed, "pitch": m.theta})
-	elif phase == Phase.GROUND and skip:
-		emit(&"skip", {"x": x, "y": y})
+
+
+## An eraser nose bounces, cranes catch it once: not down yet.
+func _saved(x: float, y: float) -> bool:
+	if bounces > 0 and m.speed() > 3.0:
+		bounces -= 1
+		m.vy = clampf(absf(m.vy) * 0.9 + 4.0, 7.0, 13.0)
+		m.vx = maxf(m.vx * 0.97, 6.0)
+		m.y += 0.25
+		m.theta = m.path_angle() * 0.6
+		m.omega = 0.0
+		m.sep = 0.0
+		emit(&"bounce", {"x": x, "y": y, "left": bounces})
+		return true
+	if rescues > 0:
+		rescues -= 1
+		t_cranes = 2.8 * stats.wind_life
+		m.vy = 5.0
+		m.y += 0.2
+		m.theta = 0.2
+		m.omega = 0.0
+		emit(&"rescue", {"x": x, "y": y, "left": rescues})
+		return true
+	return false
+
+
+# --- The sea ----------------------------------------------------------------------------------------------------
+
+## Nobody lands on water. The letter goes in with a splash, and whatever was driving it goes out.
+func _splash(x: float, y: float, slope: float) -> void:
+	sunk = 0.0
+	phase = Phase.GROUND
+	m.touching = false
+	t_puff = 0.0
+	t_push = 0.0
+	t_cracker = 0.0
+	t_kite = 0.0
+	t_cranes = 0.0
+	t_comet = 0.0
+	t_lantern = 0.0
+	t_bolt = 0.0
+	burning = false
+	in_wave = false
+	var into := maxf((m.vx * slope - m.vy) / sqrt(1.0 + slope * slope), 0.0)      # how hard it goes through the surface
+	emit(&"touchdown", {"x": x, "y": y, "speed": m.speed(), "hit": into, "pitch": m.theta, "wet": true})
+	m.vy = minf(m.vy, -5.0 - 0.10 * absf(m.vx))          # the nose digs in, however flat it came
+	m.omega -= 1.6
+
+
+## Down as deep as its speed carries it, up again because paper floats, and there it stays, on whatever wave is under it.
+func _float(dt: float) -> void:
+	sunk += dt
+	for w: Wave in waves:
+		w.left = maxf(w.left - dt, 0.0)
+		w.x += w.v * dt
+	var g := FlightModel.G * float(world.gravity)
+	var x := world_x()
+	var top := gen.terrain.height(x, clock)
+	var rise := (top - gen.terrain.height(x, clock - 0.02)) / 0.02
+	var deep := top + AFLOAT - m.y                         # below 0: still above the place where it will lie
+	var under := clampf(deep / 0.4 + 1.0, 0.0, 1.0)        # how much of it is in the water
+	var v := Vector2(m.vx, m.vy - rise)
+	m.vx -= m.vx * (2.6 + 0.62 * v.length()) * under * dt
+	m.vy -= v.y * (2.2 + 0.40 * v.length()) * under * dt
+	m.vy += g * (under * (1.0 + clampf(deep, -0.25, 0.8) * 1.35) - 1.0) * dt
+	m.x += m.vx * dt
+	m.y += m.vy * dt
+	var to := wrapf(_on_wave() - m.theta, -PI, PI) * smoothstep(0.15, 0.8, sunk)      # first the way it came, then the way it floats
+	m.omega += (to * 34.0 - m.omega * 6.5) * maxf(under, 0.15) * dt
+	m.theta = wrapf(m.theta + m.omega * dt, -PI, PI)
+	m.height = m.y - top
+	var calm := absf(deep) < 0.22 and absf(m.vy - rise) < 0.7 and absf(m.vx) < 0.6
+	if sunk > 1.35 and calm or sunk > 3.0:
+		_rest_t = clock
+		_rest_y = -deep
+		_rest_a = wrapf(m.theta - _on_wave(), -PI, PI)
+		_finish(&"rest", x)
 
 
 # --- Picking things up --------------------------------------------------------------------------------------

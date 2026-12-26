@@ -1444,6 +1444,27 @@ def heave():
     return mix((0, 0.32, creak), (0.17, 0.80, up), (0.20, 1.15, air), (0.35, 0.75, snap_), (0.33, 0.35, thud(120.0, 0.10, 0.8)))
 
 
+@sound(-11.5)
+def splash():
+    """A letter falls into a sea of cellophane: a flat slap, a deep plop, and then it rains upwards for a moment."""
+    d = 1.15
+    n = secs(d)
+    t = time(n)
+    slap = dab(0.022, "splash", ("bp", 1250.0, 0.5), ("lp", 5200.0))
+    f = 92.0 + 250.0 * np.exp(-t / 0.045) + 120.0 * np.clip((t - 0.10) / 0.09, 0, 1) * (t < 0.24)
+    plop = np.sin(TAU * turn(f)) * curve(t, (0, 0), (0.006, 1.0), (0.09, 0.55), (0.24, 0.12), (0.34, 0), (d, 0))
+    body = whoosh(d, [(0, 1500), (0.07, 900), (0.3, 620), (d, 480)], [(0, 0.2), (0.03, 1.0), (0.16, 0.55), (0.5, 0.16), (d, 0)], 0.8, "splash", win=1024)
+
+    def drop(k, q):
+        m = int(q.uniform(0.012, 0.045) * SR)
+        u = np.arange(m) / SR
+        g = np.exp(q.uniform(np.log(900.0), np.log(3400.0)))
+        return np.sin(TAU * g * u * (1.0 + 9.0 * u)) * np.exp(-u / q.uniform(0.004, 0.012)) * min(q.lognormal(-0.3, 0.7), 2.4)
+    rain = filt(grains(n, np.maximum(curve(t, (0, 0), (0.10, 60), (0.28, 230), (0.62, 90), (1.0, 14), (d, 0)), 0.0), drop, "splash"), ("hp", 700.0))
+    foil = crumple(0.55, [(0, 900), (0.08, 1500), (0.3, 420), (0.55, 0)], "splash", lo=1500.0, hi=7000.0, heavy=0.4)
+    return ring(mix((0, 0.8, slap), (0.004, 0.95, plop), (0, 0.85, body), (0, 0.5, rain), (0.01, 0.4, foil)), "box", 0.06, 0.25)[:secs(1.3)]
+
+
 @sound(-17)
 def clack():
     """A box that was lifted onto its edge comes down flat again."""

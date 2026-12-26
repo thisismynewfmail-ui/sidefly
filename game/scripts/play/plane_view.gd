@@ -18,6 +18,7 @@ var _elevon := 0.0
 var _pinch := 0.0
 var _last_theta := 0.0
 var _rate := 0.0
+var _flick := 0.0
 var _levels := {}
 var _pop := 0.0
 
@@ -124,7 +125,8 @@ func fly(theta: float, elevator: float, pinch: float, flare: float, load_g: floa
 	mat.set_shader_parameter("flap_brake", flare * 0.8)
 	mat.set_shader_parameter("wing", lerpf(0.10 + _bend * 0.05, 1.05, _pinch * 0.8))
 	mat.set_shader_parameter("bend", _bend * 0.55)
-	mat.set_shader_parameter("flutter", clampf(absf(_rate) * 0.1 + flare * 0.8 + maxf(load_g - 1.4, 0.0) * 0.4 + shiver * 1.3, 0.0, 1.9))
+	mat.set_shader_parameter("flutter", clampf(absf(_rate) * 0.1 + flare * 0.8 + maxf(load_g - 1.4, 0.0) * 0.4 + shiver * 1.3 + _flick, 0.0, 1.9))
+	_flick = move_toward(_flick, 0.0, dt * 1.6)
 
 
 ## Between two fingers: the keel is pinched, so the wings stand up; they bend and shiver with every move of the hand.
@@ -143,6 +145,11 @@ func in_hand(theta: float, v: Vector2, acc: Vector2, held: float, dt: float) -> 
 	mat.set_shader_parameter("wing", lerpf(0.14, 0.80, _pinch) + _bend * 0.05)
 	mat.set_shader_parameter("bend", 0.15 * (1.0 - _pinch) + _bend * 0.55)
 	mat.set_shader_parameter("flutter", clampf(v.length() * 0.022, 0.0, 1.4) * held)
+
+
+## It shakes something off its wings.
+func flick(v: float) -> void:
+	_flick = maxf(_flick, v)
 
 
 func still(theta: float, mirror := false) -> void:

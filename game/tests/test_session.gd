@@ -109,6 +109,16 @@ func _init() -> void:
 		var pays: bool = p in ["headline", "magnet", "parcel"]
 		check((f.distance() > base.distance() + 8.0) or pays, "%s helps" % p, "%.0f m, without %.0f m, %.1f s" % [f.distance(), base.distance(), f.t])
 
+	print("\n[the sea]")
+	for q: Array in [["a usual throw", 2.4, 18.0, 14.0], ["flat and fast", 1.6, 34.0, -2.0], ["a dive", 40.0, 20.0, -80.0], ["to the left", 2.4, 18.0, 166.0]]:
+		var sea := _dunk(3, q)
+		check(sea.wet and sea.deep > 0.35 and absf(sea.drift) < 5.0 and sea.time < 3.1 and sea.end < 0.45,
+			"%s goes under and comes up again" % q[0], "%.2f m deep, %.1f m on, %.1f s" % [sea.deep, sea.drift, sea.time])
+	for dry: int in [0, 1, 2, 4, 5]:
+		check(not _dunk(dry, ["a usual throw", 2.4, 18.0, 14.0]).wet, "nobody gets wet in %s" % Worlds.get_def(dry).name)
+	check(_dunk(6, ["", 2.4, 18.0, 14.0], 12400.0).wet and not _dunk(6, ["", 2.4, 18.0, 14.0], 400.0).wet, "beyond the map only where it is a harbour")
+	check(_dunk(3, ["", 2.4, 18.0, 14.0], 400.0, {"eraser": 1}).bounced, "an eraser nose still bounces off the water")
+
 	print("\n[upgrades that act in the air]")
 	var plain := flight(0, {"steer": 1}, 300, 20, 10, 0.8)
 	var kick := flight(0, {"steer": 1, "band": 3}, 300, 20, 10, 0.8)
@@ -129,3 +139,33 @@ func _init() -> void:
 
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+
+## What happens to a letter that comes down in this world: name, height, speed, angle.
+func _dunk(w: int, q: Array, x := 400.0, lv := {}) -> Dictionary:
+	var g := LevelGen.new(w, [], x)
+	g.items.clear()
+	g.zones.clear()
+	g._x = 1.0e9
+	var f := FlightSession.new(g, PlaneStats.build(lv))
+	f.ready_at(x)
+	f.launch(g.terrain.height(x, f.clock) + float(q[1]), q[2], deg_to_rad(q[3]))
+	var out := {"wet": false, "deep": 0.0, "drift": 0.0, "time": 0.0, "end": 9.0, "bounced": false}
+	var x_in := 0.0
+	var t_in := 0.0
+	while f.phase != FlightSession.Phase.DONE and f.t < 120.0:
+		f._tick()
+		for e in f.events:
+			if e.kind == &"touchdown":
+				x_in = e.x
+				t_in = f.t
+			elif e.kind == &"bounce":
+				out.bounced = true
+		f.events.clear()
+		if f.sunk >= 0.0:
+			out.wet = true
+			out.deep = maxf(out.deep, g.terrain.height(f.world_x(), f.clock) - f.m.y)
+	out.drift = f.world_x() - x_in
+	out.time = f.t - t_in
+	out.end = absf(f.view_y() - g.terrain.height(f.world_x(), f.clock))
+	return out
