@@ -18,6 +18,9 @@ var fresh := {}                                  ## pressed since the last frame
 var speed := 1.0                                 ## the player's own mouse speed
 var finger_move := Vector2.ZERO                  ## the stick under the left thumb
 var free := false                                ## the browser does not let go of the pointer: look by moving it, turn on at the edges
+var hush := 0.0                                  ## so long the pointer says nothing: it has only just been taken hold of
+var _caught := false
+var _far := 0.0
 var _pad := {}
 var _last_step := {}
 
@@ -43,8 +46,17 @@ func event(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		if e.device == InputEvent.DEVICE_ID_EMULATION:
 			return
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or free:
-			turn -= e.screen_relative * TURN * speed
+		var caught := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if caught and not _caught:
+			hush = 0.12
+		_caught = caught
+		if caught or free:
+			# when a browser takes hold of the pointer, and now and then in between, it reports a leap that nobody made
+			var far: float = e.screen_relative.length()
+			var leap := hush > 0.0 or far > 450.0 and _far < 60.0
+			_far = far
+			if not leap:
+				turn -= e.screen_relative * TURN * speed
 	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION:
 		var what: String = MOUSE.get(e.button_index, "")
 		if what != "":

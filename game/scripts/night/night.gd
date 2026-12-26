@@ -378,6 +378,7 @@ var _had := false                                 ## and it was given to us
 func _pointer(dt: float) -> void:
 	if Ui.fingers:
 		return
+	keys.hush = maxf(keys.hush - dt, 0.0)
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_had = true
 		_asked = -1.0
