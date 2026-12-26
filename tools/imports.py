@@ -79,7 +79,8 @@ for p in sorted(glob.glob(os.path.join(ROOT, "tex", "*.webp")) + glob.glob(os.pa
     put(p, (ARRAY if os.path.basename(p) in ("mat_a.webp", "mat_d.webp") else TEX) % rel, SMALL)
 # the night shift: the same kinds of things in a folder of their own, and the light probes, which are read as numbers
 for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.glb"))):
-    put(p, (SCENE % os.path.basename(p)).replace("assets/props/", "assets/night/"), ("meshes/generate_lods=false",))
+    # a piece called lorry_wheel is a mesh like any other: without this Godot makes a vehicle's wheel of it, and the mesh is gone
+    put(p, (SCENE % os.path.basename(p)).replace("assets/props/", "assets/night/") + "nodes/use_node_type_suffixes=false\n", ("meshes/generate_lods=false", "nodes/use_node_type_suffixes=false"))
 for p in sorted(glob.glob(os.path.join(ROOT, "night", "*.webp"))):
     light = p.endswith(("_key.webp", "_neon.webp"))
     put(p, (LIGHT if light else TEX) % os.path.relpath(p, ROOT), SMALL + (("lossy_quality=0.8\n",) if light else ()))

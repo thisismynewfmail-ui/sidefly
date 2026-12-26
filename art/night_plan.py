@@ -144,6 +144,7 @@ P.box("alley.wall_n", -17, -11, 2, 3, 0, 15)
 P.box("alley.wall_w", -12, -11, 3, 31, 0, 15)
 P.box("alley.wall_e", -5, -4, -4, 24, 0, 15)
 P.box("alley.wall_nn", -11, 0, 30, 31, 0, 15)
+P.box("alley.wall_se", -4, -1, 23, 24, 0, 15)                                     # behind the south wall of the way out
 P.box("alley.bridge", -11, -5, 11.4, 13.4, 6.2, 7.0, "wood")                      # somebody's footbridge, overhead
 P.drum("alley.bin_a", -10.3, 9.6, 0, 0.6, 1.7, "tin")
 P.drum("alley.bin_b", -10.2, 11.0, 0, 0.6, 1.7, "tin")
@@ -192,7 +193,13 @@ P.box("street.crate_c", 9.6, 11.2, 34, 35.6, 0, 1.3)
 P.box("street.crate_b", 12.2, 15.8, 40.6, 42.6, 0, 1.7)
 P.box("street.stack_w", 1.0, 3.6, 36.4, 38.8, UP, 2.9)
 P.box("street.stack_e", 26.6, 29.4, 41.0, 43.4, UP, 3.1)
-P.drum("street.lamp_a", 5.6, 31.2, 0, 0.3, 9, "plastic")
+P.drum("street.podium", 24.6, 44.8, 0, 1.05, 0.4, "wood")                         # the robot that directs the traffic
+P.drum("street.robot", 24.6, 44.8, 0.4, 0.6, 3.0, "tin")
+P.drum("street.hydrant_a", 3.75, 43.6, 0, 0.34, 1.3, "tin")
+P.drum("street.hydrant_b", 26.15, 60.1, 0, 0.34, 1.3, "tin")
+P.drum("street.tub_a", 3.5, 17.3, 0, 0.7, 1.1, "wood")
+P.drum("street.tub_b", 26.5, 74.4, 0, 0.7, 1.1, "wood")
+P.drum("street.lamp_a", 5.6, 22.0, 0, 0.3, 9, "plastic")                          # not in the first view when one steps out of the alley
 P.drum("street.lamp_b", 24.4, 43.6, 0, 0.3, 9, "plastic")
 P.drum("street.lamp_c", 5.6, 60.4, 0, 0.3, 9, "plastic")
 P.drum("street.lamp_d", 24.4, 76.0, 0, 0.3, 9, "plastic")

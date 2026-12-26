@@ -169,6 +169,8 @@ def stands(pl, step):
         P = [Vector(p) for p in path["points"]]
         for a, b in zip(P, P[1:]):
             out += [tuple(a.lerp(b, k / 3)) for k in range(3)]
+    if pl.name == "two":                                                          # at the end one flies up through the tower
+        out += [(47 + math.cos(a) * r, 39.8 + math.sin(a) * r, z) for z in np.arange(9, 46, 2.5) for r in (9.0, 5.4) for a in np.arange(0, 6.28, 0.785)]
     return np.array(out)
 
 
