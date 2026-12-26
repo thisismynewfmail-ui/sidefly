@@ -166,7 +166,8 @@ it goes in, and nothing floats.
 | `night_fx.gd`, `night_loose.gd`, `night_marks.gd`, `night_shots.gd`, `night_sound.gd` | scraps, things that fall, staples and prints that stay, what is thrown at you, sounds with a place |
 | `night_hud.gd`, `night_results.gd` | the display, the board at the end |
 
-In the browser the night shift comes in two parcels of its own, after everything else, or at once for whoever wakes the Moon.
+In the browser the night shift comes in two parcels of its own, after everything else, or at once for whoever wakes the Moon. To work on the second stage,
+start the game with `godot --path game -- night=two` and click the Moon.
 
 ### Light
 

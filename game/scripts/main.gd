@@ -398,15 +398,15 @@ func _on_moon() -> void:
 	await get_tree().create_timer(TitleScreen.CALL * 0.92).timeout
 	await curtain.swap(func() -> void:
 		title.close()
-		await _open_night("one"))
+		await _open_night("two" if "night=two" in OS.get_cmdline_user_args() else "one"))      # for whoever works on the second stage: -- night=two
 
 
 ## Behind the shut box: the street is put away, the other one comes out. Begins as soon as the box opens.
 func _open_night(stage: String) -> void:
-	var id := "night" if stage == "one" else "night2"
-	while not Parcels.here(id):
-		curtain.way(Parcels.share(id), "by night post")
-		await get_tree().process_frame
+	for id: String in ["night"] if stage == "one" else ["night", "night2"]:
+		while not Parcels.here(id):
+			curtain.way(Parcels.share(id), "by night post")
+			await get_tree().process_frame
 	play.visible = false
 	play.process_mode = Node.PROCESS_MODE_DISABLED
 	if night == null:
