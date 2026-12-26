@@ -411,7 +411,7 @@ func _place(dt: float) -> void:
 	_put("in_neck", _neck())
 	var h := _head()
 	_put("in_head", h)
-	var out := 1.0 - clampf(heat + 0.35, 0.0, 1.0) if not dead else 1.0
+	var out := maxf(1.0 - clampf(heat + 0.35, 0.0, 1.0), smoothstep(0.55, 0.95, lids)) if not dead else 1.0      # behind shut lids nothing glows
 	var eye := _j("eye.at", Vector3(0, 0.52, 0.69))
 	_put("in_eye", h * Transform3D(Basis.IDENTITY, eye), out)
 	var wide := deg_to_rad(float((rig.get("lids", {}) as Dictionary).get("open", 58.0))) * (1.0 - lids)
@@ -441,7 +441,7 @@ func _place(dt: float) -> void:
 			at = at * Transform3D(Basis(Vector3.RIGHT, 0.16 * sin(age * 1.9 + i * 0.7) + 0.14 * (1.0 if i % 2 else -1.0)), Vector3(0, -long, 0))
 		if at.origin.y < home.y + 0.1:
 			break
-		_put("in_receipt", at)
+		_put("in_void" if dead and i == ceili(_paper) - 1 else "in_receipt", at)      # the last word on the matter
 	for i in LEGS:
 		_leg(i)
 	if beam > 0.02:

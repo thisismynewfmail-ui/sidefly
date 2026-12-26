@@ -259,12 +259,14 @@ func _place() -> void:
 	var end := global_position + Basis.IDENTITY * top
 	var ctrl := base + (box.basis.y.normalized()) * maxf(tip.y * 0.55, 0.05)
 	if state != "dead" or _walls < 1.0 or true:
+		# one winding each, strung so far apart that their ends meet
+		var climb := (base.distance_to(end) * 2.0 + base.distance_to(ctrl) + ctrl.distance_to(end)) / 3.0 / RINGS / night.number("jack", "spring.pitch", 0.24)
 		for r in RINGS:
 			var u := (r + 0.5) / RINGS
 			var p := base.lerp(ctrl, u).lerp(ctrl.lerp(end, u), u)
 			var tan_ := (ctrl.lerp(end, u) - base.lerp(ctrl, u)).normalized()
 			var turn := Basis(Quaternion(Vector3.UP, tan_)) if tan_.y > -0.98 else Basis.IDENTITY
-			part("jk_ring", Transform3D(turn * Basis(Vector3.UP, u * 1.5), p))
+			part("jk_ring", Transform3D(turn * Basis.from_scale(Vector3(1.0, maxf(climb, 0.12), 1.0)), p))
 	var up := (end - ctrl).normalized() if end.distance_to(ctrl) > 0.02 else Vector3.UP
 	up = up.slerp(Vector3.UP, 0.35)
 	var b := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, look)
