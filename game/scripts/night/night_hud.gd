@@ -100,6 +100,24 @@ func hush() -> void:
 	_says_long = minf(_says_long, _says_t + 0.2)
 
 
+## Another stage: nothing of the last one is left hanging about.
+func fresh() -> void:
+	for l: Array in [_queue, _marks, _arrows, _torn, _tags, _keys]:
+		l.clear()
+	_says = ""
+	task = ""
+	_task = ""
+	_task_done = -1.0
+	_title_t = -1.0
+	_slap = -1.0
+	_dead = -1.0
+	_plate = 0.0
+	_goal = 0.0
+	_stamps = 5.0
+	boss = null
+	_boss = 0.0
+
+
 func do_this(text: String) -> void:
 	if text == task:
 		return

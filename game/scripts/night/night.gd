@@ -140,6 +140,7 @@ func open(stage_: String, tell := Callable()) -> void:
 	loose.clear()
 	marks.clear()
 	sound.hush()
+	hud.fresh()
 	stage = stage_
 	place = NightPlace.new()
 	add_child(place)
