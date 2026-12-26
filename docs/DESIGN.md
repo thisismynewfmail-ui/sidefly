@@ -127,8 +127,9 @@ tunnel shows what the stamp under the mouse does before it is bought. What comes
 
 * **Golden cranes**: three a district. **Scraps of the second page**: two a district. With all twelve the Moon answers.
 * **Items**: fifteen, each found by doing something curious, each changes how you fly. Room for one at first, for three later.
-* **Papers**: fifteen planes, some of them behave.
-* **Stamps**: 55 in the album, 28 of them show nothing but a hint.
+* **Papers**: sixteen planes, some of them behave.
+* **Stamps**: 56 in the album, 29 of them show nothing but a hint.
+* The Moon on the title screen only pretends to sleep. What happens then is a game of its own: [the night shift](NIGHT.md).
 * The title has eight letters, which is an octave. Throwing left is an idea. The calendar and the clock matter a little.
   Residents who sleep wake up for people who fly past them twice.
 * The sky is a cloth pegged to a beam, 175 m up. Behind it there is a loft with lamps, spare stars, a watering can and somebody

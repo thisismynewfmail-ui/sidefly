@@ -29,8 +29,9 @@ between the window with the yellow curtains and the Moon.
   honk; loads swing, aerials whip. Trees bend in the letter's wind, boxes hop when it lands next to them.
 * **Cranes** that follow you home can be fed to Madame Crease, who folds fortunes. Every fold doubles it, every fold may tear
   it, and nobody folds seven.
-* And there are secrets. 55 stamps, 28 of them only a hint; 15 planes; 15 special items; 18 golden cranes; the second page of
+* And there are secrets. 56 stamps, 29 of them only a hint; 16 planes; 15 special items; 18 golden cranes; the second page of
   the letter, in twelve pieces. The logbook on the title screen keeps count.
+* One of them is a small game of its own. Somebody on the title screen is only pretending to sleep.
 
 | | Mouse and keys | Touch | Gamepad |
 |---|---|---|---|
@@ -86,9 +87,9 @@ mkdir -p build/windows && godot --headless --path game --export-release Windows 
 |---|---|
 | `game/` | the Godot project. `scripts/flight` physics and rules of a flight, `scripts/play` the throw, camera and particles, `scripts/world` the city and its residents, `scripts/ui` every screen, `scripts/data` prices, odds, texts; `tests/` |
 | `art/` | the models, written as Python for Blender: `kit.py` cuts, bends and bolts scrap, one file per district, `bake.py` and `finish_light.py` make the light |
-| `audio/` | the orchestra: eight songs in three layers each and 90 effects, synthesised from nothing |
+| `audio/` | the orchestra: nine songs in three layers each and 180 effects, synthesised from nothing |
 | `tools/` | builds, tests, checks, texture makers |
-| `docs/` | [design](docs/DESIGN.md), [building a district](docs/DISTRICTS.md), [vehicles](docs/VEHICLES.md), [Madame Crease](docs/FORTUNES.md) |
+| `docs/` | [design](docs/DESIGN.md), [building a district](docs/DISTRICTS.md), [vehicles](docs/VEHICLES.md), [Madame Crease](docs/FORTUNES.md), [the night shift](docs/NIGHT.md) (tells everything) |
 
 ```bash
 tools/test.sh

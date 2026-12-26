@@ -1,6 +1,7 @@
 # The night shift
 
-*Click the Moon on the title screen. It winks, its stitches open, and you wake up in a parcel on a loading dock.*
+*Point at the Moon on the title screen: it only pretended to sleep. Click it, it comes closer, the box closes around you, and you wake up
+in a parcel on a loading dock.*
 
 A short first-person shooter hidden behind the Moon, set in Boxtown, at street level, in the same city one otherwise only flies past.
 Short and sweet: about five minutes, two stages, four kinds of enemies, three weapons. A new thing every twenty seconds, nothing twice, and it
@@ -107,6 +108,26 @@ Movement follows from what somebody is made of. Everybody announces what they ar
 * **Double Popper.** Two party poppers side by side on a hinge of pegs. Two shots of confetti that bowl over whatever is near.
 * **The stamp.** Left hand, any time, RETURN TO SENDER: flattens Crumples, stops Snips short, opens doors where it says STAMP HERE.
 
+| | Mouse and keys | Touch | Gamepad |
+|---|---|---|---|
+| Walk, run | W A S D, Shift | left thumb, push the stick to its rim | left stick, press it |
+| Look | mouse | right thumb anywhere | right stick |
+| Staple, aim | left button, right button | by itself when somebody is in the cross; red button, eye | right trigger, left trigger |
+| Stamp | F, E, V or the middle button | stamp button | right shoulder |
+| Load | R | round arrow | X |
+| Change | 1, 2, Q, wheel | round button | Y |
+| Jump, crouch | Space, Ctrl or C | arrow | A, B |
+| Look at what one carries | I, or R with a full strip | | |
+
+**Aim and hits.** A shot goes exactly where the cross was in the picture on the screen, and it is tested against the triangles that were drawn: every piece of
+every puppet in the pose it had, the paper of a Crumple in the shape it had (`NightFoe.touch`). A miss by a hand's breadth is forgiven, 10 cm and 3.5 mm more
+for every metre (`NightFoes.nearly`). Damage falls in whole numbers: stapler 10, popper 16 grains of 9.5 up close and a third of that far away, added up into one
+blow. Weak spots: Jack's head 1.8, the rivet 2.4 (3.6 while it is stuck), the Inspector's eye 2.2 (3.4 while it is hot). The rhythm of the stapler does
+not depend on the frame rate.
+
+**Loading** can be cut short by the stamp. It counts from the moment the strip is in, not at the end of the movement (`LINES` in `night_arms.gd`: one time line
+per movement, with hands, weapon, sounds and the moment it is loaded).
+
 ## 7. How it is made
 
 | File | What |
@@ -118,9 +139,26 @@ Movement follows from what somebody is made of. Everybody announces what they ar
 | `art/prints_<module>.py`, `tools/night_prints.py` | printed scraps, one sheet per module |
 | `art/bake_night.py`, `night_grid.py`, `finish_light.py` | light |
 | `tools/night.sh` | all of that in the right order: `tools/night.sh raw night_a`, `quick`, `full` |
-| `game/scripts/night/` | the game |
 | `game/shaders/night/` | the look |
-| `game/tests/night_shot.gd` | pictures from anywhere |
+| `game/scripts/night/` | the game, see below |
+| `game/tests/night_shot.gd`, `night_check.gd` | pictures from anywhere; does the art fit the plan |
+| `game/tests/night_run.gd` | plays it: steps, pictures, and a test player who aims like a person |
+| `game/tests/test_night*.gd` | hits, hands, falling and getting up; both stages from beginning to end |
+
+| Script | |
+|---|---|
+| `night.gd` | the conductor. Every frame in the same order: the hand turns the view and shoots at the picture that is on the screen, you walk, the others move, everything is drawn |
+| `night_stage.gd`, `stage_one.gd`, `stage_two.gd` | the story in beats. Each beat can begin again from its own mark; what an old one was still waiting for never comes back |
+| `postman.gd`, `night_keys.gd`, `night_fingers.gd` | you: walking, jumping, kerbs, the eye; keys, mouse, gamepad; thumbs |
+| `night_arms.gd`, `hand_kit.gd` | both hands and what they hold |
+| `night_foe.gd`, `crumple.gd` with `crumple_skin.gd`, `jack.gd`, `snips.gd`, `inspector.gd`, `night_foes.gd` | who is out there, and who keeps them from all jumping at once |
+| `night_place.gd`, `night_ways.gd` | the plan as walls, floors, doors, and where one can walk |
+| `night_set.gd`, `night_troupe.gd`, `night_scenery.gd` | baked pieces, drawn in bulk; what moves by itself |
+| `night_air.gd`, `night_towers.gd` | light and haze of every place, the city all around, the Moon |
+| `night_fx.gd`, `night_loose.gd`, `night_marks.gd`, `night_shots.gd`, `night_sound.gd` | scraps, things that fall, staples and prints that stay, what is thrown at you, sounds with a place |
+| `night_hud.gd`, `night_results.gd` | the display, the board at the end |
+
+In the browser the night shift comes in two parcels of its own, after everything else, or at once for whoever wakes the Moon.
 
 ### Light
 
