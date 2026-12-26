@@ -1,0 +1,15 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/ui/res_crumple.webp"
+
+[params]
+
+compress/mode=1
+compress/lossy_quality=0.92
+mipmaps/generate=true
+process/fix_alpha_border=false

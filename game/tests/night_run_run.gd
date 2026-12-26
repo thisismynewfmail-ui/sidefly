@@ -4,7 +4,7 @@ extends RefCounted
 ##        ["shot", name?]   ["at", x, y, z, yaw, pitch]  stand there (plan: metres, z = the floor, 0 looks north)      ["look", yaw, pitch]
 ##        ["key", what, 1|0]   ["hit", what]   ["move", x, y]     ["guns"]  both of them      ["spawn", kind, x, y, z, {more}]
 ##        ["free"]  no story, nobody about: for pictures       ["set", "path", value]    ["say", "path"]     ["hud", 0|1]    ["film", seconds, gap]  pictures in a row
-##        ["kill"]  everybody        ["hurt", much]
+##        ["kill"]  everybody        ["hurt", much]        ["cut", name]  whoever is about, without the world around it
 
 const DT := 1.0 / 30.0
 var tree: SceneTree
@@ -94,6 +94,7 @@ func _step(q: Array) -> void:
 			var to: float = t + float(q[1])
 			while t < to: await frame()
 		"shot": await shot(q[1] if q.size() > 1 else "")
+		"cut": await _cut(q[1])
 		"film":
 			var to: float = t + float(q[1])
 			var next := t
@@ -189,6 +190,38 @@ func _step(q: Array) -> void:
 			if until_ != "" and over == "" and beat != until_:
 				var p := night.postman.global_position
 				print("BOT stuck in %s at %.1f %.1f %.1f, goal %s, alive %d: %s" % [beat, p.x, -p.z, p.y, night.story.goal, night.foes.alive(), night.foes.list.map(func(f: NightFoe) -> String: return "%s %s hp %d at %s" % [f.kind, f.state, f.hp, f.global_position])])
+
+
+## Whoever is about, cut out: once before black, once before white, and what differs was not there.
+func _cut(name_: String) -> void:
+	var hide: Array[Node3D] = [night.place, night.air, night.fx, night.marks]
+	hide.append_array(night.scenery)
+	for n in hide: n.visible = false
+	hud.visible = false
+	night.arms.shown = 0.0
+	var env := night.air.env
+	env.glow_enabled = false
+	var got: Array[Image] = []
+	for c in [Color.BLACK, Color.WHITE]:
+		env.background_color = c
+		RenderingServer.render_loop_enabled = true
+		night.stopped = true
+		for i in 3: await tree.process_frame
+		await RenderingServer.frame_post_draw
+		got.append(tree.root.get_texture().get_image())
+	night.stopped = false
+	RenderingServer.render_loop_enabled = false
+	var im := Image.create(got[0].get_width(), got[0].get_height(), false, Image.FORMAT_RGBA8)
+	for y in im.get_height():
+		for x in im.get_width():
+			var b := got[0].get_pixel(x, y)
+			var a := clampf(1.0 - (got[1].get_pixel(x, y).g - b.g), 0.0, 1.0)
+			im.set_pixel(x, y, Color(b.r / maxf(a, 0.01), b.g / maxf(a, 0.01), b.b / maxf(a, 0.01), a) if a > 0.004 else Color(0, 0, 0, 0))
+	im.save_png("%s_%s.png" % [out, name_])
+	env.background_color = Color.BLACK
+	env.glow_enabled = true
+	hud.visible = true
+	for n in hide: n.visible = true
 
 
 func _rest() -> void:

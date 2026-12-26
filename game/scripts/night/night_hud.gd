@@ -472,7 +472,7 @@ func _draw_keys(s: Vector2, a: float) -> void:
 		var kw := maxf(52.0, Ui.width(Ui.BOLD, q[0], 24 if String(q[0]).length() > 1 else 32) + 28.0)
 		total += kw + 14.0 + Ui.width(Ui.HAND, q[1], 36) + 44.0
 	var x := s.x * 0.5 - total * 0.5 + 22.0
-	var y := s.y - 210.0
+	var y := s.y - 232.0
 	Ui.shadow(self, Rect2(x - 20.0, y - 24.0, total, 48.0), Vector2.ZERO, 0.55 * al, 0.9)
 	for q: Array in _keys:
 		if al > 0.5:
@@ -498,19 +498,26 @@ func _draw_says(s: Vector2) -> void:
 	if _says == "":
 		return
 	var al := minf(clampf(_says_t * 5.0, 0.0, 1.0), clampf((_says_long - _says_t) * 4.0, 0.0, 1.0))
-	var fs := 46
-	var room := s.x * 0.80
-	while fs > 26 and Ui.width(Ui.HAND, _says, fs) > room:
-		fs -= 2
-	var w := Ui.width(Ui.HAND, _says, fs)
-	var c := Vector2(s.x * 0.5 + 34.0, s.y - 122.0 if s.x > s.y else s.y * 0.60)
-	var left := c.x - w * 0.5
-	Ui.glow(self, Vector2(left - 48.0, c.y), 60.0, Color("ffe9b8"), 0.35 * al)
-	Ui.pic(self, "moon_awake" if Ui.tex("moon_awake") else "moon", Vector2(left - 48.0, c.y + 3.0 * sin(_says_t * 3.0)), 74.0, Color(1, 1, 1, al))
-	var n := ceili(clampf(_says_t * 34.0, 0.0, _says.length()))
-	var part := _says.left(n)
-	Ui.shadow(self, Rect2(left, c.y - fs * 0.34, w, fs * 0.68), Vector2.ZERO, 0.78 * al, fs / 58.0)
-	Ui.say(self, Ui.HAND, part, Vector2(left, c.y), fs, Color(1.0, 0.95, 0.80, al), 0.0, ceili(fs * 0.3), Color(0.07, 0.05, 0.16, 0.92 * al))
+	var tall := s.x < s.y
+	var fs := 46 if s.x > 1200.0 else 40
+	# between the stamps and the tag, in two lines if it has to be; on a tall window above both
+	var room := minf(s.x - 860.0, 1050.0) if not tall else s.x - 190.0
+	var lines := Ui.lines(Ui.HAND, _says, room, fs)
+	var w := 0.0
+	for l in lines:
+		w = maxf(w, Ui.width(Ui.HAND, l, fs))
+	var y := (s.y - 92.0 if not tall else s.y * 0.60) - (lines.size() - 1) * fs * 1.06
+	var left := s.x * 0.5 + 34.0 - w * 0.5
+	var mid := y + (lines.size() - 1) * fs * 0.53
+	Ui.glow(self, Vector2(left - 50.0, mid), 60.0, Color("ffe9b8"), 0.35 * al)
+	Ui.pic(self, "moon", Vector2(left - 50.0, mid + 3.0 * sin(_says_t * 3.0)), 74.0, Color(1, 1, 1, al))
+	var n := ceili(clampf(_says_t * 36.0, 0.0, _says.length()))
+	for l in lines:
+		Ui.shadow(self, Rect2(left, y - fs * 0.34, Ui.width(Ui.HAND, l, fs), fs * 0.68), Vector2.ZERO, 0.78 * al, fs / 58.0)
+		if n > 0:
+			Ui.say(self, Ui.HAND, l.left(n), Vector2(left, y), fs, Color(1.0, 0.95, 0.80, al), 0.0, ceili(fs * 0.3), Color(0.07, 0.05, 0.16, 0.92 * al))
+		n -= l.length() + 1
+		y += fs * 1.06
 
 
 func _draw_title(s: Vector2) -> void:
