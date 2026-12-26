@@ -16,6 +16,7 @@ var t := 0.0
 var over := ""
 var skill := 1.0
 var trace := false
+var costs: Array[float] = []                              ## milliseconds of script in every frame
 var log_ := []
 var _stuck := 0.0
 var _last := Vector3.ZERO
@@ -44,11 +45,16 @@ func go(tree_: SceneTree) -> void:
 	hud.fingers.night = night
 	night.hud = hud
 	layer.add_child(hud)
-	night.over.connect(func(how: String) -> void: over = how)
+	night.over.connect(func(how: String) -> void:
+		over = how
+		if how == "done": hud.results.open(night.sum_up(), night.grade()))
 	Audio.play_song("night")
 	for q: Array in JSON.parse_string(a[1]):
 		await _step(q)
 	print("NIGHT ", JSON.stringify(night.count))
+	if costs.size() > 100:
+		costs.sort()
+		print("COST of a frame in scripts: half of them below %.1f ms, 95 of 100 below %.1f, the worst %.1f" % [costs[costs.size() / 2], costs[costs.size() * 95 / 100], costs[-1]])
 	for l: String in log_:
 		print(l)
 	tree.quit()
@@ -57,6 +63,7 @@ func go(tree_: SceneTree) -> void:
 func frame() -> void:
 	await tree.process_frame
 	t += DT
+	costs.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 
 
 func shot(name_ := "") -> void:

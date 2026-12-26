@@ -54,6 +54,7 @@ var _down := 0.0
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
 var carried := Vector3.ZERO                       ## by a belt
+var glance := Vector2.ZERO                        ## the picture looks past what the eye looks at: aside, up
 
 
 func _init() -> void:
@@ -250,6 +251,8 @@ func place_eye(dt: float) -> void:
 	var up := _eye + _dip * 0.16
 	up = lerpf(up, 0.55, _down * _down * (3.0 - 2.0 * _down))
 	var b := Basis.from_euler(Vector3(clampf(pitch + kick.y, -1.5, 1.5) + jig.y * 0.35, yaw + kick.x + jig.x * 0.35, _lean + jig.z * 0.25 + _down * 0.9))
+	if glance != Vector2.ZERO:
+		b = b * Basis(Vector3.UP, glance.x) * Basis(Vector3.RIGHT, glance.y)
 	cam.global_transform = Transform3D(b, Vector3(global_position.x, _y + up, global_position.z) + b * nod)
 
 

@@ -117,10 +117,15 @@ func tick(dt: float, cam: Camera3D) -> void:
 	sky.set_shader_parameter("moon", d)
 	var far := 330.0                                     # in front of the farthest towers, like in the opening picture
 	var p := cam.global_position + d * far
-	var b := Basis.looking_at(d, Vector3.UP)
+	var up := Vector3.UP
+	if close > 0.0:                                      # it turns its face so that you see it upright, however you hang in the air
+		up = up.slerp((cam.global_basis.y - d * cam.global_basis.y.dot(d)).normalized(), clampf(close * 2.5, 0.0, 1.0)) if up.dot(cam.global_basis.y) > -0.9 else cam.global_basis.y
+	var b := Basis.looking_at(d, up)
 	var c := close * close * (3.0 - 2.0 * close)
-	moon.global_transform = Transform3D(b.scaled(Vector3.ONE * far * lerpf(0.105, 0.50, c) / Moon.R), p)
+	var s := cam.get_viewport().get_visible_rect().size
+	var big := minf(0.42, 0.55 * s.x / maxf(s.y, 1.0))                              # as large as fits into the window
+	moon.global_transform = Transform3D(b.scaled(Vector3.ONE * far * lerpf(0.105, big, c) / Moon.R), p)
 	moon.shine = lerpf(1.5, 2.1, c)
 	var see := b.inverse() * -cam.global_basis.z
-	moon.gaze = Vector2(clampf(-see.x * 0.7, -1, 1), clampf(-0.9 - see.y * 0.4, -1, 1)) if stage == "one" else Vector2(0, -0.2)
+	moon.gaze = Vector2(clampf(-see.x * 0.7, -1, 1), clampf(-0.9 - see.y * 0.4, -1, 1)) if stage == "one" else Vector2(0.12 * sin(Stage.now * 0.7), -0.12 * (1.0 - close))
 	moon.tick(dt)

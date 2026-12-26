@@ -4,7 +4,7 @@ extends RefCounted
 ## brings the others while the game is already running (game/web/shell.html, tools/build_web.sh). Anywhere else everything
 ## is there from the start and nothing here does anything.
 
-const LIST := ["mixtape", "market", "harbour", "clockworks", "skyhook", "fortune", "loft"]
+const LIST := ["mixtape", "market", "harbour", "clockworks", "skyhook", "fortune", "loft", "night", "night2"]
 
 static var _here := {}
 static var _page: JavaScriptObject = null

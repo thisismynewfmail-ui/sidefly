@@ -91,6 +91,8 @@ var line := ""                                   ## the time line that runs
 var line_t := 0.0
 var bloom := 0.0
 var shown := 1.0                                 ## 0: both hands are out of the picture
+var put_away := false                            ## the shift is over: they sink out of it
+var _sunk := 0.0
 var blow := -1.0                                 ## seconds since the stamp was swung
 var can_stamp := false
 var near_plate := false                          ## a STAMP HERE is in front of you
@@ -276,6 +278,7 @@ func tick(dt: float) -> void:
 	var ahead := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.face(), p.face() + p.look_dir() * 1.7, NightPlace.WORLD | NightPlace.MOVING)) if gun != "" else {}
 	var near := 0.0 if ahead.is_empty() else clampf((1.65 - p.face().distance_to(ahead.position)) / 0.9, 0.0, 1.0)
 	_wall = lerpf(_wall, near * (1.0 - 0.5 * aim), 1.0 - exp(-dt * 12.0))
+	_sunk = move_toward(_sunk, 1.0 if put_away else 0.0, dt * 0.9)
 	if line != "":
 		_play(dt)
 	if blow >= 0.0:
@@ -456,7 +459,10 @@ func _draw_all(dt: float) -> void:
 	troupe.begin()
 	var c := postman.cam.global_transform
 	var k := tan(deg_to_rad(postman.cam.fov) * 0.5) / tan(deg_to_rad(FOV) * 0.5)
-	var root := c * Transform3D(Basis.from_scale(Vector3(k, k, 1.0) * NEARER), Vector3.ZERO)
+	var root := c * Transform3D(Basis.from_scale(Vector3(k, k, 1.0) * NEARER), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, -0.5 * _sunk * _sunk), Vector3(0, -0.75 * _sunk * _sunk, 0))
+	if _sunk >= 1.0:
+		troupe.flush()
+		return
 	var steady: float = 1.0 if bool(Game.setting("shake")) else 0.35
 	var a := postman._bob * TAU
 	var go := clampf(postman.speed_share * 1.2, 0.0, 1.0) * (1.0 - 0.88 * aim) * steady

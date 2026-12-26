@@ -156,7 +156,7 @@ async function unpack(id) {
 
 // --- what the game may ask of the page -------------------------------------------------------------------------------------
 
-const PARCELS = Object.keys(SIZES).filter(n => n.startsWith('parcels/')).map(n => n.slice(8, -4));
+const PARCELS = Object.keys(SIZES).filter(n => n.startsWith('parcels/')).map(n => n.slice(8, -4)).sort((a, b) => a.startsWith('night') - b.startsWith('night'));      // the night shift comes last, unless somebody wakes the Moon
 let queue = [...PARCELS], busy = false, up = null;
 async function deliver() {
 	if (busy || !up) return;

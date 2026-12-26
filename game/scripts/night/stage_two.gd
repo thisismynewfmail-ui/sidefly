@@ -103,6 +103,10 @@ func before(i: int) -> void:
 	_tube_on = false
 	tube = 0.0
 	hatch = 0.0
+	night.air.close = 0.0
+	night.postman.glance = Vector2.ZERO
+	may_look = true
+	night.arms.put_away = false
 	_rise = -1.0
 	_ride = -1.0
 	_storm_mat.set_shader_parameter("since", -1.0)
@@ -291,12 +295,12 @@ func _moon(r: int) -> void:
 	h.say("Eleven thousand letters. I will read every single one.")
 	await wait(2.6, r)
 	h.want = 0.0
+	may_look = false
+	night.arms.put_away = true
 	p.frozen = true
 	p.riding = true                                         # and you come along
 	_rise = 0.0
-	await until(func() -> bool: return _rise > 8.6, r, 14.0)
-	h.white = 1.0
-	await wait(0.8, r)
+	await until(func() -> bool: return _rise > 9.4, r, 14.0)
 	night.over.emit("done")
 
 
@@ -403,11 +407,20 @@ func tick(dt: float) -> void:
 		var from := p.global_position
 		var u := _rise
 		var a := atan2(from.z - mid.z, from.x - mid.x) + dt * (0.35 + 0.10 * u)
-		var rr := lerpf(Vector2(from.x - mid.x, from.z - mid.z).length(), 9.0, 1.0 - exp(-dt * 0.8))
-		var y := from.y + dt * (0.7 + 1.15 * u + 0.16 * u * u)
+		var out := lerpf(9.5, 5.2, smoothstep(24.0, 38.0, from.y))            # round the tube, then with it through the hatch
+		var rr := lerpf(Vector2(from.x - mid.x, from.z - mid.z).length(), out, 1.0 - exp(-dt * 1.3))
+		var y := from.y + dt * (0.7 + 1.15 * u + 0.16 * u * u) * (1.0 - smoothstep(7.6, 10.0, u))
+		night.air.close = clampf((u - 2.4) / 6.6, 0.0, 1.0)
 		p.global_position = Vector3(mid.x + cos(a) * rr, y, mid.z + sin(a) * rr)
-		p.yaw = lerp_angle(p.yaw, atan2(-(mid.x - p.global_position.x), -(mid.z - p.global_position.z)), 1.0 - exp(-dt * 0.9))
-		p.pitch = lerpf(p.pitch, 1.05, 1.0 - exp(-dt * 0.55))
+		# first the eye follows the letters round the tube, then there is only the Moon
+		var m := (NightAir.MOON.two as Vector3).normalized()
+		var see := smoothstep(4.0, 7.0, u)
+		p.yaw = lerp_angle(p.yaw, lerp_angle(atan2(-(mid.x - p.global_position.x), -(mid.z - p.global_position.z)), atan2(-m.x, -m.z), see), 1.0 - exp(-dt * lerpf(0.9, 2.4, see)))
+		p.pitch = lerpf(p.pitch, lerpf(1.18, asin(m.y) - 0.10, see), 1.0 - exp(-dt * lerpf(0.60, 1.8, see)))
+		if night.done:                                         # the board needs a place beside the Moon, or below it
+			var wide := night.hud.size.x / maxf(night.hud.size.y, 1.0)
+			var k := tan(deg_to_rad(p.cam.fov) * 0.5)
+			p.glance = p.glance.lerp(Vector2(atan(0.46 * wide * k), 0.06) if wide > 1.25 else Vector2(0.0, -atan(0.42 * k)), 1.0 - exp(-dt * 1.7))
 	var e := p.global_position
 	if e.x < 24.0 and _ride < 0.0:
 		night.sound.hum("hall", "n_hall", Vector3(0, 9, -24), 0.55)
@@ -600,7 +613,7 @@ func _make_storm() -> void:
 		var h := r.randf_range(0.8, 30.0)
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 		mm.set_instance_color(i, Color.WHITE)
-		mm.set_instance_custom_data(i, Color(r.randf(), h, r.randf_range(0.0, 3.2) + h * 0.05, r.randf()))
+		mm.set_instance_custom_data(i, Color(r.randf(), h, r.randf_range(0.0, 3.2) + h * 0.05 + (r.randf_range(0.0, 9.0) if i % 3 == 0 else 0.0), r.randf()))      # some take their time
 	storm.multimesh = mm
 	_storm_mat = ShaderMaterial.new()
 	_storm_mat.shader = load("res://shaders/night/storm.gdshader")

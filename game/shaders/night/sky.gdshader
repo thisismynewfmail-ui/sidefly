@@ -36,13 +36,15 @@ void fragment() {
 	float sheet = floor(q.x * 1.0);
 	c *= 0.985 + 0.03 * hash1(sheet) - 0.10 * smoothstep(0.012, 0.0, abs(fract(q.x) - 0.5) * 2.0 - 0.988);
 	// stars: holes with a bit of foil behind them
-	vec2 sp = vec2(az * 60.0, el * 11.0 / max(sqrt(1.0 - el * el), 0.25));
+	vec3 a = abs(d);
+	vec2 sp = a.y >= max(a.x, a.z) ? d.xz / a.y + 9.0 : (a.x >= a.z ? d.zy / a.x + 23.0 + 6.0 * sign(d.x) : d.xy / a.z + 51.0 + 6.0 * sign(d.z));      // on the six sides of a box: nowhere do they crowd
+	sp *= 13.0;
 	vec2 id = floor(sp);
 	float h = hash2(id);
-	vec2 at = fract(sp) - 0.5 - (vec2(hash2(id + 7.1), hash2(id + 3.3)) - 0.5) * 0.7;
-	at.x *= TAU / 60.0 * 11.0 * sqrt(max(1.0 - el * el, 0.05));
+	vec2 at = fract(sp) - 0.5 - (vec2(hash2(id + 7.1), hash2(id + 3.3)) - 0.5) * 0.8;
 	float tw = 0.7 + 0.3 * sin(g_time * (1.0 + 2.0 * h) + h * 40.0);
-	c += vec3(1.0, 0.94, 0.80) * smoothstep(0.075 * h + 0.02, 0.0, length(at)) * step(0.55, h) * tw * stars * smoothstep(0.05, 0.35, el) * 1.3;
+	float big = (h - 0.45) / 0.55;
+	c += vec3(1.0, 0.94, 0.80) * smoothstep(0.018 + 0.045 * big * big * big, 0.0, length(at)) * step(0.45, h) * tw * stars * smoothstep(0.05, 0.35, el) * 1.5;
 	// clouds, three sheets of tissue
 	for (int i = 0; i < 3; i++) {
 		float k = float(i);

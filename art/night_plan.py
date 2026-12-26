@@ -374,22 +374,22 @@ Q.box("hall.crate_e", -9.4, -7.0, 31.0, 33.4, 0, 1.9)
 for i, (x, y) in enumerate(((-8.4, 8.6), (17.8, 9.0), (-17.6, 22.4), (6.6, 19.0))):
     Q.drum("hall.column_%d" % i, x, y, 0, 0.95, 21)
 Q.drum("hall.sorter", 0, 34.0, 0, 2.6, 8.6, "tin")                                      # she sorts. Eight arms, one face, no hurry
-Q.ramp("hall.stairs", -23, -19.4, 17.6, 30, 0, F1, "+y", "wood")
-Q.ramp("hall.stairs_rail", -19.4, -19.1, 17.6, 30, 1.2, F1 + 1.2, "+y", "wood", 1.2)     # a banister all the way up
+Q.ramp("hall.stairs", -23, -19.4, 20.0, 30, 0, F1, "+y", "wood")
+Q.ramp("hall.stairs_rail", -19.4, -19.1, 20.0, 30, 1.2, F1 + 1.2, "+y", "wood", 1.2)     # a banister all the way up
 Q.box("hall.gallery_w", -23, -19, 30, 42, F1 - 0.5, F1, "tin")
 Q.box("hall.gallery_n", -19, 23, 37.6, 42, F1 - 0.5, F1, "tin")
 Q.box("hall.rail_w", -19.2, -19, 30, 37.6, F1, F1 + 1.2, "tin")
 Q.box("hall.rail_n", -19, 23, 37.6, 37.8, F1, F1 + 1.2, "tin")
 for i, x in enumerate((-10, 0, 10, 20)):
     Q.drum("hall.gallery_leg_%d" % i, x, 38, 0, 0.35, F1 - 0.5, "tin")
-Q.mover("hall.shutter", -23, -19.4, 17.3, 17.6, 0, 5.2, "tin", opens="up")
+Q.mover("hall.shutter", -23, -19.4, 19.7, 20.0, 0, 5.2, "tin", opens="up")
 Q.mover("hall.post_door", 23.2, 23.6, 38, 41.6, F1, F1 + 4.6, "tin", opens="split")
 for i, x in enumerate((-7.0, 0.0, 7.0)):
     Q.mark("hall.stamper_%d" % i, x, 14, 1.1, 0)                                           # comes down on the belt from z 9, 3.2 square
 Q.mark("hall.landing", 0, 4.6, 0, 0)
 Q.mark("hall.sorter", 0, 34.0, 8.6, 180)
 Q.mark("hall.holes", 0, 42, 0, 180, cols=16, rows=6, cell=[2.875, 2.15])                   # the wall of pigeonholes: x -23 .. 23, z 0 .. 13
-Q.mark("hall.plate", -18.7, 16.6, 2.3, 180)                                                # STAMP HERE, on a post of its own beside the shutter
+Q.mark("hall.plate", -18.6, 19.3, 2.3, -120)                                               # STAMP HERE, on a post of its own beside the shutter
 Q.mark("hall.post_plate", 22.7, 36.9, F1 + 2.3, 90)
 Q.mark("hall.foe_a", -18, 10, 0, 200)
 Q.mark("hall.foe_b", 19, 13, 0, 150)
