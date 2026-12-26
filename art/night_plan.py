@@ -363,6 +363,7 @@ Q.box("hall.floor", -24, 24, -1, 43, -1, 0, "wood")
 Q.room("hall.wall", -23, 23, 0, 42, 0, 21, [("s", -2.6, 2.6, 7.4), ("e", 38, 41.6, F1 + 4.6)])
 Q.box("hall.wall_e_low", 23, 24, 38, 41.6, 0, F1)
 Q.box("hall.chute_block", -2.6, 2.6, -1.4, -1.0, 0, 7.4, "film", only="player")
+Q.ramp("hall.tongue", -2.1, 2.1, 0, 3.1, 1.7, 2.8, "-y", "plastic", 1.7)             # the end of the chute sticks out into the hall
 Q.box("hall.belt_a", -23, 23, 12, 16, 0, 1.1, "tin", belt=[-2.6, 0])                  # runs west, under the stampers
 Q.box("hall.belt_b", -23, 23, 25, 29, 0, 1.1, "tin", belt=[2.6, 0])                   # runs east
 Q.ramp("hall.over_a_up", -15, -11, 8.0, 11.0, 0, 2.0, "+y", "wood")
