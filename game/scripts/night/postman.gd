@@ -20,6 +20,7 @@ const AIMING := 5.4
 const SNEAK := 4.6
 const PULL := 25.0                               ## gravity: things fall fast here, that keeps jumps snappy
 const HOP := 8.6
+const STEP := 0.52                               ## what one walks up without thinking
 
 var keys: NightKeys
 var cam: Camera3D
@@ -211,7 +212,27 @@ func move(dt: float) -> void:
 	place_eye(dt)
 
 
+## A kerb, a step, the edge of a pallet: up, on, and down again, without having to jump.
+func _climb(dt: float) -> void:
+	var way := Vector3(velocity.x, 0, velocity.z) * dt
+	if not is_on_floor() or way.length() < 0.004 or velocity.y > 0.1 or not test_move(global_transform, way):
+		return
+	if test_move(global_transform, Vector3(0, STEP, 0)):
+		return
+	var up := global_transform.translated(Vector3(0, STEP, 0))
+	var on := way.normalized() * maxf(way.length(), 0.14)
+	if test_move(up, on):
+		return
+	up = up.translated(on)
+	var hit_ := KinematicCollision3D.new()
+	if test_move(up, Vector3(0, -STEP, 0), hit_) and hit_.get_normal().y > 0.72:
+		var rise := up.origin.y + hit_.get_travel().y - global_position.y
+		if rise > 0.03:
+			global_position = up.origin + hit_.get_travel() - on + way
+
+
 func _part(dt: float) -> void:
+	_climb(dt)
 	# move_and_slide() takes the length of the frame it is called in: hand it the share it should have
 	var k := dt / maxf(get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time(), 0.0001)
 	velocity *= k
@@ -228,7 +249,7 @@ func _roof() -> bool:
 ## Where the eye is: on steps it glides, it nods with every pace, dips after a jump and leans a little into a sidestep.
 func place_eye(dt: float) -> void:
 	var y := global_position.y
-	_y = y if absf(y - _y) > 0.9 or dt <= 0.0 and _shake <= 0.0 and _y == 0.0 else lerpf(_y, y, 1.0 - exp(-dt * 16.0)) if is_on_floor() else y
+	_y = y if absf(y - _y) > 1.1 or dt <= 0.0 and _shake <= 0.0 and _y == 0.0 else lerpf(_y, y, 1.0 - exp(-dt * 16.0)) if is_on_floor() else y
 	if riding:
 		_y = y
 	if dt > 0.0:

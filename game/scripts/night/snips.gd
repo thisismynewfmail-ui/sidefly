@@ -29,6 +29,7 @@ var _ring := 0.0
 var _heat := 0.0                                  ## the rivet glows: now!
 var _flinch := 0.0
 var _side := 1.0
+var _good := Vector3.ZERO                         ## where it last stood safely
 
 
 func setup(owner_: Night, at: Vector3, more := {}) -> void:
@@ -41,6 +42,7 @@ func setup(owner_: Night, at: Vector3, more := {}) -> void:
 	L = night.number("snips", "tip", 2.05)
 	UP = absf(night.joint("snips", "eye_left", Vector3(0.4, 1.45, 0)).y)
 	foot = night.ways.floor_at(at)
+	_good = foot
 	turn = float(more.get("yaw", 0.0))
 	theta = 0.9
 	want = 0.9
@@ -67,7 +69,8 @@ func _stand() -> void:
 		lift = sin(_step * PI)
 	var other := foot + e * d
 	if _step < 0.0 or lift < 0.12:
-		other.y = lerpf(night.ways.floor_at(other + Vector3(0, 0.8, 0), 0.8, 3.0).y, foot.y + 0.3 * lift, lift * 8.0) if _step < 0.0 else other.y
+		other.y = lerpf(night.ways.floor_at(other + Vector3(0, 0.8, 0), 0.8, 3.0).y if night.ways.ground_below(other) else foot.y, foot.y + 0.3 * lift, lift * 8.0) if _step < 0.0 else other.y
+		other.y = clampf(other.y, foot.y - 0.7, foot.y + 0.7)
 	other.y += 0.34 * lift
 	var x := (other - foot).normalized() * _which
 	var up := Vector3.UP - x * Vector3.UP.dot(x)
@@ -126,7 +129,7 @@ func think(dt: float) -> void:
 			_free.origin += velocity * dt
 			var to := velocity.normalized()
 			var y := -to
-			var z := y.cross(Vector3.UP).normalized().rotated(y, t * 13.0)
+			var z := y.cross(Vector3.UP if absf(y.y) < 0.98 else Vector3.RIGHT).normalized().rotated(y, t * 13.0)
 			_free.basis = Basis(y.cross(z), y, z).orthonormalized()
 			want = 0.22 + 0.20 * sin(t * 40.0)
 			var tip := _free * Vector3(0, -L, 0)
@@ -136,9 +139,15 @@ func think(dt: float) -> void:
 				night.postman.shove(to * Vector3(8, 0, 8) + Vector3(0, 3, 0))
 				say("n_sn_snap", 0.9)
 			var f := night.ways.floor_at(tip + Vector3(0, 1.4, 0), 1.0, 6.0)
-			if tip.y < f.y - 0.32 or t > 2.0:
+			var deep := night.ways.ground_below(tip + Vector3(0, 1.4, 0), 1.0, 6.0) and tip.y < f.y - 0.32
+			if deep:
 				_free.origin.y += f.y - 0.32 - tip.y
 				_stick()
+			elif t > 1.8:                                     # over the edge: it comes down again where it was
+				_aim = _good
+				_free = Transform3D(Basis(Vector3.UP, turn), _good + Vector3(0, 20.0, 0))
+				velocity = Vector3.ZERO
+				go("fall")
 			elif not night.ways.open_line(_free.origin, _free.origin + velocity * dt * 2.0 + to * 0.5):
 				velocity = Vector3(0, minf(velocity.y, -9.0), 0)
 		"stuck":                                              # deep in the floor. The rivet, quick!
@@ -185,6 +194,8 @@ func _walk(dt: float, far: float) -> void:
 	want = lerpf(0.98, 1.12, rage)
 	if _step < 0.0:
 		_stand()
+		if night.ways.ground_below(foot):
+			_good = foot
 		if t > 0.06 and _decide(far):
 			return
 		if t > 0.05:
@@ -222,11 +233,17 @@ func _begin_step(far: float) -> void:
 	if h == Vector3.ZERO:
 		h = _dir(turn)
 	var to := atan2(-h.z, h.x)
-	for tries in 4:                                            # not through a wall
+	var ok := false
+	for tries in 7:                                            # not through a wall, and not over the edge
 		var d := _dir(to)
-		if night.ways.open_line(foot + Vector3(0, 1.6, 0), foot + Vector3(0, 1.6, 0) + d * (2.0 * L * sin(want * 0.5) + 0.7)):
+		var long := 2.0 * L * sin(want * 0.5)
+		if night.ways.open_line(foot + Vector3(0, 1.6, 0), foot + Vector3(0, 1.6, 0) + d * (long + 0.7)) and night.ways.ground_below(foot + d * long, 1.4, 1.6):
+			ok = true
 			break
-		to += 0.9 * (_side if tries % 2 == 0 else -_side * (tries + 1))
+		to += 0.9 * (_side if tries % 2 == 0 else -_side) * (tries + 1)
+	if not ok:                                                 # nowhere to go: then through the air
+		go("coil")
+		return
 	_turn_from = turn
 	var by := wrapf(to - turn, -PI, PI)
 	if absf(by) > 0.4 and signf(by) != _which:                 # the free leg always comes round the same side

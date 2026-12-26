@@ -179,7 +179,7 @@ func swing() -> void:
 
 ## Turns the view into where shots go: first the keys, then the shot, then the picture. Returns true if something went off.
 func think(dt: float, keys: NightKeys) -> void:
-	_cool -= dt
+	_cool = maxf(_cool, 0.0) - dt if _cool > 0.0 else -dt      # what is left of the last frame counts: the same rhythm on every machine
 	flash_t += dt
 	bloom = maxf(bloom - dt * (float(GUNS[gun].calm) if gun != "" else 5.0) * 0.55, 0.0)
 	if keys.just("stamp"):
@@ -227,7 +227,7 @@ func think(dt: float, keys: NightKeys) -> void:
 func _shoot(d: Dictionary) -> void:
 	line = "" if line == "admire" or line_t > float(LINES[line].get("free", 0.0) if line != "" else 0.0) else line
 	left[gun] = int(left[gun]) - 1
-	_cool = d.gap
+	_cool += float(d.gap)
 	var w := (d.wide as Vector2).lerp(d.aimed, aim)
 	var spread := deg_to_rad(lerpf(w.x, w.y, clampf(bloom, 0.0, 1.0)) * (1.0 + 0.5 * postman.speed_share * (1.0 - aim)))
 	var b := postman.cam.global_basis
@@ -263,7 +263,7 @@ func _shoot(d: Dictionary) -> void:
 func tick(dt: float) -> void:
 	var p := postman
 	# the body
-	_run = move_toward(_run, 1.0 if p.running and p.speed_share > 0.55 and not busy() and blow < 0.0 and _cool < -0.18 else 0.0, dt * 5.0)
+	_run = move_toward(_run, 1.0 if p.running and p.speed_share > 0.55 and not busy() and blow < 0.0 and flash_t > 0.22 else 0.0, dt * 5.0)
 	_breath += dt
 	var t := Vector2(p.keys.turn.x, p.keys.turn.y) / maxf(dt, 0.004)
 	_sway_v += ((-t * 0.011).limit_length(0.075) - _sway) * 230.0 * minf(dt, 0.03) - _sway_v * 21.0 * minf(dt, 0.03)

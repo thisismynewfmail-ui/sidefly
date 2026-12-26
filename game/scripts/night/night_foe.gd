@@ -21,6 +21,7 @@ var worth := 1.0                                  ## how much of the fight it is
 var seed_ := 0.0
 var way := PackedVector3Array()
 var _way_t := 0.0
+var _lost := 0.0                                  ## seconds on some ledge or in some yard from which there is no way to you
 var _talk_t := 0.0
 
 
@@ -63,6 +64,15 @@ func sees_you(from := Vector3(0, 1.6, 0)) -> bool:
 	return night.ways.open_line(global_position + from, your_face() - Vector3(0, 0.3, 0))
 
 
+## Fallen off the roof, and no way back up. Nobody has to go looking for such a one.
+func lost(dt: float, high := 3.5) -> bool:
+	if absf(you().y - global_position.y) > high and is_on_floor() and not night.ways.linked(global_position, you()):
+		_lost += dt
+	else:
+		_lost = 0.0
+	return _lost > 2.5
+
+
 ## Which way to go to get to a place: straight if one can see it, else along the net.
 func heading(to: Vector3, dt: float, high := 0.9) -> Vector3:
 	_way_t -= dt
@@ -73,8 +83,7 @@ func heading(to: Vector3, dt: float, high := 0.9) -> Vector3:
 			way = PackedVector3Array([to])
 		else:
 			way = night.ways.way(here, to)
-	while way.size() > 1 and Vector2(way[0].x - here.x, way[0].z - here.z).length() < 1.1:
-		way.remove_at(0)
+	way = night.ways.follow(here, way)
 	if way.is_empty():
 		return Vector3.ZERO
 	var d := way[0] - here

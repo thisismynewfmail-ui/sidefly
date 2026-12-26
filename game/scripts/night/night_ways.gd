@@ -55,12 +55,17 @@ func _init(place: NightPlace) -> void:
 		var i: int = _cells[key]
 		var p := star.get_point_position(i)
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
-			for up in range(-2, 3):
+			for up in range(-3, 4):
 				var k := key + Vector3i(d.x, up, d.y)
 				if _cells.has(k):
 					var j: int = _cells[k]
 					var o := star.get_point_position(j)
-					if absf(o.y - p.y) < 0.95 and _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), o + Vector3(0, 1.0, 0), NightPlace.WORLD)).is_empty():
+					if absf(o.y - p.y) < 1.6 and _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), o + Vector3(0, 1.0, 0), NightPlace.WORLD)).is_empty():
+						if absf(o.y - p.y) > 0.42:                  # more than a kerb: only if it goes up evenly
+							var mid := p.lerp(o, 0.5)
+							var h := _space.intersect_ray(PhysicsRayQueryParameters3D.create(mid + Vector3(0, 1.0, 0), mid - Vector3(0, 1.5, 0), NightPlace.WORLD))
+							if h.is_empty() or absf(h.position.y - mid.y) > 0.30:
+								continue
 						star.connect_points(i, j)
 
 
@@ -127,6 +132,17 @@ func way(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return p
 
 
+## The same way without the corners one has passed. A corner is only cut on level ground where nothing stands in it, not even a kerb.
+func follow(here: Vector3, way_: PackedVector3Array) -> PackedVector3Array:
+	while way_.size() > 1:
+		var d := Vector2(way_[0].x - here.x, way_[0].z - here.z).length()
+		if d < 0.5 or d < 1.35 and absf(way_[1].y - here.y) < 0.3 and open_line(here + Vector3(0, 0.45, 0), way_[1] + Vector3(0, 0.45, 0), NightPlace.WORLD):
+			way_.remove_at(0)
+		else:
+			break
+	return way_
+
+
 ## Somewhere to stand near this spot, so far away from it.
 func spot_near(at: Vector3, near: float, far: float, see_from := Vector3.INF) -> Vector3:
 	var best := at
@@ -146,6 +162,16 @@ func spot_near(at: Vector3, near: float, far: float, see_from := Vector3.INF) ->
 
 func open_line(a: Vector3, b: Vector3, mask := NightPlace.WORLD | NightPlace.MOVING) -> bool:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask)).is_empty()
+
+
+## Is there anything to stand on below this place?
+func ground_below(p: Vector3, up := 1.0, down := 2.5) -> bool:
+	return not _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, up, 0), p - Vector3(0, down, 0), NightPlace.WORLD | NightPlace.MOVING)).is_empty()
+
+
+## Can one walk from here to there at all?
+func linked(a: Vector3, b: Vector3) -> bool:
+	return _land(a) == _land(b)
 
 
 func floor_at(p: Vector3, up := 1.5, down := 12.0) -> Vector3:

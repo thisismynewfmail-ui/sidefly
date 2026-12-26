@@ -382,6 +382,9 @@ func _draw_ammo(s: Vector2, a: float) -> void:
 	var most := int(NightArms.GUNS[arms.gun].room)
 	var right := s.x - 52.0
 	var y := s.y - 86.0 + 130.0 * (1.0 - a)
+	if Ui.fingers:                                            # down there are the thumbs
+		right = s.x - 140.0
+		y = 66.0 - 130.0 * (1.0 - a)
 	var low := n <= most * 0.2
 	var r := Rect2(right - 316.0, y - 50.0, 316.0, 100.0)
 	Ui.shadow(self, r, Vector2(6, 12), 0.40 * a, 0.6)

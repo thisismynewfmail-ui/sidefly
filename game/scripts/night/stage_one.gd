@@ -440,6 +440,8 @@ func tick(dt: float) -> void:
 	super.tick(dt)
 	_tick_box(dt)
 	_tick_sign(dt)
+	if beats[beat] in ["sign", "duel"] and night.postman.global_position.y < 2.6 and (beats[beat] == "sign" or night.foes.alive() > 0 or not night.place.inside("plaza.in", night.postman.global_position + Vector3(0, 0.6, 0)) and night.postman.is_on_floor() and night.postman.global_position.z > -100.0):
+		fetch(homes[beats[beat]])
 	_tick_lorries(dt)
 	_tick_crate(dt)
 	_flap_v += (-_flap * 120.0 - _flap_v * 4.0) * dt

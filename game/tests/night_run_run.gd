@@ -28,13 +28,26 @@ var _hop := 0.0
 
 
 func go(tree_: SceneTree) -> void:
-	tree = tree_
-	Game.can_save = false
-	RenderingServer.render_loop_enabled = false
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	if a.size() > 2:
 		seed(int(a[2]))
+	setup(tree_)
+	for q: Array in JSON.parse_string(a[1]):
+		await _step(q)
+	print("NIGHT ", JSON.stringify(night.count))
+	if costs.size() > 100:
+		costs.sort()
+		print("COST of a frame in scripts: half of them below %.1f ms, 95 of 100 below %.1f, the worst %.1f" % [costs[costs.size() / 2], costs[costs.size() * 95 / 100], costs[-1]])
+	for l: String in log_:
+		print(l)
+	tree.quit()
+
+
+func setup(tree_: SceneTree) -> void:
+	tree = tree_
+	Game.can_save = false
+	RenderingServer.render_loop_enabled = false
 	Ui.fingers = false
 	night = Night.new()
 	tree.root.add_child(night)
@@ -49,15 +62,6 @@ func go(tree_: SceneTree) -> void:
 		over = how
 		if how == "done": hud.results.open(night.sum_up(), night.grade()))
 	Audio.play_song("night")
-	for q: Array in JSON.parse_string(a[1]):
-		await _step(q)
-	print("NIGHT ", JSON.stringify(night.count))
-	if costs.size() > 100:
-		costs.sort()
-		print("COST of a frame in scripts: half of them below %.1f ms, 95 of 100 below %.1f, the worst %.1f" % [costs[costs.size() / 2], costs[costs.size() * 95 / 100], costs[-1]])
-	for l: String in log_:
-		print(l)
-	tree.quit()
 
 
 func frame() -> void:
@@ -299,6 +303,11 @@ func _bot() -> void:
 			if night.arms.near_plate and fmod(t, 0.8) < DT: night.keys.down("stamp")
 		if walk != Vector3.ZERO and look_at_ == Vector3.INF:
 			look_at_ = you + walk * 6.0
+	if sees and walk != Vector3.ZERO and p.is_on_floor():          # nobody dances off a roof
+		for k in 6:
+			if night.ways.ground_below(p.global_position + walk.normalized() * 2.0, 0.6, 2.2): break
+			walk = walk.rotated(Vector3.UP, 1.05 * _side)
+			if k == 0: _side = -_side
 	if look_at_ != Vector3.INF:
 		var d := (look_at_ - you).normalized()
 		var yaw := atan2(-d.x, -d.z)
@@ -333,7 +342,7 @@ func _to(where: Vector3) -> Vector3:
 	if _way_t <= 0.0 or _way.is_empty():
 		_way_t = 0.5
 		_way = night.ways.way(here, where)
-	while _way.size() > 1 and Vector2(_way[0].x - here.x, _way[0].z - here.z).length() < 1.2: _way.remove_at(0)
+	_way = night.ways.follow(here, _way)
 	if _way.is_empty(): return Vector3.ZERO
 	var d := (_way[0] - here) * Vector3(1, 0, 1)
 	return d.normalized() if d.length() > 0.15 else Vector3.ZERO

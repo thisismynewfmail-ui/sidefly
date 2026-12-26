@@ -123,6 +123,9 @@ func _roll(dt: float, far: float) -> void:
 	velocity = Vector3(flat.x, velocity.y - 24.0 * dt, flat.z)
 	var before := velocity
 	move_and_slide()
+	if lost(dt) or global_position.y < -12.0:
+		hurt(999.0, "fall", middle, Vector3.DOWN, {"done": true})
+		return
 	if is_on_floor():
 		if before.y < -3.0:                              # it is a ball: it bounces
 			velocity.y = -before.y * 0.42

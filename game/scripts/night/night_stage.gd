@@ -101,6 +101,7 @@ func broke(_q: NightScenery.Thing, _what: String) -> void:
 
 func play(i: int) -> void:
 	run += 1
+	_fetching = false
 	_go(i, run)
 
 
@@ -183,6 +184,26 @@ func again() -> void:
 	night.hud.black = 0.0
 	night.sound.flat("n_back", 0.8)
 	play(beat)
+
+
+## Over the edge, with somebody still up there: a blink, and you stand where it began.
+func fetch(mark: String) -> void:
+	if _fetching or not night.postman.alive:
+		return
+	_fetching = true
+	var r := run
+	night.hud.black = 1.0
+	await wait(0.42, r)
+	night.postman.health = maxf(night.postman.health - 15.0, 20.0)
+	var h := night.postman.health
+	stand(mark)
+	night.postman.health = h
+	night.sound.flat("n_back", 0.7)
+	await wait(0.08, r)
+	night.hud.black = 0.0
+	_fetching = false
+
+var _fetching := false
 
 
 func stand(mark: String) -> void:
