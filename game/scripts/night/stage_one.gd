@@ -85,6 +85,7 @@ func prepare() -> void:
 	for d in leaves:
 		d.stiff = 60.0
 		d.damp = 7.0
+		d.wide = deg_to_rad(171.0)                                  # flung back against the house: nothing before your eyes but the great sign
 	office = [leaf("plaza.door_w", "dlo_door", 1, Vector3(11, 146.5, 1.6), 180.0, 1.0), leaf("plaza.door_e", "dlo_door_r", 1, Vector3(19, 146.5, 1.6), 180.0, -1.0)]
 	for d in office:
 		d.stiff = 2.6

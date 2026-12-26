@@ -29,6 +29,7 @@ void fragment() {
 	float el = d.y;
 	vec3 c = mix(linear(low.rgb), linear(mid.rgb), smoothstep(-0.06, 0.30, el));
 	c = mix(c, linear(top.rgb), smoothstep(0.22, 0.85, el));
+	c = mix(c, linear(top.rgb) * vec3(0.95, 0.70, 1.0) + linear(low.rgb) * 0.012, smoothstep(0.0, -0.16, el));      // below the horizon: down between the houses it is dark
 	vec2 q = vec2(az * 9.0, el * 1.9);
 	vec4 f = texture(fibre, q * 1.1);
 	c *= 0.96 + 0.08 * f.r + 0.05 * (f.g - 0.5);
@@ -49,7 +50,7 @@ void fragment() {
 	for (int i = 0; i < 3; i++) {
 		float k = float(i);
 		float e = 0.05 + 0.13 * k + 0.20 * (torn((az + g_time * 0.00025 * (1.0 + k)) * (22.0 - 5.0 * k), 11.0 * k + 3.0) - 0.45);
-		float edge = smoothstep(0.006, -0.006, el - e);
+		float edge = smoothstep(0.006, -0.006, el - e) * smoothstep(-0.20, -0.02, el);
 		float rim = smoothstep(0.022, 0.0, abs(el - e)) * edge;
 		vec3 cc = linear(cloud.rgb) * (0.65 + 0.28 * k);
 		c = mix(c, cc * (0.9 + 0.2 * f.b), edge * cloud.a * (0.85 - 0.22 * k));
