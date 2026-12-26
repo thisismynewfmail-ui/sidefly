@@ -249,6 +249,8 @@ P.box("house.wall_hall_w", -17, -16, 64, 72, 0, 12.4)
 P.box("house.wall_mid", -12, -4, 67.8, 68.2, UP, 4.3, "wood")                       # between the flights, a banister on top
 P.box("house.wall_under", -4.2, -4, 68, 72, 0, B1 - 0.4)                              # nothing behind the stairs
 P.box("house.wall_close", -4, 0, 67.8, 68.2, B1, B1 + 1.3, "wood")                    # banister of the top landing
+P.box("house.wall_cloak", -4.2, 0, 67.8, 68.2, UP, B1 - 0.4)                              # the cloakroom below the top landing is closed
+P.ramp("house.banister", -12, -4, 67.8, 68.2, 4.4, B1 + 1.2, "+x", "wood", 1.2)
 P.box("house.wall_party_s1", -19, -3.8, 72, 72.6, 0, 12.4)
 P.box("house.wall_party_s2", -0.8, 0, 72, 72.6, 0, 12.4)
 P.box("house.wall_party_s_top", -3.8, -0.8, 72, 72.6, B1 + 4.2, 12.4)
@@ -263,7 +265,7 @@ P.box("house.piano", -12.6, -8.8, 85.8, 87.6, B1, B1 + 2.3, "wood")             
 P.box("house.stool", -16.4, -14.8, 79.2, 80.8, B1, B1 + 1.0, "wood")
 P.mover("house.front_door", -0.3, 0.1, 64.4, 67.6, UP, 4.6, "wood", opens="swing")
 P.mover("house.party_door", -3.8, -0.8, 72.15, 72.45, B1, B1 + 4.2, "wood", opens="swing")
-P.mover("house.balcony_door", -7.4, -3.8, 87.85, 88.15, B1, B1 + 4.4, "wood", opens="burst")
+P.mover("house.balcony_door", -7.4, -3.8, 88.3, 88.6, B1, B1 + 4.4, "wood", opens="burst")
 P.mark("house.present", -15.6, 80, B1 + 1.0, -90)                                       # the Double Popper is in it
 P.mark("house.flap", -18, 84.4, B1 + 2.6, -90)                                          # the letter flap by the fireplace, 1.6 wide
 P.mark("house.hearth", -18, 78.6, B1, -90)                                              # the fireplace, 4 wide
@@ -277,6 +279,7 @@ P.mark("respawn.house", -2.4, 74.4, B1, 60)
 P.area("roof", -9, 52, 78, 113, B1, 34, "night_b")
 P.box("roof.balcony", -9.4, 0, 88.4, 95, B1 - 0.6, B1, "wood")
 P.box("roof.balcony_wall", -10.4, -9.4, 88.4, 95, 0, 14)
+P.box("roof.deckchairs", -9.4, -7.6, 89.4, 93.4, B1, B1 + 1.2, "cloth")
 P.box("roof.balcony_n", -10.4, 0, 95, 95.4, B1 - 0.6, B1 + 1.25, "wood")                 # railings one can look over
 P.box("roof.balcony_e", -0.4, 0, 88.4, 89.6, B1, B1 + 1.25, "wood")
 P.box("roof.balcony_e2", -0.4, 0, 93.8, 95, B1, B1 + 1.25, "wood")
@@ -320,6 +323,8 @@ P.box("plaza.front_e", 19, 39, 146, 149, 0, 38)
 P.box("plaza.front_top", 11, 19, 146, 149, 12, 38)
 for i, x in enumerate((5.6, 9.4, 20.6, 24.4)):
     P.drum("plaza.column_%d" % i, x, 142.6, 1.6, 0.9, 12.5)
+P.box("plaza.lion_w", 1.15, 3.85, 135.6, 139.8, 0, 3.5)
+P.box("plaza.lion_e", 26.15, 28.85, 135.6, 139.8, 0, 3.5)
 P.box("plaza.monument_foot", 10, 20, 114, 121.6, 0, 1.1)                                        # The First Dispenser, a monument
 P.box("plaza.monument", 11.2, 18.8, 115.8, 119.8, 1.1, 6.4, "plastic")
 P.turned("plaza.crates_a", 0.6, 109.6, 0, 3.4, 2.6, 2.4, 24)
