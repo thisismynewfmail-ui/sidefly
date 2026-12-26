@@ -40,6 +40,7 @@ var tube := 0.0                                        ## how much it runs
 var _tube_on := false
 var hatch := 0.0
 var _capsule := 0.0
+var _put := {}                                          ## piece -> [{at, yaw, n ...}], as the workshop of the tower has placed them
 var _rise := -1.0
 
 
@@ -57,8 +58,15 @@ func prepare() -> void:
 	iris.stiff = 9.0
 	iris.damp = 5.0
 	doors.append(iris)
-	tower = shutter("post.door", "post_door", 1, 90.0, 5.0)
-	tower.slats = 1
+	tower = Door.new()
+	tower.mover = night.place.movers["post.door"]
+	tower.how = "lift"
+	tower.high = 5.2
+	tower.stiff = 5.0
+	tower.damp = 4.4
+	tower.scenery = night.scenery[1]
+	doors.append(tower)
+	_furnish()
 	draw_doors()
 	night.plate("hall.plate", 0)
 	night.plate("hall.post_plate", 0)
@@ -625,37 +633,81 @@ func _make_storm() -> void:
 	add_child(storm)
 
 
+## What stands where in the tower: art/night_d.py says so, piece by piece.
+func _furnish() -> void:
+	for d: Dictionary in NightSet.get_set("night_d_x").data.get("place", []):
+		if not _put.has(d.piece):
+			_put[d.piece] = []
+		var q := d.duplicate()
+		q["t"] = Transform3D(Basis(Vector3.UP, deg_to_rad(float(d.get("yaw", 180.0)) - 180.0)), NightPlace.turned(d.at))
+		(_put[d.piece] as Array).append(q)
+	for d: Dictionary in _put.get("post_door", []):
+		tower.pieces = [["post_door", d.t, 1.0]]
+
+
+## How far the light of a trail is lit: a bright spot that runs along it, again and again.
+func _runs(n: int, all: int, back := false) -> bool:
+	var u := fposmod(Stage.now * 14.0, all + 8.0)
+	var i := all - 1 - n if back else n
+	return i <= u and i > u - 5.0
+
+
 func _draw_post(_dt: float) -> void:
 	var t := night.scenery[1].troupe
 	if t == null or night.postman.face().x < 14.0:
 		return
 	var mid := night.place.at("post.hatch") * Vector3(1, 0, 1)
-	for i in 10:
-		t.put("tube_glass", Transform3D(Basis(Vector3.UP, i * 0.4), mid + Vector3(0, 8.0 + 4.0 * i, 0)), i * 0.1)
+	for q: Dictionary in _put.get("tube_glass", []):
+		t.put("tube_glass", q.t, 0.1 * int(q.n))
 	# the capsule waits, trembles, and is gone
 	var up := pow(clampf((_capsule - 0.35) / 0.65, 0.0, 1.0), 3.0) * 60.0
-	if up < 55.0:
-		t.put("capsule", Transform3D(Basis(Vector3.UP, Stage.now * 0.2 + up * 0.1), mid + Vector3(0.03 * sin(Stage.now * 40.0) * tube, 8.3 + up + 0.05 * sin(Stage.now * 1.3), 0)), 0.3)
+	for q: Dictionary in _put.get("capsule", []):
+		if up < 55.0:
+			t.put("capsule", (q.t as Transform3D).translated(Vector3(0.03 * sin(Stage.now * 40.0) * tube, up + 0.05 * sin(Stage.now * 1.3), 0)) * Transform3D(Basis(Vector3.UP, up * 0.1), Vector3.ZERO), 0.3)
+	for q: Dictionary in _put.get("lever", []):
+		t.put("lever", (q.t as Transform3D) * Transform3D(Basis(Vector3.RIGHT, 1.1 * _capsule_on()), Vector3.ZERO), 0.3)
+	var full := float(charge[0]) + float(charge[1]) + float(charge[2])
+	for q: Dictionary in _put.get("clock_hand", []):                    # NOT YET, SOON, ALMOST, NOW
+		var tips: Array = q.tip
+		var i := clampi(floori(full), 0, 2)
+		var a := lerpf(tips[i], tips[i + 1], Ui.ease_io(clampf(full - i, 0.0, 1.0))) + 1.2 * sin(Stage.now * 3.0)
+		t.put("clock_hand", (q.t as Transform3D) * Transform3D(Basis(Vector3.BACK, -deg_to_rad(a)), Vector3.ZERO), 0.2)
+	for q: Dictionary in _put.get("gauge_segment", []):
+		t.put("gauge_segment", q.t, 0.2, Color.WHITE, 0.0, 0.0, 0.0 if float(charge[int(q.n)]) * 5.0 > int(q.step) + 0.2 else 1.0)
+	for q: Dictionary in _put.get("needle", []):
+		var c := float(charge[int(q.n)])
+		var a := lerpf(q.tip[0], q.tip[1], c) + (2.0 + 5.0 * c * (1.0 - c)) * sin(Stage.now * 13.0 + float(q.n))
+		t.put("needle", (q.t as Transform3D) * Transform3D(Basis(Vector3.BACK, -deg_to_rad(a)), Vector3.ZERO), 0.2)
+	for q: Dictionary in _put.get("iris_blade", []):
+		t.put("iris_blade", (q.t as Transform3D) * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(float(q.get("tilt", 105.0))) * Ui.ease_io(hatch)), Vector3.ZERO), 0.1 * int(q.n))
+	for q: Dictionary in _put.get("beacon", []):
+		var on: bool = night.air.alarm > 0.05
+		t.put("beacon", (q.t as Transform3D) * Transform3D(Basis(Vector3.UP, Stage.now * (5.0 if on else 0.0) + int(q.n)), Vector3.ZERO), 0.1 * int(q.n), Color.WHITE, 0.0, 0.0, 0.0 if on else 1.0)
+	# lights in the floor say where to go next
+	var next := -1
 	for k in 3:
-		var p: Transform3D = night.place.marks["post.plate_%d" % k]
-		var back := p.basis.z                                 # away from the tube
-		var r: Dictionary = NightSet.get_set("night_d_x").data.get("console", {})
-		var seg := HandKit.v(r.get("gauge", [0.95, 0.5, 0.2])) if r.has("gauge") else Vector3(0.95, 0.2, 0.0)
-		for i in 5:
-			var on: bool = float(charge[k]) * 5.0 > i + 0.2
-			t.put("gauge_segment", Transform3D(p.basis.rotated(Vector3.UP, PI), p.origin + back * 0.45 + p.basis.x * seg.x + Vector3(0, seg.y + 0.24 * i, 0)), 0.2, Color.WHITE, 0.0, 0.0, 0.0 if on else 1.0)
-		t.put("needle", Transform3D(p.basis.rotated(Vector3.UP, PI) * Basis(Vector3.BACK, 1.1 - 2.2 * float(charge[k]) + 0.05 * sin(Stage.now * 13.0 + k)), p.origin + back * 0.42 - p.basis.x * 0.95 + Vector3(0, 0.55, 0)), 0.2)
-	for i in 8:
-		var a := TAU * i / 8.0
-		var rim := mid + Vector3(cos(a) * 8.4, 47.0, sin(a) * 8.4)
-		t.put("iris_blade", Transform3D(Basis(Vector3.UP, -a + PI + 1.15 * (0.55 + 0.45 * hatch)), rim), i * 0.1)
-	var bulbs: Array = NightSet.get_set("night_d_x").data.get("trail", [])
-	for i in bulbs.size():
-		var q: Array = bulbs[i]
-		var on := fmod(Stage.now * 1.4 - i * 0.09, 1.0) < 0.35 or tube > 0.1
-		t.put("trail_bulb", Transform3D(Basis.IDENTITY, Vector3(q[0], q[2], -float(q[1]))), 0.2, Color.WHITE, 0.0, 0.0, 0.0 if on else 0.85)
+		if next < 0 and _want_charge[k] < 0.5:
+			next = k
+	for q: Dictionary in _put.get("trail_bulb", []):
+		var on := tube > 0.1
+		var way := String(q.way)
+		var n := int(q.n)
+		if way.begins_with("spoke_"):
+			var k := int(way.right(1))
+			on = on or charge[k] > 0.5 and _runs(n, 6)
+		elif way == "door":
+			on = on or next == 0 and night.foes.alive() == 0 and _runs(n, 11)
+		elif way == "way_0":
+			on = on or night.foes.alive() == 0 and (next == 0 and n < 20 and _runs(n, 20, true) or next == 1 and _runs(n, 25))
+		elif way == "way_1":
+			on = on or next == 2 and night.foes.alive() == 0 and _runs(n, 25)
+		t.put("trail_bulb", q.t, 0.2, Color.WHITE, 0.0, 0.0, 0.0 if on else 0.9)
 	if tube > 0.05:
 		night.lamp(mid + Vector3(0, 11.0, 0), Color(0.45, 1.0, 0.85) * 2.2 * tube, 12.0)
 		if randf() < 0.6:
 			var a := randf() * TAU
 			night.fx.put(NightFx.STREAK, mid + Vector3(cos(a) * 1.6, 8.5, sin(a) * 1.6), Vector3(0, randf_range(20, 34), 0), 0.10, 1.2, Color("a8ffe8"), 0.8, 0.0, 0.01, 0.0, -1e3, 6)
+
+
+func _capsule_on() -> float:
+	return clampf(_capsule * 8.0, 0.0, 1.0)

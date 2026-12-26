@@ -53,6 +53,20 @@ var _flap_v := 0.0
 var _letter_flap := 0.0
 var _letter_v := 0.0
 var _snips: NightFoe = null
+var _strip_at: Array[Transform3D] = []                 ## how things are placed when nothing happens to them
+var _crate_home := Transform3D.IDENTITY
+var _crane_top := Vector3.ZERO
+var _neon_at := Transform3D.IDENTITY
+var _flap_at := Transform3D.IDENTITY
+var _letter_at := Transform3D.IDENTITY
+var _present_at := Transform3D.IDENTITY
+var _lid_at := Transform3D.IDENTITY
+var _piano_at := Transform3D.IDENTITY
+var _piano := 0.0
+var _piano_v := 0.0
+var _rope_from := Vector3.ZERO
+var _rope_to := Vector3.ZERO
+var _perch_rel := Vector3.ZERO
 var _perch := false
 var _jack_a: NightFoe = null
 
@@ -64,9 +78,9 @@ func prepare() -> void:
 	var p := night.place
 	gate = shutter("dock.gate", "gate_slat", 0, 90.0)
 	door_41 = leaf("house.front_door", "door_41", 1, Vector3(-0.1, 64.4, 0.25), -90.0, 1.0)
-	door_party = leaf("house.party_door", "door_party", 1, Vector3(-3.8, 72.3, 6.2), 180.0, 1.0)
+	door_party = leaf("house.party_door", "door_party", 1, Vector3(-3.8, 72.24, 6.2), 180.0, 1.0)
 	door_party.wide = deg_to_rad(172.0)                             # right back against the wall, out of everybody's way
-	leaves = [leaf("house.balcony_door", "door_balcony", 1, Vector3(-7.4, 88.0, 6.2), 180.0, 1.0, false), leaf("house.balcony_door", "door_balcony", 1, Vector3(-3.8, 88.0, 6.2), 0.0, -1.0, false)]
+	leaves = [leaf("house.balcony_door", "door_balcony", 1, Vector3(-7.4, 87.94, 6.2), 180.0, 1.0, false), leaf("house.balcony_door", "door_balcony", 1, Vector3(-3.8, 88.06, 6.2), 0.0, -1.0, false)]
 	for d in leaves:
 		d.stiff = 60.0
 		d.damp = 7.0
@@ -78,13 +92,33 @@ func prepare() -> void:
 	night.plate("dock.plate", 0)
 	night.plate("street.plate", 0)
 	night.plate("plaza.plate", 1)
-	strips.resize(16)
+	var s0 := night.scenery[0]
+	var s1 := night.scenery[1]
+	_strip_at = s0.claim("strip")
+	if _strip_at.is_empty():
+		for k in 16:
+			_strip_at.append(Transform3D(Basis(Vector3.UP, (-PI if k < 8 else PI) * 0.5 - PI), Vector3(-0.4 if k < 8 else 30.4, 8.95, -(46.75 + 1.5 * (k % 8)))))
+	strips.resize(_strip_at.size())
+	s0.claim("crane_rope")
+	_crate_home = s0.claim_one("crane_crate", Transform3D(Basis(Vector3.UP, 0.35), p.at("street.crate_hung")))
+	var crane: Dictionary = NightSet.get_set("night_a_x").data.get("crane", {})
+	_crane_top = NightPlace.turned(crane.rope_top) if crane.has("rope_top") else _crate_home.origin + Vector3(0, 8, 0)
+	_neon_at = s0.claim_one("neon_party", Transform3D(Basis(Vector3.UP, deg_to_rad(-270.0)), Vector3(0.35, 6.4, -66.0)))
+	_flap_at = s0.claim_one("flap", Transform3D(Basis(Vector3.UP, deg_to_rad(-270.0)), p.at("alley.chute")))
+	_letter_at = s1.claim_one("letter_flap", Transform3D(Basis(Vector3.UP, deg_to_rad(-270.0)), p.at("house.flap")))
+	_present_at = s1.claim_one("present", Transform3D(Basis(Vector3.UP, deg_to_rad(-270.0)), p.at("house.present")))
+	_lid_at = s1.claim_one("present_lid", _present_at.translated(Vector3(0, 0.9, 0)))
+	_piano_at = s1.claim_one("piano_lid", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-10.7, 7.4, -86.4)))
+	_sign_home = s1.claim_one("sign", Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0)), Vector3(30.4, 5.95, -91.7)))
+	var rope: Dictionary = (NightSet.get_set("night_b_x").data.get("places", {}) as Dictionary).get("sign_rope", {"from": [30.72, 91.7, 30.8], "to": [51.25, 91.7, 20.72]})
+	_rope_from = _sign_home.affine_inverse() * NightPlace.turned(rope.from)
+	_rope_to = NightPlace.turned(rope.to)
 	night.hide_letter("street.secret", "It says: \"You dropped a glove on the 4:15. I have kept it warm.\"")
 	night.hide_letter("plaza.secret", "It says: \"Come home. The lamp is on.\" Posted forty years ago.")
-	_sign_home = Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 - 180.0)), Vector3(30.4, 6.2, -91.7))
 	_sign_rel = _sign_at(PI * 0.5).affine_inverse() * (p.movers["roof.sign"] as NightPlace.Mover).home
-	night.scenery[0].more.append(_draw_south)
-	night.scenery[1].more.append(_draw_north)
+	_perch_rel = _sign_home.affine_inverse() * p.at("roof.snips_perch")
+	s0.more.append(_draw_south)
+	s1.more.append(_draw_north)
 
 
 func before(i: int) -> void:
@@ -547,8 +581,8 @@ func _tick_lorries(dt: float) -> void:
 			night.fx.put(NightFx.PUFF, Vector3(l.x - l.way * 3.8, 0.4, l.z + randf_range(-1, 1)), Vector3(-l.way * 1.5, 0.6, 0), 0.6, 0.9, Color("b9a9b9"), 0.0, -0.6, 1.4)
 		if l.x > 48.0 or l.x < -18.0:
 			lorries.remove_at(i)
-	for k in 16:                                            # strips hang, and are pushed aside
-		var at := Vector3(-0.4 if k < 8 else 30.4, 0, -(46.75 + 1.5 * (k % 8)))
+	for k in strips.size():                                  # strips hang, and are pushed aside
+		var at := _strip_at[k].origin
 		var push := 0.0
 		for l in lorries:
 			if absf(at.z - l.z) < 1.9 and absf(l.x - at.x) < 4.6:
@@ -562,10 +596,19 @@ func _tick_lorries(dt: float) -> void:
 # --- a crate on a rope ---------------------------------------------------------------------------------------------------------------------------------
 
 func shot_at(at: Vector3, _h: Dictionary) -> void:
-	if crate == 0:
-		var hang := night.place.at("street.crate_hung")
-		if Vector2(at.x - hang.x, at.z - hang.z).length() < 0.5 and at.y > hang.y - 0.2 and at.y < 15.0:
-			_cut()
+	if at.distance_to(_piano_at.origin) < 2.6:                  # it answers
+		_piano_v += 5.0
+		Audio.sfx("bell", 0.35, pow(2.0, float([0, 2, 4, 7, 9, 12, 14][randi() % 7]) / 12.0), 0.0)
+
+
+## The crate has no wall to be shot at: its rope and its boards are looked for on every line a staple takes.
+func on_line(from: Vector3, to: Vector3) -> Dictionary:
+	if crate != 0:
+		return {}
+	var c := Geometry3D.get_closest_points_between_segments(from, to, _crane_top, _crate_at)
+	if c[0].distance_to(c[1]) < 0.22:
+		return {"position": c[0], "normal": (from - to).normalized(), "paint": Color(0.8, 0.7, 0.5, 4.0 / 32.0), "crane": true}
+	return {}
 
 
 func _cut() -> void:
@@ -575,11 +618,10 @@ func _cut() -> void:
 
 
 func _tick_crate(dt: float) -> void:
-	var hang := night.place.at("street.crate_hung")
 	if crate == 0:
 		_crate_av += (-_crate_a * 1.4 - _crate_av * 0.12 + Vector2(sin(Stage.now * 0.7), cos(Stage.now * 0.55)) * 0.03) * dt
 		_crate_a += _crate_av * dt
-		_crate_at = Vector3(hang.x, 14.0, hang.z) + Vector3(sin(_crate_a.x), -cos(_crate_a.length()), sin(_crate_a.y)) * (14.0 - hang.y)
+		_crate_at = _crane_top + Vector3(sin(_crate_a.x), -cos(_crate_a.length()), sin(_crate_a.y)) * _crane_top.distance_to(_crate_home.origin)
 	elif crate == 1:
 		_crate_v += 24.0 * dt
 		_crate_at.y -= _crate_v * dt
@@ -587,10 +629,12 @@ func _tick_crate(dt: float) -> void:
 			crate = 2
 			night.sound.at("n_hit_card_a", _crate_at, 1.0, 0.5)
 			night.sound.at("n_sn_fall", _crate_at, 0.6, 0.7)
+			for k in 9:                                            # it was a piano
+				Audio.sfx("bell", 0.5, pow(2.0, float([-12, -8, -5, -1, 2, 5, 6, 11, 13][k]) / 12.0), 0.0)
 			night.near_shake(_crate_at, 1.0, 30.0)
 			night.crush(AABB(_crate_at + Vector3(-2.4, -3.2, -2.4), Vector3(4.8, 4.0, 4.8)), "press", Vector3(0, 6, 0), 60.0)
-			night.fx.scraps(_crate_at - Vector3(0, 1.5, 0), Vector3.UP, 60, [Color("c49c56"), Color("e9cfa0"), Color("e8392e"), Color("2f9aa0")], 0.22, 15.0)
-			night.fx.confetti(_crate_at - Vector3(0, 1.5, 0), Vector3.UP, 60, 14.0, 1.0)
+			night.fx.scraps(_crate_at - Vector3(0, 1.5, 0), Vector3.UP, 60, [Color("c49c56"), Color("e9cfa0"), Color("1b1626"), Color("fbfaf5")], 0.22, 15.0)
+			night.fx.confetti(_crate_at - Vector3(0, 1.5, 0), Vector3.UP, 40, 14.0, 1.0, [Color("fbfaf5"), Color("1b1626")])
 			night.fx.dust(_crate_at - Vector3(0, 2.3, 0), Vector3.UP * 0.5, 18, 1.5, Color("d6bb94"), 7.0)
 
 
@@ -603,48 +647,48 @@ func _draw_south(_dt: float) -> void:
 		return
 	var pl := night.place
 	var home: Transform3D = pl.marks["dock.parcel"]
-	# the front of the parcel falls forward onto the platform
-	var out := -home.basis.z
-	t.put("box_front", Transform3D(Basis.looking_at(-out, Vector3.UP), home.origin + out * 1.72 + Vector3(0, 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, box_open * PI * 0.5), Vector3.ZERO), 0.2)
-	if _stapler:
-		_show_stapler(pl.at("dock.stapler"))
-	t.put("flap", Transform3D(Basis(Vector3.UP, -PI * 0.5 + PI), pl.at("alley.chute") + Vector3(0.05, 0, 0)) * Transform3D(Basis(Vector3.RIGHT, -_flap * 1.2), Vector3.ZERO), 0.2)
-	if night.postman.global_position.x > -8.0:
+	var you_ := night.postman.global_position
+	if you_.x < 2.0:
+		# the front of the parcel falls forward onto the platform
+		var out := -home.basis.z
+		t.put("box_front", Transform3D(Basis.looking_at(-out, Vector3.UP), home.origin + out * 1.72 + Vector3(0, 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, box_open * PI * 0.5), Vector3.ZERO), 0.2)
+		if _stapler:
+			_show_stapler(pl.at("dock.stapler"))
+		t.put("flap", _flap_at * Transform3D(Basis(Vector3.RIGHT, -_flap * 1.2), Vector3.ZERO), 0.2)
+	if you_.x > -8.0:
 		for l in lorries:
 			var b := Transform3D(Basis(Vector3.UP, PI * 0.5 * l.way), Vector3(l.x, 0, l.z))
 			t.put(l.id, b * Transform3D(Basis(Vector3.RIGHT, l.bob * 0.01), Vector3(0, l.bob * 0.02, 0)), 0.4)
 			for q: Vector3 in _axles(l.id):
 				t.put("lorry_wheel", b * Transform3D(Basis(Vector3.RIGHT, l.roll), q), 0.4)
-		for k in 16:
-			var at := Vector3(-0.4 if k < 8 else 30.4, 8.9, -(46.75 + 1.5 * (k % 8)))
-			t.put("strip", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, -strips[k].x), at), k * 0.13)
+		for k in strips.size():
+			var at := _strip_at[k]
+			t.put("strip", at * Transform3D(Basis(Vector3.RIGHT, -strips[k].x * signf(at.basis.z.x)), Vector3.ZERO), k * 0.13)
+		var swing := Basis(Vector3.RIGHT, _crate_a.y) * Basis(Vector3.BACK, -_crate_a.x)
 		if crate < 2:
-			t.put("crane_crate", Transform3D(Basis(Vector3.UP, 0.4 + 0.15 * sin(Stage.now * 0.3)) * Basis(Vector3.RIGHT, _crate_a.y) * Basis(Vector3.BACK, -_crate_a.x), _crate_at), 0.3)
-		var n := 6 if crate == 0 else 2
-		var top := Vector3(_crate_at.x, 14.0, _crate_at.z) if crate > 0 else Vector3(pl.at("street.crate_hung").x, 14.0, pl.at("street.crate_hung").z)
-		var dir := (_crate_at - top).normalized() if crate == 0 else Vector3.DOWN
-		var long := top.distance_to(_crate_at) if crate == 0 else 2.0
+			t.put("crane_crate", Transform3D(swing * Basis(Vector3.UP, 0.15 * sin(Stage.now * 0.3)) * _crate_home.basis, _crate_at), 0.3)
+		var end := _crate_at if crate == 0 else _crane_top + Vector3(0.3 * sin(Stage.now * 1.9), -2.4, 0.2 * sin(Stage.now * 1.4))
+		var long := _crane_top.distance_to(end)
+		var n := maxi(1, roundi(long))
+		var turn := Basis(Quaternion(Vector3.DOWN, (end - _crane_top).normalized())) * Basis.from_scale(Vector3(1, long / n, 1))
 		for i in n:
-			t.put("crane_rope", Transform3D(Basis(Quaternion(Vector3.DOWN, dir)) * Basis.from_scale(Vector3(1, long / n, 1)), top + dir * long * i / n), 0.2)
-	t.put("neon_party", _neon_at(), 0.2, Color.WHITE, 0.0, 0.0, 1.0 - _neon * (1.0 if fmod(Stage.now * 3.0, 1.0) > 0.12 or _neon >= 1.0 else 0.3))
+			t.put("crane_rope", Transform3D(turn, _crane_top.lerp(end, i / float(n))), 0.2)
+		t.put("neon_party", _neon_at, 0.2, Color.WHITE, 0.0, 0.0, 1.0 - _neon * (1.0 if fmod(Stage.now * 3.0, 1.0) > 0.12 or _neon >= 1.0 else 0.3))
 
 
 ## Where wheels are, seen from the middle of a lorry. The workshop says so in RIG; without that a good guess.
 func _axles(id: String) -> Array:
-	var r: Dictionary = NightSet.get_set("night_a_x").data.get("lorries", {})
-	if not r.has(id):
-		return [Vector3(1.2, 0.75, 2.5), Vector3(-1.2, 0.75, 2.5), Vector3(1.2, 0.75, -2.3), Vector3(-1.2, 0.75, -2.3)]
+	if _axle.has(id):
+		return _axle[id]
+	var r: Dictionary = (NightSet.get_set("night_a_x").data.get("lorries", {}) as Dictionary).get(id, {})
 	var out := []
-	for a: Array in r[id]:
-		out.append(Vector3(a[0], a[2], -float(a[1])))
+	for y: float in r.get("axles", [-2.5, 2.3]):
+		for side: float in [1.0, -1.0]:
+			out.append(Vector3(float(r.get("track", 1.2)) * side, 0.75, -y))
+	_axle[id] = out
 	return out
 
-
-func _neon_at() -> Transform3D:
-	var r: Variant = NightSet.get_set("night_a_x").data.get("neon_party")
-	if r is Array and r.size() >= 3:
-		return Transform3D(Basis(Vector3.UP, deg_to_rad((float(r[3]) if r.size() > 3 else -90.0) - 180.0)), Vector3(r[0], r[2], -float(r[1])))
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0 - 180.0)), Vector3(0.35, 6.4, -66.0))
+var _axle := {}
 
 
 ## The stapler as it lies there: it turns a little in its light, so that nobody walks past it.
@@ -662,35 +706,33 @@ func _show_popper(at: Vector3) -> void:
 		night.gear.put(id, b, 0.3)
 	var seats: Array = (night.arms.rig.get("popper", {}) as Dictionary).get("seats", [[-0.75, 0.6, 0.5], [0.75, 0.6, 0.5]])
 	for i in 2:
-		night.gear.put("pp_popper_a" if i == 0 else "pp_popper_b", b * Transform3D(Basis.IDENTITY, HandKit.v(seats[i])), 0.3)
+		night.gear.put("pp_popper_a" if i == 0 else "pp_popper_b", b * Transform3D(Basis.IDENTITY, HandKit.v(seats[i], night.arms.hand.scale)), 0.3)
 	night.lamp(at + Vector3(0, 1.8, 0), Color(1.0, 0.8, 0.4) * 1.6 * up, 3.0)
 
 
-func _draw_north(_dt: float) -> void:
+func _draw_north(dt: float) -> void:
 	var s := night.scenery[1]
 	var t := s.troupe
-	if t == null:
+	if t == null or night.postman.global_position.z > -40.0:
 		return
-	var pl := night.place
-	var pr: Transform3D = pl.marks["house.present"]
-	var face := Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0 - 180.0)), pr.origin)
-	t.put("present", face, 0.3)
+	t.put("present", _present_at, 0.3)
 	if _lid < 1.0:
 		var u := _lid
-		t.put("present_lid", face * Transform3D(Basis(Vector3.RIGHT, -u * 5.0) * Basis(Vector3.BACK, u * 2.0), Vector3(0.6 * u, 1.3 + 7.0 * u - 9.0 * u * u, -2.4 * u)), 0.3)
-	if _popper:
-		if _lid > 0.05:
-			_show_popper(pr.origin + Vector3(0, 0.4, 0))
-	t.put("letter_flap", Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0 - 180.0)), pl.at("house.flap") + Vector3(0.05, 0.45, 0)) * Transform3D(Basis(Vector3.RIGHT, -_letter_flap * 1.3), Vector3.ZERO), 0.3)
+		t.put("present_lid", _lid_at * Transform3D(Basis(Vector3.RIGHT, -u * 5.0) * Basis(Vector3.BACK, u * 2.0), Vector3(0.6 * u, 7.0 * u - 9.0 * u * u, -2.4 * u)), 0.3)
+	if _popper and _lid > 0.05:
+		_show_popper(_present_at.origin + Vector3(0, 0.5, 0))
+	t.put("letter_flap", _letter_at * Transform3D(Basis(Vector3.RIGHT, -_letter_flap * 1.3), Vector3.ZERO), 0.3)
+	_piano_v += (-_piano * 90.0 - _piano_v * 5.0) * minf(dt, 0.03)
+	_piano = maxf(_piano + _piano_v * minf(dt, 0.03), 0.0)
+	t.put("piano_lid", _piano_at * Transform3D(Basis(Vector3.RIGHT, -_piano), Vector3.ZERO), 0.3)
 	var sg := _sign_at(sign_a)
 	t.put("sign", sg, 0.4, Color.WHITE, 0.0, 0.0, 0.0 if sign_a < 0.3 else (1.0 if fmod(Stage.now * 13.0, 1.0) < 0.6 or sign_a > 1.5 else 0.2))
 	if _rope:                                                  # from the top of the sign back to the roof
-		var a := sg * Vector3(0, 27.5, -0.3)
-		var b := Vector3(47.0, 11.5, -91.7)
-		var n := 14
+		var a := sg * _rope_from
+		var n := 24
 		for i in n:
-			var p := a.lerp(b, i / float(n)) - Vector3(0, 2.2 * sin(PI * i / n), 0)
-			var q := a.lerp(b, (i + 1) / float(n)) - Vector3(0, 2.2 * sin(PI * (i + 1) / n), 0)
+			var p := a.lerp(_rope_to, i / float(n)) - Vector3(0, 1.6 * sin(PI * i / n), 0)
+			var q := a.lerp(_rope_to, (i + 1) / float(n)) - Vector3(0, 1.6 * sin(PI * (i + 1) / n), 0)
 			t.put("sign_rope", Transform3D(Basis(Quaternion(Vector3.DOWN, (q - p).normalized())) * Basis.from_scale(Vector3(1, p.distance_to(q), 1)), p), 0.3)
 	if _perch:                                                 # somebody sits up there and swings its legs
 		_draw_perch(sg)
@@ -700,7 +742,7 @@ func _draw_north(_dt: float) -> void:
 
 ## Snips on top of the sign, seen from the balcony: opening and shutting its blades, bored.
 func _draw_perch(sg: Transform3D) -> void:
-	var at := sg * Vector3(0, 30.0, 0) + Vector3(0, 2.0, 0)
+	var at := sg * _perch_rel
 	var open_ := 0.55 + 0.35 * sin(Stage.now * 2.1)
 	var b := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 - 180.0)), at)
 	var c := night.cast

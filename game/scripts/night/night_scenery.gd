@@ -108,6 +108,22 @@ func add(d: Dictionary) -> Thing:
 	return q
 
 
+## The story takes over a piece: from now on it draws it. Where it was put, one transform for every copy.
+func claim(piece: String) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for q in things.duplicate():
+		if q.id == piece and q.path.is_empty():
+			out.append(Transform3D(q.turn.scaled(Vector3.ONE * q.size), q.at))
+			things.erase(q)
+	return out
+
+
+## The same for a piece of which there is only one. Without art yet: a place to start from.
+func claim_one(piece: String, otherwise: Transform3D) -> Transform3D:
+	var all := claim(piece)
+	return all[0] if not all.is_empty() else otherwise
+
+
 func tick(dt: float) -> void:
 	_t += dt
 	if troupe:

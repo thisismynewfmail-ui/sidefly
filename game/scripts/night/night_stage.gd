@@ -32,7 +32,7 @@ class Door:
 	var stiff := 14.0
 	var damp := 4.6
 	var wide := deg_to_rad(104.0)
-	var slats := 15
+	var each := 0.36                                  ## how high one slat is
 	var high := 5.4
 	var bounce := false
 
@@ -44,6 +44,10 @@ class Door:
 			open = want
 		if how == "up":
 			open = clampf(open, 0.0, 1.05)
+			if mover:
+				mover.at(mover.home.translated(Vector3(0, open * high, 0)))
+		elif how == "lift":
+			open = clampf(open, 0.0, 1.02)
 			if mover:
 				mover.at(mover.home.translated(Vector3(0, open * high, 0)))
 		elif how == "swing" and mover and not pieces.is_empty():
@@ -62,11 +66,12 @@ class Door:
 			match how:
 				"swing":
 					scenery.troupe.put(q[0], hinge * Transform3D(Basis(Vector3.UP, wide * open * float(q[2])), Vector3.ZERO), 0.3)
+				"lift":
+					scenery.troupe.put(q[0], hinge.translated(Vector3(0, open * high, 0)), 0.3)
 				"part":
 					scenery.troupe.put(q[0], hinge * Transform3D(Basis.IDENTITY, Vector3(float(q[2]) * open * 1.85, 0, 0)), 0.3)
 				"up":
-					var each := high / slats
-					for i in slats:                                  # up into the drum, slat after slat
+					for i in ceili(high / each - 0.01):               # up into the drum, slat after slat
 						var y := i * each + open * high
 						var over := y - high + each * 0.5
 						if over <= 0.0:
@@ -97,6 +102,11 @@ func shot_at(_at: Vector3, _h: Dictionary) -> void:
 
 func broke(_q: NightScenery.Thing, _what: String) -> void:
 	pass
+
+
+## Something only the story knows about that a staple may meet on this line: like a hit, or nothing.
+func on_line(_from: Vector3, _to: Vector3) -> Dictionary:
+	return {}
 
 
 func play(i: int) -> void:
@@ -244,7 +254,12 @@ func shutter(id: String, piece: String, set_: int, front: float, high := 5.4) ->
 	d.damp = 4.4
 	d.scenery = night.scenery[set_]
 	var at := d.mover.home.origin - Vector3(0, d.mover.size.y * 0.5, 0)
-	d.pieces = [[piece, Transform3D(Basis(Vector3.UP, deg_to_rad(front - 180.0)), at), 1.0]]
+	var home := d.scenery.claim_one(piece, Transform3D(Basis(Vector3.UP, deg_to_rad(front - 180.0)), at))
+	home.origin.y = at.y
+	d.pieces = [[piece, home, 1.0]]
+	var mesh: Mesh = d.scenery.troupe.kit.meshes.get(piece) if d.scenery.troupe else null
+	if mesh:
+		d.each = snappedf(mesh.get_aabb().end.y, 0.01)
 	doors.append(d)
 	return d
 
@@ -255,9 +270,17 @@ func leaf(id: String, piece: String, set_: int, hinge: Vector3, front: float, se
 	d.mover = night.place.movers[id] if mover else null
 	d.how = "swing"
 	d.scenery = night.scenery[set_]
-	d.pieces = [[piece, Transform3D(Basis(Vector3.UP, deg_to_rad(front - 180.0)), Vector3(hinge.x, hinge.z, -hinge.y)), sense]]
+	var home := Transform3D(Basis(Vector3.UP, deg_to_rad(front - 180.0)), Vector3(hinge.x, hinge.z, -hinge.y))
+	if not _rest.has(piece):
+		_rest[piece] = d.scenery.claim(piece)
+	for t: Transform3D in _rest[piece]:                          # the workshop knows it to the centimetre
+		if t.origin.distance_to(home.origin) < 0.6:
+			home = t
+	d.pieces = [[piece, home, sense]]
 	doors.append(d)
 	return d
+
+var _rest := {}
 
 
 func draw_doors() -> void:

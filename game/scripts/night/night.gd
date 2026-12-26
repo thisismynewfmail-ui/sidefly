@@ -557,6 +557,10 @@ func trace(from: Vector3, to: Vector3, kind := true) -> Dictionary:
 	if not m.is_empty():
 		to = m.position
 		best = {"position": m.position, "normal": m.normal, "paint": Color(0.75, 0.6, 0.35, 0.0), "mover": m.collider}
+	var o := story.on_line(from, to)
+	if not o.is_empty():
+		to = o.position
+		best = o
 	var b := shots.touch(from, to)
 	if not b.is_empty():
 		to = b.position
@@ -665,13 +669,15 @@ func _strike_world(gun: String, h: Dictionary, d: Vector3) -> void:
 		shots.pop(h.shot)
 		hud.hit("hit")
 		return
+	if h.has("crane"):
+		story.call("_cut")
 	var paint: Color = h.get("paint", Color(0.7, 0.6, 0.4, 0.0))
 	var kind := int(paint.a * 32.0 + 0.5)
 	var ink := Color(paint.r * paint.r, paint.g * paint.g, paint.b * paint.b).linear_to_srgb()
 	fx.impact(at, n, kind, ink)
 	if h.has("thing"):
 		(h.scenery as NightScenery).struck(h.thing, at, d, 1.0 if gun == "stapler" else 0.5)
-	elif gun == "stapler" and not h.has("mover") and kind < 16:
+	elif gun == "stapler" and not h.has("mover") and not h.has("crane") and kind < 16:
 		marks.staple(at, n, d)
 	story.shot_at(at, h)
 	var snd := "n_hit_card_" + "ab"[randi() % 2]
@@ -731,7 +737,7 @@ func plate(id: String, set_index: int) -> Dictionary:
 	var p := {"id": id, "at": t, "on": false, "done": false, "lamp": 0.0}
 	_plates.append(p)
 	var s := scenery[set_index]
-	if s.troupe and s.troupe.has("plate"):
+	if s.troupe and s.troupe.has("plate") and not s.find("plate").any(func(q: NightScenery.Thing) -> bool: return q.at.distance_to(t.origin) < 1.0):
 		var y := t.basis.get_euler().y
 		s.add({"piece": "plate", "at": [t.origin.x, -t.origin.z, t.origin.y], "yaw": rad_to_deg(y), "how": "still"})
 	return p
