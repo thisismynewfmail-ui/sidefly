@@ -153,6 +153,14 @@ func think(dt: float) -> void:
 	_place()
 
 
+## He comes flying, as if somebody had thrown him.
+func turn_up(at: Vector3) -> void:
+	super.turn_up(at + Vector3(0, 7.0, 0))
+	hops = 1
+	_aim = at
+	go("fly")
+
+
 func _ground(dt: float) -> void:
 	velocity = Vector3(move_toward(velocity.x, 0.0, 40.0 * dt), velocity.y - 25.0 * dt, move_toward(velocity.z, 0.0, 40.0 * dt))
 	move_and_slide()

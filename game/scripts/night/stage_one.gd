@@ -69,6 +69,7 @@ var _rope_from := Vector3.ZERO
 var _rope_to := Vector3.ZERO
 var _perch_rel := Vector3.ZERO
 var _perch := false
+var _away := 9.0
 var _jack_a: NightFoe = null
 
 
@@ -118,7 +119,10 @@ func prepare() -> void:
 	night.hide_letter("street.secret", "It says: \"You dropped a glove on the 4:15. I have kept it warm.\"")
 	night.hide_letter("plaza.secret", "It says: \"Come home. The lamp is on.\" Posted forty years ago.")
 	_sign_rel = _sign_at(PI * 0.5).affine_inverse() * (p.movers["roof.sign"] as NightPlace.Mover).home
-	_perch_rel = _sign_home.affine_inverse() * p.at("roof.snips_perch")
+	var top := 29.0
+	if s1.troupe and s1.troupe.kit.meshes.has("sign"):
+		top = (s1.troupe.kit.meshes["sign"] as Mesh).get_aabb().end.y
+	_perch_rel = Vector3(0, top + 1.95, 0)                          # on its two tips on the upper edge
 	s0.more.append(_draw_south)
 	s1.more.append(_draw_north)
 
@@ -158,6 +162,7 @@ func before(i: int) -> void:
 	_sign_v = 0.0
 	_rope = not is_.call("duel")
 	_perch = i == beats.find("sign")
+	_away = 9.0
 	_place_sign()
 	_snips = null
 	_no_lorries = is_.call("sign")
@@ -379,6 +384,8 @@ func _sign(r: int) -> void:
 	night.fx.sparks(pl.at("roof.snips_perch") - Vector3(0, 1.0, 0), Vector3.UP, 16, Color("ffe9c0"), 9.0)
 	_rope = false
 	_perch = false
+	_away = 0.0
+	night.fx.scraps(_sign_home * _perch_rel, Vector3.UP, 10, [Color("e9cfa0"), Color("c49c56")], 0.12, 6.0)
 	await wait(0.35, r)
 	_sign_go = true
 	_sign_v = 0.10
@@ -741,16 +748,20 @@ func _draw_north(dt: float) -> void:
 			var q := a.lerp(_rope_to, (i + 1) / float(n)) - Vector3(0, 1.6 * sin(PI * (i + 1) / n), 0)
 			t.put("sign_rope", Transform3D(Basis(Quaternion(Vector3.DOWN, (q - p).normalized())) * Basis.from_scale(Vector3(1, p.distance_to(q), 1)), p), 0.3)
 	if _perch:                                                 # somebody sits up there and swings its legs
-		_draw_perch(sg)
+		_away = 0.0
+		_draw_perch(_sign_home, 0.0)
+	elif _away < 1.6 and _sign_go:                             # ... and is gone with a leap, backwards over the roofs
+		_away += dt
+		_draw_perch(_sign_home, _away)
 	for b in s.find("beacon"):
 		b.d["dark"] = night.air.alarm < 0.05
 
 
 ## Snips on top of the sign, seen from the balcony: opening and shutting its blades, bored.
-func _draw_perch(sg: Transform3D) -> void:
-	var at := sg * _perch_rel
+func _draw_perch(sg: Transform3D, gone := 0.0) -> void:
+	var at := sg * _perch_rel + Vector3(9.0 * gone, 10.0 * gone - 12.0 * gone * gone, 2.0 * gone)
 	var open_ := 0.55 + 0.35 * sin(Stage.now * 2.1)
-	var b := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 - 180.0)), at)
+	var b := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 - 180.0)) * Basis(Vector3.RIGHT, -gone * 7.0), at)
 	var c := night.cast
 	c.put("sn_left", b * Transform3D(Basis(Vector3.BACK, open_ * 0.5), Vector3(0, 0, 0.06)), 0.3)
 	c.put("sn_right", b * Transform3D(Basis(Vector3.BACK, -open_ * 0.5), Vector3(0, 0, -0.06)), 0.3)

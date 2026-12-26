@@ -60,7 +60,7 @@ func setup(owner_: Night, at: Vector3, more := {}) -> void:
 	super.setup(owner_, at, more)
 	kind = "inspector"
 	small = more.get("small", false)
-	most = 720.0 if small else 1500.0
+	most = 580.0 if small else 1400.0
 	hp = most
 	reach = 8.5
 	worth = 6.0

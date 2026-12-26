@@ -25,6 +25,7 @@ var _way := PackedVector3Array()
 var _way_t := 0.0
 var _seen := 0.0
 var _hop := 0.0
+var _flee := Vector3.INF
 
 
 func go(tree_: SceneTree) -> void:
@@ -78,6 +79,8 @@ func shot(name_ := "") -> void:
 	t += DT
 	await RenderingServer.frame_post_draw
 	RenderingServer.render_loop_enabled = false
+	var info := RenderingServer.get_rendering_info
+	print("shot %d: %d draw calls, %d triangles" % [shots, info.call(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), info.call(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	tree.root.get_texture().get_image().save_png("%s_%s.png" % [out, name_ if name_ != "" else str(shots)])
 	shots += 1
 
@@ -283,7 +286,10 @@ func _bot() -> void:
 		var side := fwd.normalized().rotated(Vector3.UP, PI * 0.5) * _side
 		walk = side * 0.9 + fwd.normalized() * clampf((fwd.length() - keep) * 0.4, -1.0, 0.7)
 		if fmod(t, 2.3) < DT: _side = -_side
-		if foe is Inspector and foe.state in ["scan", "aim"]:       # behind something, quickly
+		if foe is Inspector and fwd.length() < 6.5:                   # out from under it: from below one cannot see its eye
+			walk = _to(night.ways.spot_near(foe.global_position, 11.0, 15.0, (foe as Inspector).eye_at())) if fmod(t, 1.2) < DT or _flee == Vector3.INF else _flee
+			_flee = walk
+		elif foe is Inspector and foe.state in ["scan", "aim"]:       # behind something, quickly
 			var best := Vector3.INF
 			for k in 10:
 				var c := night.ways.spot_near(p.global_position, 2.0, 9.0)

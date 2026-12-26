@@ -55,6 +55,12 @@ func tick(dt: float) -> void:
 	for i in range(list.size() - 1, -1, -1):
 		var f := list[i]
 		f.tick(dt)
+		if not f.dead and f.kind != "inspector" and not (f is Jack and (f as Jack).hidden) and night.postman.alive:
+			var d := f.global_position.distance_to(night.postman.global_position)
+			f.away = f.away + dt if d > 32.0 or d > 9.0 and not night.ways.linked(f.global_position, night.postman.global_position) and absf(f.global_position.y - night.postman.global_position.y) > 2.5 else 0.0
+			if f.away > 7.0:
+				f.away = 0.0
+				f.turn_up(night.ways.spot_near(night.postman.global_position, 10.0, 17.0))
 		if f.gone:
 			list.remove_at(i)
 			lying.erase(f)

@@ -56,6 +56,15 @@ func setup(owner_: Night, at: Vector3, more := {}) -> void:
 	_stand()
 
 
+func turn_up(at: Vector3) -> void:
+	_aim = at
+	_good = at
+	_free = Transform3D(Basis(Vector3.UP, turn), at + Vector3(0, 20.0, 0))
+	velocity = Vector3.ZERO
+	say("n_sn_leap", 0.8)
+	go("fall")
+
+
 func _dir(a: float) -> Vector3:
 	return Vector3(cos(a), 0, -sin(a))
 
@@ -95,11 +104,7 @@ func think(dt: float) -> void:
 		_lost += dt
 		if _lost > 1.4:
 			_lost = 0.0
-			_aim = night.ways.spot_near(you(), 5.0, 9.0)
-			_free = Transform3D(Basis(Vector3.UP, turn), _aim + Vector3(0, 20.0, 0))
-			velocity = Vector3.ZERO
-			say("n_sn_leap", 0.8)
-			go("fall")
+			turn_up(night.ways.spot_near(you(), 5.0, 9.0))
 	else:
 		_lost = 0.0
 	match state:

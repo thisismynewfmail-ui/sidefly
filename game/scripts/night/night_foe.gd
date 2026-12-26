@@ -21,6 +21,7 @@ var worth := 1.0                                  ## how much of the fight it is
 var seed_ := 0.0
 var way := PackedVector3Array()
 var _way_t := 0.0
+var away := 0.0                                   ## seconds far from you, or where one cannot get to you
 var _lost := 0.0                                  ## seconds on some ledge or in some yard from which there is no way to you
 var _talk_t := 0.0
 
@@ -101,6 +102,13 @@ func tick(dt: float) -> void:
 
 func think(_dt: float) -> void:
 	pass
+
+
+## Nobody has to be looked for at the end of a fight: whoever has got lost turns up again near you, here.
+func turn_up(at: Vector3) -> void:
+	global_position = at + Vector3(0, 0.6, 0)
+	velocity = Vector3.ZERO
+	way.clear()
 
 
 func part(id: String, at: Transform3D, tint := Color.WHITE, lids := 0.0, dark := 0.0) -> int:
