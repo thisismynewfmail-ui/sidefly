@@ -70,7 +70,7 @@ func think(dt: float) -> void:
 	match state:
 		"sit":                                                    # a parcel like any other. Almost
 			_ground(dt)
-			_peek = 1.0 if far < 15.0 and fmod(age + seed_ * 5.0, 5.0) < 1.6 else 0.0
+			_peek = move_toward(_peek, 1.0 if far < 17.0 and fmod(age + seed_ * 5.0, 4.4) < 2.1 else 0.0, dt * 7.0)
 			if fmod(age + seed_ * 7.0, 3.4) < dt and far < 16.0:
 				_tilt_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 1.6
 				say("n_jk_rattle", 0.45, randf_range(0.9, 1.1))
@@ -240,6 +240,8 @@ func _place() -> void:
 	for q: Array in [["jk_front", 0.0], ["jk_side_l", PI * 0.5], ["jk_back", PI], ["jk_side_r", -PI * 0.5]]:
 		var w := box * Transform3D(Basis(Vector3.UP, q[1]), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, fall), Vector3(0, 0.03, hw))
 		part(q[0], w)
+		if i == 0 and open_ < 0.08 and state != "dead" and night.cast.has("jk_peep"):      # through a tear in the board somebody looks at you
+			part("jk_peep", w * Transform3D(Basis.IDENTITY, _r("peep.at", Vector3(0.45, 1.21, -0.17))), Color.WHITE, 1.0 - _peek)
 		var angle := deg_to_rad(222.0 if i % 2 == 0 else 206.0) * open_ * (1.0 - _walls) - (0.0 if i % 2 == 0 else 0.03)      # they hang down outside
 		var f := w * Transform3D(Basis(Vector3.RIGHT, clampf(angle, -0.05, 4.15)), _r("flap_long", Vector3(0, W, 0.0)) if i % 2 == 0 else _r("flap_short", Vector3(0, W, -0.01)))
 		part("jk_flap_long" if i % 2 == 0 else "jk_flap_short", f)

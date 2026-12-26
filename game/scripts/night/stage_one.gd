@@ -249,7 +249,7 @@ func _alley(r: int) -> void:
 	var h := night.hud
 	var pl := night.place
 	aim_for("find Loading Street", Vector3(4.0, 1.5, -27.0))
-	var j := foe("jack", "alley.jack", {"hidden": true})
+	var j := night.foes.spawn("jack", pl.at("alley.jack") + Vector3(-1.7, 0, 0), {"hidden": true, "yaw": (pl.marks["alley.jack"] as Transform3D).basis.get_euler().y})      # not under the awning: he needs headroom
 	await inside("alley.in", r)
 	var bag := pl.at("alley.heap") + Vector3(0, 0.7, 0)
 	night.sound.at("rustle", bag, 1.0, 0.8)

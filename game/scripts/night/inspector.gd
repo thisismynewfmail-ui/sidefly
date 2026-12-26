@@ -530,6 +530,8 @@ func fall(_how: String, _at: Vector3, _dir: Vector3) -> void:
 	night.fx.sparks(eye_at(), Vector3.UP, 40, Color("ff8a5a"), 15.0)
 	night.fx.flash(eye_at(), 4.0, Color("ff9a70"), 0.14)
 	night.near_shake(middle, 0.8, 50.0)
+	for i in 6:
+		night.loose.throw(night.cast, "gib_screw" if i % 3 else "gib_spring", Transform3D(Basis.IDENTITY, middle), Vector3(randf_range(-6, 6), randf_range(3, 10), randf_range(-6, 6)), Vector3(randf_range(-12, 12), 6, 9), {"life": 7.0, "bounce": 0.55, "sound": "n_hit_tin_a", "loud": 0.3})
 
 
 ## It folds up, leg by leg, comes down, and prints what it thinks of all this.

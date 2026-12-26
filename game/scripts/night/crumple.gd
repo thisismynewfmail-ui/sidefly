@@ -327,6 +327,8 @@ func fall(how: String, at: Vector3, dir: Vector3) -> void:
 	t = 0.0
 	say("n_cr_flat", 0.8, randf_range(0.95, 1.1))
 	night.fx.scraps(middle, Vector3(0, 0.6, 0) + dir * 0.5, 10, [Color("f3ead2"), Color("fffdf2"), Color("d9c79a")], 0.10, 6.0)
+	for i in (3 if how == "pop" else 1):                      # what a letter loses on the way
+		night.loose.throw(night.cast, "gib_scrap", Transform3D(Basis(spin), middle), dir * 2.0 + Vector3(randf_range(-3, 3), randf_range(3, 6), randf_range(-3, 3)), Vector3(randf_range(-9, 9), randf_range(-9, 9), 5), {"life": 6.0, "bounce": 0.2, "sound": "", "loud": 0.0})
 	velocity = velocity * 0.4 + dir * (9.0 if how == "pop" else 2.0)
 	velocity.y = 4.6 if how != "stamp" else -1.0
 	_drift = randf() * TAU
