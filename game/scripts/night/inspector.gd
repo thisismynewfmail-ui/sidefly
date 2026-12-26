@@ -208,7 +208,7 @@ func think(dt: float) -> void:
 				_found = true
 				night.sound.flat("n_in_beep", 1.0)
 				night.priced()
-				_tags = 4 if small else 5
+				_tags = 3 if small else 5
 				_next = 0.34
 				go("shoot")
 			elif t > secs:
@@ -388,7 +388,7 @@ func _tag() -> void:
 	var g := body * (_j("gun.at", Vector3(1.3, 0.41, 1.0)) + _j("gun.muzzle", Vector3(0, 0, 0.78)))
 	var to := (your_face() - Vector3(0, 0.6, 0) + Vector3(night.postman.velocity.x, 0, night.postman.velocity.z) * 0.22 - g).normalized()
 	to = (to + NightFx.new_dir() * 0.045).normalized()
-	night.shots.throw("in_tag", g + to * 0.8, to * 25.0, {"r": 0.30, "harm": 8.0, "life": 3.0, "follow": 0.8, "along": true, "trail": Color("ff6a5a")})
+	night.shots.throw("in_tag", g + to * 0.8, to * 25.0, {"r": 0.30, "harm": 7.0, "life": 3.0, "follow": 0.8, "along": true, "trail": Color("ff6a5a")})
 	night.fx.flash(g + to * 0.7, 0.9, Color("ff8a70"), 0.06)
 	_kick = 1.0
 	_tagged += 1

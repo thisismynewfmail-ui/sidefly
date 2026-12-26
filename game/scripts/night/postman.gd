@@ -128,7 +128,7 @@ func shake(v: float) -> void:
 
 func move(dt: float) -> void:
 	hurt_t += dt
-	if alive and hurt_t > 5.0 and health < 100.0:
+	if alive and hurt_t > 4.2 and health < 100.0:
 		health = minf(health + 22.0 * dt, 100.0)
 	if not alive:
 		_down = minf(_down + dt * 1.9, 1.0)

@@ -272,7 +272,7 @@ func _third(r: int) -> void:
 	h.boss = who
 	var n := 0
 	while is_instance_valid(who) and not who.dead:
-		if night.foes.alive("crumple") < 3 and n < 9:
+		if night.foes.alive("crumple") < 2 and n < 6:
 			n += 3
 			await _shelves(3, 0.4, r)
 		await wait(3.0, r)
