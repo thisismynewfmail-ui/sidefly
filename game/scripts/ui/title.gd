@@ -3,7 +3,7 @@ extends Control
 ## The way in. No picture of the game: the real street, the real letter, waiting. Throw it, or press the red button.
 
 signal play_pressed
-signal want(what: String)                     ## logbook, papers, map, settings
+signal want(what: String)                     ## logbook, papers, map, settings, quit
 
 const ZDIST := 66.0
 const TUNE := [0, 0, 4, 4, 5, 5, 4]           ## C C G G A A G
@@ -11,6 +11,7 @@ const TUNE := [0, 0, 4, 4, 5, 5, 4]           ## C C G G A A G
 var play: Play
 var letters: Lettering
 var go: Btn
+var bye: Btn                                  ## the way out
 var small: Array[Btn] = []
 var on := false
 var covered := false                          ## a menu is open over it
@@ -44,6 +45,12 @@ func _init() -> void:
 		b.set_meta("what", q[1])
 		add_child(b)
 		small.append(b)
+	bye = Btn.make("Quit", Vector2(200, 70), Color("5a6390"), "quit", 38)
+	bye.k = 0.6
+	bye.sound = "back"
+	bye.pressed.connect(func() -> void:
+		if on: want.emit("quit"))
+	add_child(bye)
 
 
 func _small(what: String) -> void:
@@ -138,12 +145,14 @@ func _layout() -> void:
 	go.size = Vector2(400, 140) if not _tall() else Vector2(minf(s.x - 120.0, 560.0), 170)
 	var n := small.size()
 	if _tall():
-		go.position = Vector2((s.x - go.size.x) * 0.5, s.y - 400.0)
+		go.position = Vector2((s.x - go.size.x) * 0.5, s.y - 480.0)
 		var gap := minf(136.0, (s.x - 80.0) / n)
 		for i in n:
-			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 170.0)
+			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 260.0)
+		bye.position = Vector2((s.x - bye.size.x) * 0.5, s.y - 122.0)
 	else:
-		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 78.0)
+		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 146.0)
+		bye.position = Vector2(go.position.x + (go.size.x - bye.size.x) * 0.5, s.y - 112.0)
 	small[2].visible = Game.d.unlocked > 0
 	if not _tall():
 		var shown := small.filter(func(b: Btn) -> bool: return b.visible)
@@ -226,6 +235,7 @@ func _process(dt: float) -> void:
 	var show_ := Ui.ease_out(clampf((_t - 0.9) * 1.6, 0.0, 1.0)) * _dim
 	go.modulate.a = show_
 	go.pull = 1.0 if _t > 3.0 else 0.0
+	bye.modulate.a = show_
 	for b in small:
 		b.modulate.a = show_
 		b.pull = 0.0

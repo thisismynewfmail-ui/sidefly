@@ -44,7 +44,8 @@ Shrikhand for names and numbers, Barlow Condensed for labels, Gochi Hand for eve
 ### The interface is stage scenery
 
 Signs and boards come down on chains and swing out. Standees rise from below on sticks. Flaps of a box shut between scenes.
-Buttons are layers of corrugated board that are pressed flat. Nothing fades in from nowhere. In flight there are only the
+Buttons are layers of corrugated board that are pressed flat. Quit shuts the box and tapes it up; a browser cannot be left from
+inside, so there it stays shut and quiet until somebody clicks it. Nothing fades in from nowhere. In flight there are only the
 distance, the progress rail, the purse and what is running at the moment.
 
 ## 3. The loop and its timing
@@ -95,6 +96,8 @@ A rigid body in the side view, 240 steps a second, drawn in between.
   rock on their edges and hop when it lands next to them, buoys nod. Lorries and the gusts that run along the street do it too.
   Only what somebody pushed is worked out; the shape is bent in the shader (`nudge`).
 * **Power-ups** hang on springs: whoever shoots past pulls them along for a moment.
+* **The sea** (`FlightSession._splash`): nobody lands on water. In the harbour a letter goes in with a crown of cellophane, dives as
+  deep as it was fast, comes up again because paper floats, and rocks on the waves until the next throw.
 * `tests/clip.gd` measures for a whole district what sinks into the street, stands in a lane or hides the letter.
 
 ## 5. Districts

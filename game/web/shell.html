@@ -13,6 +13,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a49;touch-action:n
 /* the box, still closed: exactly the way the game shows it a moment later */
 #box{position:fixed;inset:0;z-index:2;background:#b98545;transition:opacity .28s;overflow:hidden}
 #box.open{opacity:0;pointer-events:none}
+#box.shut{cursor:pointer}
 #box>img{position:absolute;top:-20px;height:calc(100% + 40px);width:calc(50% + 2px);object-fit:cover}
 #left{left:0;filter:brightness(.9)}
 #right{left:calc(50% - 1px)}
@@ -52,23 +53,32 @@ const canvas = $('canvas');
 // --- the way to the Moon ------------------------------------------------------------------------------------------------
 
 const got = {};
-let first = [], shown = 0, warm = 0, over = false;
+let first = [], shown = 0, warm = 0, over = false, resting = false;
+const plane = $('plane'), done = $('done');
 const LINES = ['finding the scissors', 'cutting out the streets', 'folding the wings', 'plugging in the neon', 'hanging up the Moon', 'asking for a little wind'];
-const say = s => { if ($('words').textContent !== s) $('words').textContent = s; };
+const box = $('box'), words = $('words');
+const say = s => { if (words.textContent !== s) words.textContent = s; };
+/** Off the table when it is open, back again when it has to be shut. */
+function lid(shut) {
+	if (shut && !box.isConnected) document.body.append(box);
+	box.classList.toggle('open', !shut);
+	if (!shut) setTimeout(() => { if (box.classList.contains('open')) box.remove(); }, 400);
+}
 function step() {
 	if (over) return;
 	const all = first.reduce((a, n) => a + (SIZES[n] || 0), 0) || 1;
 	const now = first.reduce((a, n) => a + Math.min(got[n] || 0, SIZES[n] || 0), 0) / all;
 	shown += (now * .78 + warm * .22 - shown) * .09;
 	const p = (Math.min(shown, 1) * 88).toFixed(2) + '%';
-	$('plane').style.left = p;
-	$('done').style.width = p;
+	plane.style.left = p;
+	done.style.width = p;
 	if (!step.bad) say(LINES[Math.min(LINES.length - 1, Math.floor(shown * LINES.length))]);
 	requestAnimationFrame(step);
 }
 function trouble(text) {
 	step.bad = true;
-	$('box').classList.add('bad');
+	lid(true);
+	box.classList.add('bad');
 	say(text);
 }
 
@@ -112,21 +122,21 @@ window.fetch = async (what, how) => {
 
 // --- a lid on the loudness, and music that is unpacked off the main thread ------------------------------------------------
 
-let ctx = null, lid = null;
+let ctx = null, cap = null;
 const connect = AudioNode.prototype.connect;
 AudioNode.prototype.connect = function (to, ...more) {
-	if (to instanceof AudioDestinationNode && this !== lid && !(this.context instanceof OfflineAudioContext)) {
+	if (to instanceof AudioDestinationNode && this !== cap && !(this.context instanceof OfflineAudioContext)) {
 		if (this.context !== ctx) {
 			ctx = this.context;
-			lid = ctx.createDynamicsCompressor();
-			lid.threshold.value = -9; lid.knee.value = 8; lid.ratio.value = 12; lid.attack.value = .003; lid.release.value = .16;
-			connect.call(lid, ctx.destination);
+			cap = ctx.createDynamicsCompressor();
+			cap.threshold.value = -9; cap.knee.value = 8; cap.ratio.value = 12; cap.attack.value = .003; cap.release.value = .16;
+			connect.call(cap, ctx.destination);
 		}
-		return connect.call(this, lid, ...more);
+		return connect.call(this, cap, ...more);
 	}
 	return connect.call(this, to, ...more);
 };
-const wake = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => 0); };
+const wake = () => { if (ctx && ctx.state !== 'running' && !document.hidden && !resting) ctx.resume().catch(() => 0); };
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, true);
 document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : wake(); });
 
@@ -182,11 +192,30 @@ window.parAvion = {
 	/** The first street is built: open the box. */
 	ready() {
 		over = true;
-		$('box').classList.add('open');
-		setTimeout(() => $('box').remove(), 400);
+		lid(false);
 		canvas.focus();
 		deliver();
 	},
+	/** Closed for the night: dark and quiet, until somebody wants it open again. */
+	rest() {
+		resting = true;
+		if (ctx) ctx.suspend().catch(() => 0);
+		lid(true);
+		box.classList.add('bad', 'shut');
+		say(`good night! ${matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click'} the box to open it again`);
+		const up = e => {
+			e.preventDefault();
+			box.removeEventListener('pointerup', up);
+			removeEventListener('keydown', up);
+			resting = false;
+			box.classList.remove('shut');
+			wake();
+			lid(false);
+			canvas.focus();
+		};
+		setTimeout(() => { box.addEventListener('pointerup', up); addEventListener('keydown', up); }, 300);
+	},
+	resting: () => resting,
 	song(id, fade) {
 		if (!ctx || id === song) return;
 		song = id;

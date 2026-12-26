@@ -340,6 +340,36 @@ func _on_title_wants(what: String) -> void:
 		"papers": logbook.open("papers")
 		"settings": menus.open("settings", "title")
 		"map": _browse(Now.TITLE)
+		"quit": _quit()
+
+
+## The box is closed and taped up for the night. A browser cannot be left from inside: there it stays closed, and quiet, until somebody
+## wants it open again.
+func _quit() -> void:
+	if curtain.busy or now != Now.TITLE or _leaving:
+		return
+	_leaving = true
+	Game.save()
+	await curtain.seal()
+	curtain.note("good night! Your letter waits here")
+	await get_tree().create_timer(0.75).timeout
+	if Parcels.page() == null:
+		get_tree().quit()
+		return
+	Audio.stop_loops()
+	Parcels.page().rest()
+	get_tree().paused = true
+	RenderingServer.render_loop_enabled = false
+	while Parcels.page().resting():
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	get_tree().paused = false
+	curtain.way(-1.0)
+	title.open(true)
+	_leaving = false
+	await curtain.open()
+
+var _leaving := false
 
 
 func _to_title() -> void:

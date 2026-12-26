@@ -88,6 +88,7 @@ func swap(what: Callable, tape := true) -> void:
 
 ## When something takes its time: the letter flies along a strip of tape towards the Moon, 0..1. Below zero: nothing to wait for.
 func way(share: float, text := "") -> void:
+	_way.only = false
 	if share < 0.0:
 		_way.visible = false
 		return
@@ -99,12 +100,30 @@ func way(share: float, text := "") -> void:
 	_way.words = text
 
 
+## The same strip with nothing on it but words, and the Moon.
+func note(text: String) -> void:
+	way(1.0, text)
+	_way.only = true
+
+
 func shut() -> void:
 	_set_p(1.0)
 
 
+## Shut it, put the tape on and leave it like that.
+func seal() -> void:
+	busy = true
+	Audio.sfx("fold", 0.6)
+	await _move(1.0, 0.26 * (1.0 - _p), Tween.TRANS_QUAD, Tween.EASE_IN)
+	Audio.sfx("stamp", 0.4, 0.62)
+	var tw := create_tween()
+	tw.tween_method(_set_t, 0.0, 1.0, 0.14)
+	await tw.finished
+
+
 func open() -> void:
 	busy = true
+	_set_t(0.0)
 	Audio.sfx("peel", 0.5)
 	await _open(0.45)
 
@@ -143,6 +162,7 @@ class _Way extends Control:
 	var share := 0.0
 	var shown := 0.0
 	var words := ""
+	var only := false                 ## nobody is on the way: just the words
 	var t := 0.0
 
 	func _init() -> void:
@@ -178,10 +198,21 @@ class _Way extends Control:
 		var from := r.position + Vector2(w * 0.07, h * 0.40)
 		var to := r.position + Vector2(w * 0.88, h * 0.40)
 		var at := from.lerp(to, 0.88 * clampf(shown, 0.0, 1.0))
-		draw_dashed_line(from, to, Color(Pal.BLUE, 0.30), 4.0, 11.0)
-		if at.x - from.x > 12.0:
-			draw_dashed_line(from, at, Pal.BLUE, 4.0, 11.0)
-		Ui.pic(self, "moon", r.position + Vector2(w - w * 0.024 - 48.0, h * 0.42), 96.0)
+		if not only:
+			draw_dashed_line(from, to, Color(Pal.BLUE, 0.30), 4.0, 11.0)
+			if at.x - from.x > 12.0:
+				draw_dashed_line(from, at, Pal.BLUE, 4.0, 11.0)
+		Ui.pic(self, "moon", r.position + Vector2(w - w * 0.024 - 48.0, h * (0.42 if not only else 0.5)), 96.0)
+		if only:
+			var lines := words.split("! ") if w < 640.0 else PackedStringArray([words])      # on a narrow strip one below the other
+			if lines.size() > 1:
+				lines[0] += "!"
+			for i in lines.size():
+				var fs_ := 44.0 * k / (1.0 if lines.size() == 1 else 1.12)
+				fs_ *= minf(1.0, (w - 150.0) * k / Ui.width(Ui.HAND, lines[i], int(fs_)))
+				draw_set_transform(mid + Vector2(-50.0, (i - (lines.size() - 1) * 0.5) * 42.0).rotated(-0.014) * k, -0.014, Vector2.ONE)
+				Ui.say(self, Ui.HAND, lines[i], Vector2.ZERO, int(fs_), Pal.INK, 0.5)
+			return
 		Ui.pic(self, "plane_letter", at + Vector2(-10.0, 3.5 * sin(t * 4.2)), 92.0)
 		var line := words if words != "" else String(LINES[mini(floori(shown * LINES.size()), LINES.size() - 1)])
 		# written without stretching, so it stays crisp; beside the Moon, not under it
