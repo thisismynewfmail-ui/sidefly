@@ -148,11 +148,11 @@ func _step(q: Array) -> void:
 		"set":
 			var o: Variant = night
 			var p := String(q[1]).split(".")
-			for i in p.size() - 1: o = o.get(p[i])
+			for i in p.size() - 1: o = o[int(p[i])] if p[i].is_valid_int() else o.get(p[i])
 			o.set(p[-1], q[2])
 		"say":
 			var o: Variant = night
-			for k in String(q[1]).split("."): o = o.get(k)
+			for k in String(q[1]).split("."): o = o[int(k)] if k.is_valid_int() else o.get(k)
 			print(q[1], " = ", o)
 		"hud": hud.visible = int(q[1]) == 1
 		"kill":

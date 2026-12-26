@@ -23,6 +23,7 @@ var _queue: Array[Array] = []
 var _marks: Array[Array] = []                     ## hits: [seconds, kind]
 var _arrows: Array[Array] = []                    ## who hurt me: [seconds, where]
 var _stamps := 5.0
+static var _paper: ArrayMesh
 var _torn: Array[Array] = []                      ## stamps that fall off: [seconds, which, drift]
 var _slap := -1.0
 var _slap_letter := 0
@@ -359,18 +360,44 @@ func _draw_goal(s: Vector2, a: float) -> void:
 
 # --- the corners ------------------------------------------------------------------------------------------------------------------------------------
 
+## The paper of a stamp, perforated all round, cut out once: one square wide, 1.24 high.
+static func _cut() -> ArrayMesh:
+	var hull := PackedVector2Array()
+	var corners := [Vector2(-0.5, -0.62), Vector2(0.5, -0.62), Vector2(0.5, 0.62), Vector2(-0.5, 0.62)]
+	for i in 4:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % 4]
+		var n := 6 if i % 2 == 0 else 8
+		var d := (b - a).normalized()
+		var out := Vector2(d.y, -d.x)
+		for k in n:                                        # a tooth, a gap
+			var m := a.lerp(b, float(k) / n)
+			hull.append(m + d * 0.056 if k > 0 else m + d * 0.056 + out * 0.0)
+			var next := a.lerp(b, float(k + 1) / n)
+			for j in 5:
+				hull.append(next - d * 0.056 + (d * (1.0 - cos(PI * j / 8.0)) + out * sin(PI * j / 8.0)) * 0.056)
+			if k < n - 1:
+				for j in range(3, -1, -1):
+					hull.append(next + d * 0.056 + (-d * (1.0 - cos(PI * j / 8.0)) + out * sin(PI * j / 8.0)) * 0.056)
+	var ix := Geometry2D.triangulate_polygon(hull)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = hull
+	arrays[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	if not ix.is_empty():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	return m
+
+
 func _stamp(at: Vector2, w: float, turn: float, al: float, share: float) -> void:
+	if _paper == null:
+		_paper = _cut()
 	var h := w * 1.24
 	draw_set_transform(at, turn, Vector2.ONE)
 	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
 	draw_rect(Rect2(r.position + Vector2(4, 7), r.size), Color(0, 0, 0, 0.30 * al))
-	draw_rect(r, Color(PAPER, al))
-	for i in 7:                                            # perforated
-		for y: float in [-h * 0.5, h * 0.5]:
-			draw_circle(Vector2(lerpf(-w * 0.5, w * 0.5, i / 6.0), y), 2.9, Color(PAPER, al))
-	for i in 9:
-		for x: float in [-w * 0.5, w * 0.5]:
-			draw_circle(Vector2(x, lerpf(-h * 0.5, h * 0.5, i / 8.0)), 2.9, Color(PAPER, al))
+	draw_mesh(_paper, null, Transform2D(0.0, Vector2(w, w), 0.0, Vector2.ZERO), Color(PAPER, al))
 	var q := r.grow(-6.0)
 	draw_rect(q, Color(Color("20305f"), al))
 	if share < 1.0:                                        # what is missing is only a shadow

@@ -19,10 +19,14 @@ var areas := {}                                     ## id -> AABB
 var movers := {}                                    ## id -> Mover
 var chunks: Array[Chunk] = []
 var kinds := {}                                     ## shape owner -> what it is made of
+var _stands: Array[Array] = []                      ## [where one stands, what one sees from there, a bit for every piece and storey]
+var _bit: Array[int] = []
+var _first := 0
 
 
 ## A piece of the place that stays where it is.
 class Chunk:
+	var id := ""
 	var node: Node3D
 	var hull: NightSet.Hull
 	var box := AABB()
@@ -67,12 +71,43 @@ func open(stage_: String) -> void:
 			if name_.ends_with("__glow") or name_.ends_with("__print"):
 				continue
 			var c := Chunk.new()
+			c.id = name_
 			c.node = s.piece(name_)
 			add_child(c.node)
 			c.hull = s.hull(name_)
 			c.box = c.hull.box
 			chunks.append(c)
 	_light()
+	if FileAccess.file_exists(NightSet.DIR + "see_%s.json" % stage):
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(NightSet.DIR + "see_%s.json" % stage))
+		for i in chunks.size():                      # which bit is whose
+			_bit.append((d.chunks as Array).find(chunks[i].id))
+		_first = (d.chunks as Array).size()
+		for q: Array in d.stands:
+			_stands.append([Vector3(q[0], q[1], q[2]), (q[3] as String).hex_decode()])
+
+
+## Only what can be seen from round about here is drawn. The answer: the storeys of the city that can be seen, one bit each from bit
+## _first on; empty for everything. INF: everything, please.
+func see(from: Vector3) -> PackedByteArray:
+	var all := PackedByteArray()
+	if from != Vector3.INF:
+		for s in _stands:
+			if (s[0] as Vector3).distance_squared_to(from) < 100.0:
+				var more_: PackedByteArray = s[1]
+				if all.is_empty():
+					all = more_.duplicate()
+				else:
+					for i in all.size():
+						all[i] |= more_[i]
+	for i in chunks.size():
+		var b: int = _bit[i] if i < _bit.size() else -1
+		chunks[i].node.visible = all.is_empty() or b < 0 or all[b >> 3] >> (b & 7) & 1 == 1
+	return all
+
+
+func first_storey() -> int:
+	return _first
 
 
 # --- things to bump into ---------------------------------------------------------------------------------------------------------

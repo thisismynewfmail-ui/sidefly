@@ -5,6 +5,7 @@
 #   tools/night.sh full  night_a      the real light, about ten minutes. SAMPLES=24 for less grain
 #   tools/night.sh check night_a      does the art fit the plan? (after raw, quick or full)
 #   tools/night.sh prints night_a     the module's sheet of printed scraps (art/prints_night_a.py)
+#   tools/night.sh see one            what can be seen from where, after the last bake of a stage (tools/night_see.py)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"; cd "$here"
 how="$1"; m="$2"
@@ -13,6 +14,7 @@ case "$m" in night_a|night_b) stage=one ;; night_c|night_d) stage=two ;; *) stag
 imp() { python3 tools/imports.py; "$here/tools/heavy.sh" timeout 280 godot --headless --path game --import 2>&1 | grep -E "ERROR|SCRIPT" | head -8 || true; }
 has_props() { grep -qE "^PROPS" "art/$m.py"; }
 case "$how" in
+  see) python3 tools/night_see.py "$m"; exit ;;
   prints) python3 tools/night_prints.py "$m" ${3:-}; imp; exit ;;
   check) LIMIT="${LIMIT:-120}" SCRIPT=tests/night_check.gd LINES_MAX=90 tools/heavy.sh timeout 200 godot --headless --path game -s tests/night_check.gd -- "$m" 2>&1 | grep -vE "^$|Godot Engine|^OpenGL"; exit ;;
 esac

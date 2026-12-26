@@ -193,6 +193,10 @@ A place lists it in `AMBIENT`, and the game does the rest (`scripts/night/night_
 
 ### Budgets
 
+The city around a stage is half a million triangles, most of them hidden behind something. `tools/night.sh see one` stands in three hundred places, looks
+around and writes down which pieces and storeys can be seen from there (`see_one.json`); the game draws what is seen from the places within ten metres. Run
+it again after a bake. From the street that is about 480,000 triangles in 390 draw calls, half of what it would be.
+
 A place module: at most 200,000 triangles standing still after what nobody sees is gone, 60 kinds of movable pieces with 60,000 triangles in all, 90 AMBIENT
 entries. Its GLB stays under 20 MB (about 100 bytes a triangle), its print sheet is one 2048 x 2048 picture.
 

@@ -52,6 +52,7 @@ var _plates: Array[Dictionary] = []
 var _fight := 0.0
 var _heart := 0.0
 var _area := ""
+var _seen_from := Vector3.INF
 
 
 func _init() -> void:
@@ -177,10 +178,17 @@ func open(stage_: String, tell := Callable()) -> void:
 	await say.call(1.0)
 
 
+## Draws only what can be seen from round about here. INF: everything.
+func see(from: Vector3) -> void:
+	_seen_from = from
+	air.towers.see(place.see(from), place.first_storey())
+
+
 ## Everything is drawn once while nobody can see it: shaders are translated now, not at the first shot.
 func _warm() -> void:
 	postman.stand_at(place.marks["start"])
 	air.zone(place.area_of(postman.global_position + Vector3(0, 1, 0)), true)
+	see(Vector3.INF)
 	air.tick(0.0, postman.cam)
 	var at := Transform3D(postman.cam.global_basis, postman.face() + postman.look_dir() * 3.0)
 	for i in 3:
@@ -468,6 +476,8 @@ func _process(dt: float) -> void:
 	skin.flush()
 	_plate(dt)
 	_light(dt)
+	if _seen_from == Vector3.INF or _seen_from.distance_squared_to(postman.face()) > 2.0:
+		see(postman.face())
 	var where := place.area_of(postman.global_position + Vector3(0, 1.0, 0))
 	if where != "" and where != _area:
 		_area = where
