@@ -459,6 +459,7 @@ func _end_night() -> void:
 		title.open(true))
 	if done:
 		Game.award("dead")
+		Game.find_paper("dead")
 	Game.save()
 
 

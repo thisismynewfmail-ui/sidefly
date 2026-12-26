@@ -181,7 +181,7 @@ def look_at(obs, blockers, eyes):
         me.vertices.foreach_get("co", co)
         k = kinds(me)
         vs += co.reshape(-1, 3).tolist()
-        ps += [[base + v for v in p.vertices] for p, q in zip(me.polygons, k) if q != GLASS]
+        ps += [[base + v for v in p.vertices] for p, q in zip(me.polygons, k) if q not in (GLASS, PRINT)]      # one sees past the ink of a print
         base += len(me.vertices)
     tree = BVHTree.FromPolygons(vs, ps, epsilon=0.0)
     note("scene of %d faces, %d eyes" % (len(ps), len(eyes)))
@@ -206,13 +206,19 @@ def look_at(obs, blockers, eyes):
             pick = np.concatenate([order[:14], rng.permutation(order[14:])[:40]]) if len(order) > 14 else order
             pts = [Vector(c)]
             p = me.polygons[i]
-            if p.area > 0.6:
-                pts += [Vector(c).lerp(co[v].co, 0.8) for v in p.vertices]
+            if p.area > 0.01:                                          # the middle of a lid may be covered by what stands on it
+                vs_ = [co[v].co for v in p.vertices]
+                pts += [Vector(c).lerp(v, 0.85) for v in vs_]
+                for _ in range(min(24, int(p.area * 4))):              # of a large wall one may only see what is left between two crates
+                    u, w = rng.random(2)
+                    j = 1 + int(rng.integers(len(vs_) - 2))
+                    u, w = (1 - u, 1 - w) if u + w > 1 else (u, w)
+                    pts.append(vs_[0] + (vs_[j] - vs_[0]) * u + (vs_[j + 1] - vs_[0]) * w)
             up = Vector(m) * 0.012
             seen = 0
             for k in pick:
                 e = Vector(eyes[k])
-                for q in (pts if len(pts) == 1 else (pts[0], pts[1 + int(k) % (len(pts) - 1)])):
+                for q in (pts if len(pts) == 1 else [pts[0]] + [pts[1 + (int(k) + 5 * j) % (len(pts) - 1)] for j in range(2 if len(pts) < 8 else 3)]):
                     a = q + up
                     ray = e - a
                     l = ray.length
@@ -223,8 +229,41 @@ def look_at(obs, blockers, eyes):
                         break
                 if seen >= 3:
                     break
+            if not seen:                                            # maybe it only shows through a gap: look again, from more places and all over it
+                vs_ = [co[v].co for v in p.vertices]
+                for k in rng.permutation(front)[:180]:
+                    w = rng.dirichlet(np.ones(len(vs_)))
+                    a = sum((v * float(u) for v, u in zip(vs_, w)), Vector()) + up
+                    ray = Vector(eyes[k]) - a
+                    l = ray.length
+                    if tree.ray_cast(a, ray / l, l - 0.02)[0] is None:
+                        near[i] = l
+                        break
         out.append(near)
     return out
+
+
+def lenders(me, near):
+    """A face that others borrow their light from has to stay as long as one of those is seen."""
+    e = ints(me)
+    lv, tot = np.zeros(len(me.loops), np.int32), np.zeros(len(me.polygons), np.int32)
+    me.loops.foreach_get("vertex_index", lv)
+    me.polygons.foreach_get("loop_total", tot)
+    face_of = np.repeat(np.arange(len(tot)), tot)
+    best = np.full(len(me.vertices), np.inf)
+    m = (e == 1)[face_of]
+    np.minimum.at(best, lv[m], near[face_of[m]])
+    ed = np.zeros(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", ed)
+    a, b = ed.reshape(-1, 2).T
+    for _ in range(3):
+        new = best.copy()
+        np.minimum.at(new, a, best[b])
+        np.minimum.at(new, b, best[a])
+        best = new
+    ask = np.full(len(tot), np.inf)
+    np.minimum.at(ask, face_of, best[lv])
+    return np.where((e == 0) & ~np.isfinite(near), ask, near)
 
 
 # --- light UVs ------------------------------------------------------------------------------------------------------------------------------
@@ -622,6 +661,7 @@ if mode == "place":
     dark = []
     dens = []
     for ob, weight, near in zip(objs, weights, look_at(objs, near_by, eyes)):
+        near = lenders(ob.data, near)
         keep = np.isfinite(near)
         total = len(keep)
         ob["near"] = 1

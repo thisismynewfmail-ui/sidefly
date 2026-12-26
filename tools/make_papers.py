@@ -1,4 +1,4 @@
-"""The sheets a plane can be folded from: front and back of each, 21 x 29.7.   python3 tools/make_papers.py [preview.png]"""
+"""The sheets a plane can be folded from: front and back of each, 21 x 29.7.   python3 tools/make_papers.py [preview.png] [only these names ...]"""
 import math
 import os
 import random
@@ -374,15 +374,88 @@ def madame():
     return f, b
 
 
+def crushed(im, amount=1.0, turn=False):
+    """Somebody made a ball of it once: the folds of the Crumples (art/night_crumple.py) as light and shade."""
+    q = Image.open(os.path.join(HERE, "..", "game", "assets", "night", "crumple_folds.webp")).convert("RGB")
+    if turn:
+        q = q.transpose(Image.ROTATE_180)
+    a = np.asarray(q.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    k = 1.0 + amount * ((a[..., :1] - 0.5) * 0.55 + (a[..., 1:2] - 0.5) * 0.55)
+    return Image.fromarray((np.clip(np.asarray(im).astype(np.float32) * k, 0, 255)).astype(np.uint8))
+
+
+def rubber(size, lines, col, box=(620, 210), deg=0, seed=1):
+    """A print of a rubber stamp that has seen better days."""
+    im = Image.new("L", box, 0)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([8, 8, box[0] - 8, box[1] - 8], 18, outline=255, width=12)
+    y = box[1] / 2 - (len(lines) - 1) * size * 0.46
+    for t in lines:
+        d.text((box[0] / 2, y), t, font=COND(size), fill=255, anchor="mm")
+        y += size * 0.92
+    rng = np.random.default_rng(seed)
+    worn = np.asarray(Image.fromarray((rng.random((box[1] // 7, box[0] // 7)) * 255).astype(np.uint8)).resize(box, Image.BICUBIC)).astype(np.float32) / 255
+    a = np.asarray(im).astype(np.float32) * np.clip(worn * 2.2 - 0.25, 0.25, 1)
+    im = Image.fromarray(a.astype(np.uint8)).rotate(deg, expand=True, resample=Image.BICUBIC)
+    out = Image.new("RGBA", im.size, col)
+    out.putalpha(im)
+    return out
+
+
+def dead():
+    f = printed("#efe0bd", 1, 420, 0.55)
+    d = ImageDraw.Draw(f)
+    airmail(d, 40, 74)
+    d.text((150, 330), "To whom", font=HAND(150), fill=INK)
+    d.text((150, 480), "it concerns", font=HAND(150), fill=INK)
+    d.line([(140, 660), (880, 648)], fill=INK, width=7)
+    for i, t in enumerate(("12 Nowhere Lane", "third floor, I think", "Boxtown")):
+        d.text((160, 700 + i * 108), t, font=HAND(92), fill="#4a4668")
+        d.line([(150, 760 + i * 108), (170 + len(t) * 40, 750 + i * 108)], fill=RED, width=7)
+    d.rectangle([760, 96, 930, 306], fill="#fffdf4")
+    d.rectangle([776, 112, 914, 290], fill="#20305f")
+    moon_doodle(d, 845, 200, 48, "#ffe08a")
+    for k in range(4):
+        d.arc([600 - k * 16, 120 - k * 16, 760 + k * 16, 280 + k * 16], 0, 360, fill="#3a3560", width=5)
+    for args, at in (((92, ("RETURN", "TO SENDER"), RED, (560, 230), 12, 3), (330, 1000)), ((84, ("NOT HERE",), "#a5221c", (430, 140), -17, 4), (90, 1190)), ((66, ("TRY NEXT DOOR",), "#1f5fbf", (470, 120), 6, 5), (110, 110)),
+                     ((74, ("3rd ATTEMPT",), "#7c2a86", (430, 130), -9, 6), (560, 1270)), ((92, ("RETURN", "TO SENDER"), RED, (560, 230), -31, 7), (420, 560))):
+        s = rubber(args[0], args[1], args[2], args[3], args[4], args[5])
+        f.paste(s, at, s)
+    f = crushed(f)
+    d = ImageDraw.Draw(f)
+    for x, y, a in ((250, 240, 0.4), (730, 880, -0.7), (520, 1150, 1.1), (180, 1010, -0.2), (860, 520, 0.2)):           # somebody was a good shot
+        dx, dy = math.cos(a) * 46, math.sin(a) * 46
+        d.line([(x - dx + 5, y - dy + 8), (x + dx + 5, y + dy + 8)], fill="#6d6252", width=15)
+        d.line([(x - dx, y - dy), (x + dx, y + dy)], fill="#8f97a8", width=15)
+        d.line([(x - dx, y - dy - 3), (x + dx, y + dy - 3)], fill="#f3f6ff", width=6)
+    b = new("#232c66")
+    d = ImageDraw.Draw(b)
+    airmail(d, 78, 84)
+    d.ellipse([W / 2 - 210, 330, W / 2 + 210, 750], fill="#ffd873")
+    d.ellipse([W / 2 - 110, 290, W / 2 + 270, 670], fill="#232c66")
+    d.text((W / 2, 900), "Night Post", font=DISP(150), fill="#fdf3d8", anchor="mm")
+    d.text((W / 2, 1030), "we deliver what nobody could", font=HAND(66), fill="#ffd873", anchor="mm")
+    rng = random.Random(8)
+    for _ in range(46):
+        x, y, r = rng.uniform(110, W - 110), rng.uniform(110, H - 110), rng.uniform(3, 8)
+        if not (W / 2 - 400 < x < W / 2 + 400 and 300 < y < 1080):
+            d.ellipse([x - r, y - r, x + r, y + r], fill="#fdf3d8")
+    return f, crushed(b, 0.8, True)
+
+
+only = sys.argv[2:]
 made = []
 for name, fn in (("letter", letter), ("homework", homework), ("kraft", kraft), ("news", news), ("washi", washi), ("blueprint", blueprint), ("stars", starmap),
-                 ("sheet", sheet), ("pixel", pixel), ("treasure", treasure), ("banknote", banknote), ("gift", gift), ("foil", foil), ("reply", reply), ("madame", madame)):
+                 ("sheet", sheet), ("pixel", pixel), ("treasure", treasure), ("banknote", banknote), ("gift", gift), ("foil", foil), ("reply", reply), ("madame", madame), ("dead", dead)):
+    if only and name not in only:
+        continue
     f, b = fn()
     # the back is stored as you see it from behind
     for side, im in (("front", f), ("back", b)):
         im.convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "%s_%s.webp" % (name, side)), quality=88, method=6)
     made.append((f, b))
-blank().convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "letter_blank.webp"), quality=88, method=6)
+if not only:
+    blank().convert("RGB").resize((724, 1024), Image.LANCZOS).save(os.path.join(OUT, "letter_blank.webp"), quality=88, method=6)
 print("papers", len(made), sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT) if x.endswith(".webp")) // 1024, "KB")
 if len(sys.argv) > 1:
     pv = Image.new("RGB", (len(made) * 130, 2 * 184))

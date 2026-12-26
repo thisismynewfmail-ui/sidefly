@@ -418,7 +418,7 @@ func _process(dt: float) -> void:
 		dt *= 0.28
 	Stage.now += dt
 	count.time += dt
-	keys.speed = lerpf(0.35, 2.6, pow(float(Game.setting("aim")), 1.3))
+	keys.speed = lerpf(0.30, 1.95, pow(float(Game.setting("aim")), 1.3))
 	keys.read(dt, 1.0)
 	_pointer(dt)
 	if stopped:
