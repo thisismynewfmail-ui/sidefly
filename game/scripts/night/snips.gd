@@ -91,6 +91,17 @@ func think(dt: float) -> void:
 	_flinch = move_toward(_flinch, 0.0, dt * 3.0)
 	var d := flat_to_you()
 	var far := d.length()
+	if state in ["walk", "stuck"] and foot.y < you().y - 3.0 and not night.ways.linked(foot, you()):       # down there it is no use to anybody
+		_lost += dt
+		if _lost > 1.4:
+			_lost = 0.0
+			_aim = night.ways.spot_near(you(), 5.0, 9.0)
+			_free = Transform3D(Basis(Vector3.UP, turn), _aim + Vector3(0, 20.0, 0))
+			velocity = Vector3.ZERO
+			say("n_sn_leap", 0.8)
+			go("fall")
+	else:
+		_lost = 0.0
 	match state:
 		"walk":
 			_walk(dt, far)

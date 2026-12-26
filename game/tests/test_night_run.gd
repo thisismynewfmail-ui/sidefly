@@ -51,10 +51,9 @@ func _exact() -> void:
 	var seen := 0
 	var good := 0
 	for i in 60:
-		var x := randi_range(1, c.skin.nx - 3)
-		var y := randi_range(1, c.skin.ny - 3)
+		var f := randi() % (c.skin._tri.size() / 3)
 		var at := Vector3.ZERO                            # the middle of a facet: a corner may lie on the very outline
-		for q: int in [y * c.skin.nx + x, y * c.skin.nx + x + 1, (y + 1) * c.skin.nx + x]: at += c.frame * c.skin._where(q, c.from, c.to, c.k) / 3.0
+		for q in 3: at += c.frame * c.skin._where(c.skin._tri[f * 3 + q], c.from, c.to, c.k) / 3.0
 		var h := n.foes.touch(n.postman.face(), at + (at - n.postman.face()).normalized() * 0.05)
 		seen += 1
 		if not h.is_empty() and h.foe == c and h.position.distance_to(at) < 1.4: good += 1
