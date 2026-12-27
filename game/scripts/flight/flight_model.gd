@@ -209,6 +209,19 @@ func step(dt: float, stick: float, slow: float, fast: float, wx: float, wy: floa
 	theta = wrapf(theta + omega * dt, -PI, PI)
 
 
+## How far the lowest point of the plane is above the ground, or, below 0, in it.
+func clearance(ground: float, slope: float) -> float:
+	var inv_len := 1.0 / sqrt(1.0 + slope * slope)
+	var ct := cos(theta)
+	var st := sin(theta)
+	var gap := INF
+	for i in 4:
+		var rx: float = CONTACT_X[i] * ct - CONTACT_Y[i] * st
+		var ry: float = CONTACT_X[i] * st + CONTACT_Y[i] * ct
+		gap = minf(gap, (y + ry - ground - slope * rx) * inv_len)
+	return gap
+
+
 ## Resolve contact with sloped ground. `ground` and `slope` are sampled under the plane.
 ## Returns true while any part of the plane is on the ground.
 func collide(ground: float, slope: float, mu_scale := 1.0, bounce := -1.0) -> bool:

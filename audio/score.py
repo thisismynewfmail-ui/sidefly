@@ -19,7 +19,7 @@ LAYERS = ("base", "drive", "sky")
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "out", "stems")
 SOURCE = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read() for f in ("dsp.py", "instruments.py"))).hexdigest()
-BOOTH = hashlib.sha1(open(os.path.join(HERE, "booth.py"), "rb").read()).hexdigest()
+OWN = {m: hashlib.sha1(open(os.path.join(HERE, m + ".py"), "rb").read()).hexdigest() for m in ("booth", "night_song")}      # instruments only some songs have
 LOUD = {"X": 1.0, "x": 0.78, "o": 0.52, "-": 0.30}
 
 
@@ -151,8 +151,7 @@ class Track:
         """The dry recording of this stem, kept as 16 bit in audio/out/stems until its score or its instruments change."""
         s = self.song
         told = [SOURCE, s.name, s.n, s.bpm, s.swing, s.unit, self.name, self.pan, self.lag, self.feel]
-        if any(getattr(x, "__module__", "") == "booth" for _, a, _ in self.calls for x in a):
-            told.append(BOOTH)
+        told += [h for m, h in OWN.items() if any(getattr(x, "__module__", "") == m for _, a, _ in self.calls for x in a)]
         for f, a, k in self.calls:
             told.append([f.__name__] + [hashlib.sha1(x.tobytes()).hexdigest() if isinstance(x, np.ndarray) else getattr(x, "__name__", x) for x in a] + sorted(k.items()))
         path = os.path.join(CACHE, "%s_%s_%s.npz" % (s.name, self.name, hashlib.sha1(repr(told).encode()).hexdigest()[:12]))

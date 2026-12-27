@@ -3,14 +3,16 @@ extends Control
 ## The way in. No picture of the game: the real street, the real letter, waiting. Throw it, or press the red button.
 
 signal play_pressed
-signal want(what: String)                     ## logbook, papers, map, settings
+signal want(what: String)                     ## logbook, papers, map, settings, quit, night
 
 const ZDIST := 66.0
 const TUNE := [0, 0, 4, 4, 5, 5, 4]           ## C C G G A A G
+const CALL := 0.85                            ## seconds the Moon needs to get here
 
 var play: Play
 var letters: Lettering
 var go: Btn
+var bye: Btn                                  ## the way out
 var small: Array[Btn] = []
 var on := false
 var covered := false                          ## a menu is open over it
@@ -24,6 +26,10 @@ var _heard: Array[int] = []
 var _snow := 0.0
 var _zs: Array[Dictionary] = []
 var _was := Vector2.ZERO
+var _awake := 0.0                             ## the pointer is on the Moon: it only pretended to sleep
+var _on_moon := false
+var _call := -1.0                             ## somebody clicked it: here it comes
+var _doze := 1.0
 
 
 func _init() -> void:
@@ -44,6 +50,12 @@ func _init() -> void:
 		b.set_meta("what", q[1])
 		add_child(b)
 		small.append(b)
+	bye = Btn.make("Quit", Vector2(200, 70), Color("5a6390"), "quit", 38)
+	bye.k = 0.6
+	bye.sound = "back"
+	bye.pressed.connect(func() -> void:
+		if on: want.emit("quit"))
+	add_child(bye)
 
 
 func _small(what: String) -> void:
@@ -79,6 +91,10 @@ func open(cut := false) -> void:
 	play.stage.moon.glow = 0.50
 	play.stage.moon.shine = 1.75
 	play.stage.moon_near = _focus().z + 13.0
+	_call = -1.0
+	_awake = 0.0
+	_point(false)
+	_doze = play.stage.moon_doze if not Game.d.album.has("dead") else 0.35      # one night together, and it sleeps lightly
 	if cut:
 		play.camera_from(_focus())
 		play.stage.moon_now(_moon())
@@ -95,6 +111,9 @@ func open(cut := false) -> void:
 
 func close() -> void:
 	on = false
+	_point(false)
+	play.stage.moon_doze = _doze
+	play.stage.watch_letter = true
 	letters.leave()
 	play.stage.moon_view = Vector3.ZERO
 	play.stage.late = 0.0
@@ -110,7 +129,38 @@ func _tall() -> bool:
 
 
 func _moon() -> Vector3:
-	return Vector3(0.63, 0.30, 0.47) if not _tall() else Vector3(0.34, -0.03, 0.27)
+	var home := Vector3(0.63, 0.30, 0.47) if not _tall() else Vector3(0.34, -0.03, 0.27)
+	if _call >= 0.0:
+		var u := clampf(_call / CALL, 0.0, 1.0)
+		return home.lerp(Vector3(0.0, 0.0, 1.45), u * u * (2.4 * u - 1.4))       # it takes a little run-up first
+	return home
+
+
+## Is this point of the window on the Moon?
+func _moon_at(p: Vector2) -> bool:
+	var m := _moon()
+	return p.distance_to(size * 0.5 + Vector2(m.x * size.x, -m.y * size.y) * 0.5) < m.z * size.y * 0.5 * 0.94
+
+
+func _point(v: bool) -> void:
+	if v == _on_moon:
+		return
+	_on_moon = v
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if v else Input.CURSOR_ARROW)
+	if v:
+		Audio.sfx("bell", 0.22, 0.5)
+
+
+## The Moon comes down to have a word with you.
+func call_moon() -> void:
+	_call = 0.0
+	_point(false)
+	Audio.sfx("moon", 0.9)
+	Audio.sfx("gust", 0.5, 0.7)
+	play.stage.moon.shine = 2.3
+	play.stage.moon.glow = 0.8
+	for q in letters.all:
+		q.v += randf_range(-0.7, 0.7)
 
 
 func _focus() -> Vector4:
@@ -138,12 +188,14 @@ func _layout() -> void:
 	go.size = Vector2(400, 140) if not _tall() else Vector2(minf(s.x - 120.0, 560.0), 170)
 	var n := small.size()
 	if _tall():
-		go.position = Vector2((s.x - go.size.x) * 0.5, s.y - 400.0)
+		go.position = Vector2((s.x - go.size.x) * 0.5, s.y - 480.0)
 		var gap := minf(136.0, (s.x - 80.0) / n)
 		for i in n:
-			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 170.0)
+			small[i].position = Vector2(s.x * 0.5 + (i - (n - 1) * 0.5) * gap - 48.0, s.y - 260.0)
+		bye.position = Vector2((s.x - bye.size.x) * 0.5, s.y - 122.0)
 	else:
-		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 78.0)
+		go.position = Vector2(s.x - go.size.x - 70.0, s.y - go.size.y - 146.0)
+		bye.position = Vector2(go.position.x + (go.size.x - bye.size.x) * 0.5, s.y - 112.0)
 	small[2].visible = Game.d.unlocked > 0
 	if not _tall():
 		var shown := small.filter(func(b: Btn) -> bool: return b.visible)
@@ -170,10 +222,14 @@ func _wall(px: Vector2) -> Vector2:
 func _unhandled_input(e: InputEvent) -> void:
 	if not on or covered:
 		return
+	if _call >= 0.0:
+		return
 	if e is InputEventMouseMotion:
 		if e.relative.length() > 1.0:
 			idle = 0.0
+		_was = e.position
 		var i := letters.at(_wall(e.position))
+		_point(i < 0 and _t > 1.2 and play.mode != Play.Mode.HELD and _moon_at(e.position))
 		if i != letters.hot:
 			letters.hot = i
 			if i >= 0:
@@ -186,6 +242,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			var q := letters.all[i]
 			play.fx.burst(Vector3(q.home.x, q.home.y - 4.0 * letters.s, Lettering.Z + 1.5), Color("ffe08a"), 7, 7.0)
 			get_viewport().set_input_as_handled()
+		elif i < 0 and _t > 1.2 and play.mode != Play.Mode.HELD and _moon_at(e.position):
+			_was = e.position
+			get_viewport().set_input_as_handled()
+			want.emit("night")
 	elif e is InputEventKey and e.pressed:
 		idle = 0.0
 		if not e.echo and (e.is_action("skip") and not e.is_action("pause")):
@@ -218,7 +278,15 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	_t += dt
+	if _call >= 0.0:
+		_call += dt
 	if on:
+		_awake = move_toward(_awake, 1.0 if _on_moon or _call >= 0.0 else 0.0, dt * (3.5 if _on_moon or _call >= 0.0 else 0.8))
+		play.stage.moon_doze = lerpf(_doze, 0.0, _awake)
+		play.stage.watch_letter = _awake < 0.5
+		if _awake >= 0.5:
+			var m := _moon()
+			play.stage.moon.gaze = ((_was - size * 0.5 - Vector2(m.x * size.x, -m.y * size.y) * 0.5) * Vector2(1, -1) / (m.z * size.y * 0.5)).limit_length(1.0) if _call < 0.0 else Vector2.ZERO
 		_layout()
 		play.focus = _focus()
 		play.stage.moon_view = _moon()
@@ -226,6 +294,7 @@ func _process(dt: float) -> void:
 	var show_ := Ui.ease_out(clampf((_t - 0.9) * 1.6, 0.0, 1.0)) * _dim
 	go.modulate.a = show_
 	go.pull = 1.0 if _t > 3.0 else 0.0
+	bye.modulate.a = show_
 	for b in small:
 		b.modulate.a = show_
 		b.pull = 0.0

@@ -460,10 +460,10 @@ func make_fleet(_a: Landmarks.Actor) -> Node3D:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(i)
 	n.set_meta("react", func(e: Dictionary, _act: Landmarks.Actor) -> void:       # the letter falls into the sea, and the sea notices
-		if e.kind == &"touchdown" or e.kind == &"skip":
-			var hit := clampf(float(e.get("hit", 5.0)) / 9.0, 0.25, 1.0)
+		if e.kind == &"touchdown":
+			var hit := clampf(float(e.speed) / 26.0 + float(e.hit) / 40.0, 0.35, 1.0)
 			splash(e.x, 0.0, 0.5 + 0.9 * hit)
-			spray(Vector3(e.x, tide(e.x) + 0.1, 0.5), 4 + int(8 * hit), 4.0 + 5.0 * hit, 0.7)
+			_crowns.append([float(e.x), Stage.now, hit])
 			rock(e.x, 17.0, 0.5 + 0.8 * hit))
 	for l in stage.traffic.lanes:                                           # the gate lets its ramp down into the water: they wait in front of it
 		if l.water and lm.gen.length < 1e6:
@@ -496,7 +496,36 @@ func play_fleet(a: Landmarks.Actor, dt: float) -> void:
 					"hv_shoe": _bail(f, g, dt)
 					"hv_gull": _flap(f, g, dt)
 	_wake.visible_instance_count = n
+	_splashes(f)
 	f.flush()                                                              # others may put more ropes in and flush again
+
+
+var _crowns: Array[Array] = []             ## where a letter went in: x, when, how hard
+
+## The crown of a splash, cut out of the same foam the boats push along: it shoots up, opens like a flower and falls back in.
+func _splashes(f: Fleet) -> void:
+	for i in range(_crowns.size() - 1, -1, -1):
+		var c := _crowns[i]
+		var hard: float = c[2]
+		var over := true
+		for k in 3:                                                    # three rings, one behind the other, each a moment later
+			var u := (Stage.now - float(c[1]) - 0.055 * k) / (0.62 + 0.26 * hard)
+			if u >= 1.0:
+				continue
+			over = false
+			if u <= 0.0:
+				continue
+			var h: float = pow(u, 0.35) * pow(1.0 - u, 0.9) * 2.1 * (0.55 + 0.75 * hard) * [1.0, 1.35, 0.8][k]
+			var wide := (0.45 + 0.95 * sqrt(u)) * (0.7 + 0.5 * hard)
+			var z: float = [0.75, -0.55, -1.15][k]
+			var x: float = c[0]
+			var y := tide(x) - 0.10 - 0.5 * u * u
+			var lean := 0.22 + 0.55 * u
+			f.put("hv_bow", Transform3D(Basis(Vector3.BACK, lean) * Basis.from_scale(Vector3(wide * 0.62, 3.1 * h, 0.55)), Vector3(x - 0.25 * wide, y, z)), 0.1 * k)
+			f.put("hv_bow_l", Transform3D(Basis(Vector3.BACK, -lean) * Basis.from_scale(Vector3(wide * 0.62, 3.1 * h, 0.55)), Vector3(x + 0.25 * wide, y, z)), 0.1 * k)
+			f.put("hv_froth", Transform3D(Basis.from_scale(Vector3(0.50 + 0.45 * wide, 4.4 * h, 0.5)), Vector3(x, y, z - 0.2)), 0.1 * k)
+		if over:
+			_crowns.remove_at(i)
 
 
 ## A place on a boat, given the way it was drawn: metres to the right, up, and away from us.

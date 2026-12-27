@@ -463,7 +463,7 @@ func _process(real_dt: float) -> void:
 			session.idle(dt)
 			_still_t += dt
 			if _gate_t < 0.0:
-				plane.still(session.m.theta, session.dir < 0.0)
+				plane.still(session.view_theta(), session.dir < 0.0)
 			if _gate_t >= 0.0:
 				_victory(dt)
 			if not _rest.is_empty() and _still_t > (0.55 if not _rest.gate else 2.2):
@@ -681,6 +681,9 @@ func _effects(dt: float) -> void:
 	var p := Vector3(s.view_x(), s.view_y(), 0.0)
 	var v := Vector3(m.vx * s.dir, m.vy, 0.0)
 	var sp := m.speed()
+	if s.sunk >= 0.0:
+		_wet(p)
+		return
 	_wind = lerpf(_wind, clampf((sp - 6.0) / 30.0, 0.0, 1.0), 1.0 - exp(-dt * 5.0))
 	Audio.loop("wind", _wind * _wind * 0.55, 0.75 + 0.75 * _wind)
 	Audio.loop("fire", 0.55 if s.burning or s.t_cracker > 0.0 or s.t_comet > 0.0 else 0.0)
@@ -749,6 +752,49 @@ func _dust() -> Color:
 	return (["d2a86c", "b99bd0", "d8a890", "bfeaff", "c8a06a", "dfe6ff", "d2a86c"] as Array).map(func(c: String) -> Color: return Color(c))[mini(world, 6)]
 
 
+const WATER: Array[Color] = [Color("bfeff0"), Color("8fdfe6"), Color("f2fdff"), Color("d6f7ff")]
+
+## Into the sea: a crown of cellophane, a column in the middle of it, and rings that run away over the waves.
+func _plunge(e: Dictionary) -> void:
+	var s := session
+	var hard := clampf(float(e.speed) / 34.0 + float(e.hit) / 40.0, 0.35, 1.0)
+	var top := gen.terrain.height(e.x, s.clock)
+	var at_ := Vector3(e.x, top + 0.05, 0.5)
+	var on: float = clampf(s.m.vx * s.dir * 0.16, -3.5, 3.5)               # it splashes on, the way the letter came
+	trail.stop()
+	Audio.loop("wind", 0.0)
+	for i in fx.many(26 + int(22 * hard)):                                 # the crown leans outwards
+		var a := fx.r(0.0, TAU)
+		var v := Vector3(cos(a) * fx.r(2.0, 6.0) + on, fx.r(6.0, 14.0), sin(a) * fx.r(0.6, 2.6)) * (0.55 + 0.6 * hard)
+		fx.put(Fx.SCRAP if i % 3 else Fx.SPARK, at_ + Vector3(cos(a) * 0.6, 0.4, sin(a) * 0.4), v, fx.r(0.16, 0.46), fx.r(0.8, 1.5), WATER[i % 4], 0.45 if i % 3 else 1.0, 16.0, 0.30, fx.r(-6, 6), 0.0, fx.r(0.0, 0.4))
+	for i in fx.many(9 + int(9 * hard)):                                   # the column comes a moment later, straight up
+		fx.put(Fx.SEED, at_, Vector3(fx.r(-0.8, 0.8) + on * 0.4, fx.r(9.0, 18.0) * (0.55 + 0.55 * hard), fx.r(-0.4, 0.8)), fx.r(0.22, 0.50), fx.r(0.9, 1.6), WATER[i % 4], 0.5, 18.0, 0.25, 0.0, 0.0, 0.0, 0.08 + 0.05 * (i % 3))
+	fx.puff(at_ + Vector3(0, 0.6, 0), 4 + int(4 * hard), 3.4 + 2.0 * hard, Color("e2fbff"), 0.9)
+	stage.shake(0.25 + 0.45 * hard)
+	Audio.sfx("splash", 0.55 + 0.45 * hard, 1.16 - 0.26 * hard)
+	_under = 0
+
+
+var _under := 0                          ## 1 while the letter is below the surface: it comes up with a small splash
+
+## Bubbles while it is down there, and the moment it is up again.
+func _wet(p: Vector3) -> void:
+	var s := session
+	var deep := gen.terrain.height(p.x, s.clock) - p.y
+	if deep > 0.30:
+		_under = 1
+		if fx.r(0, 1) < 0.55:
+			fx.put(Fx.SEED, p + Vector3(fx.r(-0.9, 0.7), fx.r(-0.1, 0.2), 0.3), Vector3(fx.r(-0.4, 0.4), fx.r(1.2, 2.4), 0), fx.r(0.08, 0.20), clampf(deep / 1.8, 0.15, 0.9), Color("eafcff"), 0.7, -1.5, 0.6)
+	elif _under == 1 and deep < 0.05:
+		_under = 2
+		for i in fx.many(12):
+			fx.put(Fx.SCRAP if i % 2 else Fx.SPARK, p + Vector3(fx.r(-0.9, 0.9), 0.1, 0.5), Vector3(fx.r(-2.2, 2.2), fx.r(1.8, 4.6), fx.r(-0.4, 1.0)), fx.r(0.10, 0.24), fx.r(0.5, 0.9), WATER[i % 4], 0.6, 14.0, 0.4, fx.r(-5, 5))
+		if stage.water:
+			stage.water.splash(p.x, 0.0, 0.45)
+		Audio.sfx("splash", 0.22, 1.7)
+		plane.flick(0.8)
+
+
 ## What the world does when something happens to the letter.
 func _react(e: Dictionary) -> void:
 	var s := session
@@ -781,10 +827,8 @@ func _react(e: Dictionary) -> void:
 			fx.scraps(p, Vector3(4, 9, 0), 16, [Pal.PAPER, Color("cfe0ff"), Pal.MINT])
 			stage.shake(0.4)
 			Audio.sfx("cranes")
-		&"skip":
-			for i in 10:
-				fx.put(Fx.SEED, p, Vector3(fx.r(-3, 9), fx.r(4, 11), 0), fx.r(0.2, 0.4), 0.8, Color("c8f4ff"), 0.4, 14.0, 0.4)
-			Audio.sfx("skip")
+		&"touchdown" when e.get("wet", false):
+			_plunge(e)
 		&"touchdown":
 			var hit: float = clampf(float(e.hit) / 9.0, 0.15, 1.0)
 			fx.puff(p - Vector3(0, 0.3, 0), 5 + int(hit * 8), 3.0 + hit * 4.0, _dust())
@@ -940,7 +984,7 @@ func _shade(p: Vector2) -> void:
 	shadow.rotation.z = atan(lean)
 	shadow.scale = Vector3.ONE * (1.0 + h * 0.03)
 	(shadow.material_override as ShaderMaterial).set_shader_parameter("dark", 0.62 * exp(-h / 14.0))
-	shadow.visible = h < 60.0 and stage.world != 3
+	shadow.visible = h < 60.0 and not gen.terrain.water
 
 
 func _aspect_dist(base: float, need_w: float) -> float:

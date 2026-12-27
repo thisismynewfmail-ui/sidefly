@@ -18,6 +18,7 @@ const vec3 LAMP = vec3(-0.3943, 0.7279, 0.5611);     // towards the lamp; art/ba
 
 const int M_CARD = 0;
 const int M_EDGE = 1;
+const int M_WOOD = 3;
 const int M_TIN = 7;
 const int M_FOIL = 8;
 const int M_TAPE = 14;
@@ -128,6 +129,14 @@ vec3 hazed(vec3 c, vec3 w) {
 	vec3 f = mix(g_fog.rgb, g_fog2.rgb, low);
 	a = min(a * (1.0 + 0.35 * low), 0.985);
 	return mix(c, f, a);
+}
+
+// The same haze for somebody who stands in the middle of it.
+vec3 hazed_around(vec3 c, vec3 w, vec3 eye) {
+	float d = length(w - eye);
+	float a = (1.0 - exp(-max(d - g_fog_k.x, 0.0) * g_fog_k.y)) * g_fog.a;
+	float low = exp(-max(w.y, 0.0) / g_fog2.a);
+	return mix(c, mix(g_fog.rgb, g_fog2.rgb, low), min(a * (1.0 + 0.35 * low), 0.985));
 }
 
 float haze_left(vec3 w) {

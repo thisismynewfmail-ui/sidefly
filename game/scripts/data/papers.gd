@@ -15,6 +15,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "treasure", "name": "Treasure Map", "how": "Find every golden crane in one district.", "secret": true},
 	{"id": "banknote", "name": "Banknote", "how": "Hold 100,000 coins at once.", "secret": true},
 	{"id": "madame", "name": "Madame's Own", "how": "Fold a fortune seven times.", "secret": true},
+	{"id": "dead", "name": "Return to Sender", "how": "Work the night shift for the Moon.", "secret": true},
 	{"id": "gift", "name": "Gift Wrap", "how": "Come by in late December.", "secret": true},
 	{"id": "foil", "name": "Golden Crane", "how": "Find all eighteen golden cranes.", "secret": true},
 	{"id": "reply", "name": "The Reply", "how": "Find every scrap of the second page.", "secret": true},

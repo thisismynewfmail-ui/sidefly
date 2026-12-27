@@ -53,6 +53,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "tune", "name": "Perfect Pitch", "text": "Play the title.", "hint": "Eight letters. Eight notes.", "coins": 200, "secret": true},
 	{"id": "code", "name": "Up Up Down Down", "text": "Enter the old code.", "hint": "Some of us still remember.", "coins": 300, "secret": true},
 	{"id": "nap", "name": "Do Not Disturb", "text": "Let the plane fall asleep.", "hint": "Do nothing, properly.", "coins": 100, "secret": true},
+	{"id": "dead", "name": "Dead Letters", "text": "Work the night shift for the Moon.", "hint": "Somebody up there is only pretending to sleep.", "coins": 400, "secret": true},
 	{"id": "seven", "name": "Nobody Folds Seven", "text": "Fold a fortune seven times.", "hint": "They say it cannot be done.", "coins": 777, "secret": true},
 	{"id": "house", "name": "The House Wins", "text": "Tear three fortunes in a row.", "hint": "Bad luck is still luck.", "coins": 500, "secret": true},
 	{"id": "snap3", "name": "Root Canal", "text": "Through the Snapper three times in one flight.", "hint": "It has a very big mouth.", "coins": 2500, "secret": true},

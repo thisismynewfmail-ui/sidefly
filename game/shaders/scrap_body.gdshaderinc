@@ -24,6 +24,9 @@ varying vec3 v_w;
 varying vec3 v_n;
 varying vec2 v_local;
 varying flat vec4 v_inst;            // seed, order in the stack, x of the instance, scale
+#ifdef AROUND
+varying vec3 v_view;                 // towards the eye, seen from the piece: towers that stand all around you (night/tower.gdshader)
+#endif
 varying flat vec2 v_eye;
 
 void vertex() {
@@ -83,6 +86,10 @@ void vertex() {
 	}
 	v_w = w.xyz;
 	v_n = normalize(mat3(m) * nrm);
+#ifdef AROUND
+	v_n = normalize(nrm);
+	v_view = transpose(mat3(normalize(m[0].xyz), normalize(m[1].xyz), normalize(m[2].xyz))) * (CAMERA_POSITION_WORLD - w.xyz);
+#endif
 	v_local = VERTEX.xy;
 	v_inst = vec4(custom.x, custom.y, ix, length(m[0].xyz));
 	v_eye = (m * vec4(UV2.x, 1.0 - UV2.y, 0.0, 1.0)).xy + vec2(0.0, drop);
@@ -237,6 +244,9 @@ void fragment() {
 	vec3 base = COLOR.rgb * COLOR.rgb;
 	vec3 n = normalize(v_n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - v_w);
+#ifdef AROUND
+	v = normalize(v_view);
+#endif
 	float seed = v_inst.x;
 	vec3 c;
 	float cover = 1.0;
@@ -355,7 +365,11 @@ void fragment() {
 		c += (env * fr * (0.35 + 0.65 * lk.g) * mix(vec3(1.0), base * 1.6, metal) * 1.5 + g_key.rgb * sp * mix(0.35, 0.9, metal) * gloss) * d.a;
 		c *= mix(1.0, 0.80, metal);
 	}
+#ifdef AROUND
+	c = mix(c, hazed_around(c, v_w, CAMERA_POSITION_WORLD), haze);
+#else
 	c = mix(c, hazed(c, v_w), haze);
+#endif
 	ALBEDO = finish(c);
 #ifdef PRINTED
 	ALPHA = cover;

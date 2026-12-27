@@ -44,7 +44,8 @@ Shrikhand for names and numbers, Barlow Condensed for labels, Gochi Hand for eve
 ### The interface is stage scenery
 
 Signs and boards come down on chains and swing out. Standees rise from below on sticks. Flaps of a box shut between scenes.
-Buttons are layers of corrugated board that are pressed flat. Nothing fades in from nowhere. In flight there are only the
+Buttons are layers of corrugated board that are pressed flat. Quit shuts the box and tapes it up; a browser cannot be left from
+inside, so there it stays shut and quiet until somebody clicks it. Nothing fades in from nowhere. In flight there are only the
 distance, the progress rail, the purse and what is running at the moment.
 
 ## 3. The loop and its timing
@@ -95,6 +96,8 @@ A rigid body in the side view, 240 steps a second, drawn in between.
   rock on their edges and hop when it lands next to them, buoys nod. Lorries and the gusts that run along the street do it too.
   Only what somebody pushed is worked out; the shape is bent in the shader (`nudge`).
 * **Power-ups** hang on springs: whoever shoots past pulls them along for a moment.
+* **The sea** (`FlightSession._splash`): nobody lands on water. In the harbour a letter goes in with a crown of cellophane, dives as
+  deep as it was fast, comes up again because paper floats, and rocks on the waves until the next throw.
 * `tests/clip.gd` measures for a whole district what sinks into the street, stands in a lane or hides the letter.
 
 ## 5. Districts
@@ -124,8 +127,9 @@ tunnel shows what the stamp under the mouse does before it is bought. What comes
 
 * **Golden cranes**: three a district. **Scraps of the second page**: two a district. With all twelve the Moon answers.
 * **Items**: fifteen, each found by doing something curious, each changes how you fly. Room for one at first, for three later.
-* **Papers**: fifteen planes, some of them behave.
-* **Stamps**: 55 in the album, 28 of them show nothing but a hint.
+* **Papers**: sixteen planes, some of them behave.
+* **Stamps**: 56 in the album, 29 of them show nothing but a hint.
+* The Moon on the title screen only pretends to sleep. What happens then is a game of its own: [the night shift](NIGHT.md).
 * The title has eight letters, which is an octave. Throwing left is an idea. The calendar and the clock matter a little.
   Residents who sleep wake up for people who fly past them twice.
 * The sky is a cloth pegged to a beam, 175 m up. Behind it there is a loft with lamps, spare stars, a watering can and somebody
